@@ -13,3 +13,5 @@ npm run check
 ```
 
 Los comandos individuales son `npm run lint` para validar OpenSpec con la CLI `2.2.0` y `npm test` para la prueba mínima. Esta comprobación solo inspecciona documentación y especificaciones; no requiere secretos, APIs de IA ni descargas de microdatos. Las pruebas de ingesta quedan como tareas verificables de `add-survey-ingestion` hasta que exista código de aplicación.
+
+El detalle del audit de desarrollo y las alternativas pendientes para `tar` está en [la revisión de dependencias](docs/development-dependency-review.md).
