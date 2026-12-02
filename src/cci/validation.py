@@ -1,9 +1,12 @@
-"""Input contract validation (task 2.3 of ``add-survey-ingestion``).
+"""Input contract validation (tasks 2.3 and 2.4 of ``add-survey-ingestion``).
 
 The raw file is read as text so that validation sees exactly what the source
-provides, without pandas type inference. Any missing required column or any
-invalid value makes the result blocking: there are no documented exclusion
-rules yet (task 2.4), so nothing may be aggregated from a failed result.
+provides, without pandas type inference.
+
+- A missing required column always blocks.
+- An invalid value blocks unless a documented rule in the contract covers its
+  column and error code. Covered rows are excluded, never corrected, and do
+  not count as valid responses.
 """
 
 from __future__ import annotations
@@ -17,7 +20,7 @@ from typing import Any
 
 import pandas as pd
 
-from cci.contract import ColumnRule, ColumnType, DataContract
+from cci.contract import ColumnRule, ColumnType, DataContract, ErrorCode
 
 _INTEGER_PATTERN = re.compile(r"^[+-]?\d+$")
 
@@ -41,7 +44,9 @@ class CellError:
     record_id: str | None
     column: str
     value: str
+    code: ErrorCode
     reason: str
+    rule_id: str | None = None  # documented rule that excludes the row, if any
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -49,7 +54,9 @@ class CellError:
             "record_id": self.record_id,
             "column": self.column,
             "value": self.value,
+            "code": self.code.value,
             "reason": self.reason,
+            "rule_id": self.rule_id,
         }
 
 
@@ -60,6 +67,7 @@ class ValidationResult:
     rows_received: int
     rows_valid: int
     rows_invalid: int
+    rows_excluded_by_rule: int = 0
     missing_columns: tuple[str, ...] = ()
     unexpected_columns: tuple[str, ...] = ()
     errors: tuple[CellError, ...] = field(default_factory=tuple)
@@ -67,6 +75,14 @@ class ValidationResult:
     @property
     def blocking(self) -> bool:
         return self.status is ValidationStatus.FAILED
+
+    @property
+    def unresolved_errors(self) -> tuple[CellError, ...]:
+        return tuple(error for error in self.errors if error.rule_id is None)
+
+    @property
+    def invalid_rows(self) -> frozenset[int]:
+        return frozenset(error.row for error in self.errors)
 
     def raise_if_blocking(self) -> None:
         if self.blocking:
@@ -78,11 +94,12 @@ class ValidationResult:
             f"received={self.rows_received}",
             f"valid={self.rows_valid}",
             f"invalid={self.rows_invalid}",
+            f"excluded_by_rule={self.rows_excluded_by_rule}",
         ]
         if self.missing_columns:
             parts.append(f"missing columns: {', '.join(self.missing_columns)}")
-        if self.errors:
-            parts.append(f"{len(self.errors)} invalid values")
+        if self.unresolved_errors:
+            parts.append(f"{len(self.unresolved_errors)} invalid values without a rule")
         return "; ".join(parts)
 
     def to_dict(self) -> dict[str, Any]:
@@ -92,6 +109,7 @@ class ValidationResult:
             "rows_received": self.rows_received,
             "rows_valid": self.rows_valid,
             "rows_invalid": self.rows_invalid,
+            "rows_excluded_by_rule": self.rows_excluded_by_rule,
             "missing_columns": list(self.missing_columns),
             "unexpected_columns": list(self.unexpected_columns),
             "errors": [error.to_dict() for error in self.errors],
@@ -109,35 +127,64 @@ def read_raw_csv(path: Path, encoding: str = "utf-8", delimiter: str = ",") -> p
     )
 
 
-def _parse(value: str, column_type: ColumnType) -> tuple[Any, str | None]:
+def _parse(value: str, column_type: ColumnType) -> tuple[Any, tuple[ErrorCode, str] | None]:
     if column_type is ColumnType.STRING:
         return value, None
     if column_type is ColumnType.INTEGER:
         if not _INTEGER_PATTERN.match(value):
-            return None, "not an integer"
+            return None, (ErrorCode.NOT_INTEGER, "not an integer")
         return int(value), None
     try:
         number = float(value)
     except ValueError:
-        return None, "not a number"
+        return None, (ErrorCode.NOT_NUMBER, "not a number")
     if not math.isfinite(number):
-        return None, "not a finite number"
+        return None, (ErrorCode.NOT_FINITE, "not a finite number")
     return number, None
 
 
-def _check_value(value: str, rule: ColumnRule) -> str | None:
+def _check_value(value: str, rule: ColumnRule) -> tuple[ErrorCode, str] | None:
     if value.strip() == "":
-        return None if rule.nullable else "empty value"
+        return None if rule.nullable else (ErrorCode.EMPTY, "empty value")
     parsed, error = _parse(value.strip(), rule.type)
     if error:
         return error
     if rule.allowed is not None and parsed not in rule.allowed:
-        return f"not in allowed values {list(rule.allowed)}"
+        return ErrorCode.NOT_ALLOWED, f"not in allowed values {list(rule.allowed)}"
     if rule.minimum is not None and parsed < rule.minimum:
-        return f"below minimum {rule.minimum}"
+        return ErrorCode.BELOW_MINIMUM, f"below minimum {rule.minimum}"
     if rule.maximum is not None and parsed > rule.maximum:
-        return f"above maximum {rule.maximum}"
+        return ErrorCode.ABOVE_MAXIMUM, f"above maximum {rule.maximum}"
     return None
+
+
+def _cell_errors(frame: pd.DataFrame, contract: DataContract, ids: list[str | None]) -> list[CellError]:
+    errors: list[CellError] = []
+
+    def add(position: int, column: str, value: str, code: ErrorCode, reason: str) -> None:
+        rule = contract.rule_for(column, code)
+        errors.append(
+            CellError(position + 1, ids[position], column, value, code, reason, rule.id if rule else None)
+        )
+
+    for rule in contract.columns:
+        if rule.name not in frame.columns:
+            continue
+        values = ["" if value is None else str(value) for value in frame[rule.name]]
+        for position, value in enumerate(values):
+            problem = _check_value(value, rule)
+            if problem:
+                add(position, rule.name, value, *problem)
+        if rule.unique:
+            seen: dict[str, int] = {}
+            for position, value in enumerate(values):
+                if value in seen:
+                    add(position, rule.name, value, ErrorCode.DUPLICATE, f"duplicate of row {seen[value]}")
+                else:
+                    seen[value] = position + 1
+
+    errors.sort(key=lambda error: (error.row, error.column))
+    return errors
 
 
 def validate_frame(frame: pd.DataFrame, contract: DataContract) -> ValidationResult:
@@ -158,45 +205,21 @@ def validate_frame(frame: pd.DataFrame, contract: DataContract) -> ValidationRes
             unexpected_columns=unexpected,
         )
 
-    ids: list[str | None]
     if contract.id_column and contract.id_column in present:
-        ids = [str(value) for value in frame[contract.id_column]]
+        ids: list[str | None] = [str(value) for value in frame[contract.id_column]]
     else:
         ids = [None] * rows_received
 
-    errors: list[CellError] = []
-    for rule in contract.columns:
-        if rule.name not in present:
-            continue
-        values = ["" if value is None else str(value) for value in frame[rule.name]]
-        for position, value in enumerate(values):
-            reason = _check_value(value, rule)
-            if reason:
-                errors.append(CellError(position + 1, ids[position], rule.name, value, reason))
-        if rule.unique:
-            seen: dict[str, int] = {}
-            for position, value in enumerate(values):
-                if value in seen:
-                    errors.append(
-                        CellError(
-                            position + 1,
-                            ids[position],
-                            rule.name,
-                            value,
-                            f"duplicate of row {seen[value]}",
-                        )
-                    )
-                else:
-                    seen[value] = position + 1
-
-    errors.sort(key=lambda error: (error.row, error.column))
-    invalid_rows = len({error.row for error in errors})
+    errors = _cell_errors(frame, contract, ids)
+    invalid_rows = {error.row for error in errors}
+    unresolved_rows = {error.row for error in errors if error.rule_id is None}
     return ValidationResult(
         source_id=contract.source_id,
-        status=ValidationStatus.FAILED if errors else ValidationStatus.PASSED,
+        status=ValidationStatus.FAILED if unresolved_rows else ValidationStatus.PASSED,
         rows_received=rows_received,
-        rows_valid=rows_received - invalid_rows,
-        rows_invalid=invalid_rows,
+        rows_valid=rows_received - len(invalid_rows),
+        rows_invalid=len(invalid_rows),
+        rows_excluded_by_rule=len(invalid_rows - unresolved_rows),
         unexpected_columns=unexpected,
         errors=tuple(errors),
     )
@@ -204,3 +227,16 @@ def validate_frame(frame: pd.DataFrame, contract: DataContract) -> ValidationRes
 
 def validate_csv(path: Path, contract: DataContract, encoding: str = "utf-8") -> ValidationResult:
     return validate_frame(read_raw_csv(path, encoding=encoding), contract)
+
+
+def select_valid_rows(frame: pd.DataFrame, result: ValidationResult) -> pd.DataFrame:
+    """Return only the rows that passed the contract.
+
+    Raises ``ValidationFailed`` when the result is blocking, so no caller can
+    compute an indicator from data with unresolved errors.
+    """
+    result.raise_if_blocking()
+    if len(frame) != result.rows_received:
+        raise ValueError("The frame does not match the validation result it is paired with.")
+    keep = [position + 1 not in result.invalid_rows for position in range(len(frame))]
+    return frame.loc[keep].reset_index(drop=True)

@@ -9,9 +9,9 @@
 ## 2. Ingesta, separación de orígenes y validación
 
 - [x] 2.1 Crear la estructura de almacenamiento para evaluación, copia bruta, datos públicos validados, resultados agregados y registros simulados de Pulse, con un identificador de origen obligatorio; verificar que las rutas o tablas públicas y de Pulse no se solapan.
-- [ ] 2.2 Implementar la carga reproducible que conserve una copia bruta inmutable y el manifiesto asociado, y que produzca conteos de filas recibidas; verificar que dos ejecuciones con la misma entrada conservan la misma referencia de fuente y resultado de carga.
+- [x] 2.2 Implementar la carga reproducible que conserve una copia bruta inmutable y el manifiesto asociado, y que produzca conteos de filas recibidas; verificar que dos ejecuciones con la misma entrada conservan la misma referencia de fuente y resultado de carga.
 - [x] 2.3 Implementar la validación de columnas obligatorias y tipos, rangos o conjuntos permitidos; verificar con pruebas que las columnas ausentes generan un error bloqueante identificable y que no se genera ningún indicador.
-- [ ] 2.4 Implementar el tratamiento de valores inválidos según reglas documentadas, con conteos y localización de errores; verificar que los valores sin regla de corrección bloquean el cálculo y que los registros excluidos no se cuentan como respuestas válidas.
+- [x] 2.4 Implementar el tratamiento de valores inválidos según reglas documentadas, con conteos y localización de errores; verificar que los valores sin regla de corrección bloquean el cálculo y que los registros excluidos no se cuentan como respuestas válidas.
 - [ ] 2.5 Documentar el comando o notebook de ingesta, el contrato y el formato del resultado de validación; verificar que una persona puede repetir la carga local siguiendo la documentación.
 
 ## 3. Transformación e indicadores
