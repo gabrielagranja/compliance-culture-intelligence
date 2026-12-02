@@ -1,0 +1,15 @@
+{
+  "name": "compliance-culture-intelligence",
+  "private": true,
+  "engines": {
+    "node": ">=22.20.0"
+  },
+  "scripts": {
+    "lint": "openspec validate --changes --strict",
+    "test": "node --test test/environment.test.js",
+    "check": "npm run lint && npm test"
+  },
+  "devDependencies": {
+    "@fission-ai/openspec": "2.2.0"
+  }
+}

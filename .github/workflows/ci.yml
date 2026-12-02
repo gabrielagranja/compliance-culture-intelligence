@@ -1,0 +1,30 @@
+name: Repository checks
+
+on:
+  pull_request:
+    branches:
+      - dev
+
+permissions:
+  contents: read
+
+jobs:
+  foundation:
+    name: Validate project foundation
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22.20.0
+
+      - name: Install pinned dependencies
+        run: npm ci
+
+      - name: Run project checks
+        run: npm run check
