@@ -1,0 +1,28 @@
+name: Repository checks
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  openspec:
+    name: Validate OpenSpec changes
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22.20.0
+
+      - name: Install OpenSpec CLI
+        run: npm install --global @fission-ai/openspec@2.2.0
+
+      - name: Validate all present changes
+        run: openspec validate --changes --strict
