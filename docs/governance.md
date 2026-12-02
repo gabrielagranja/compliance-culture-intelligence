@@ -1,6 +1,6 @@
 # Gobernanza de Compliance Culture Intelligence
 
-**Estado:** propuesta inicial para revisión.
+**Estado:** propuesta inicial para revisión.<br>
 **Responsable de mantener este documento:** Gabriela Granja.
 
 Este documento es la fuente de verdad del **propósito, el público, el alcance y las responsabilidades** de Compliance Culture Intelligence. El README enlaza a este documento. OpenSpec define el comportamiento verificable de cada capacidad y enlaza aquí cuando un cambio depende de una decisión de alcance.
