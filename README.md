@@ -18,7 +18,7 @@ La primera versión persigue dos resultados: un panel con indicadores agregados 
 | --- | --- | --- |
 | Gobernanza y entorno | Base creada y verificaciones automatizadas configuradas. La gobernanza sigue en revisión. | [Gobernanza](https://github.com/gabrielagranja/compliance-culture-intelligence/blob/dev/docs/governance.md) · [Issue #1](https://github.com/gabrielagranja/compliance-culture-intelligence/issues/1) y [#2](https://github.com/gabrielagranja/compliance-culture-intelligence/issues/2) cerrados. |
 | Selección de datos | Fuentes candidatas identificadas y enviadas a Ethical Strategists para valoración. La selección final y la validación técnica están pendientes. | [Acta de trabajo](https://github.com/gabrielagranja/compliance-culture-intelligence/blob/dev/docs/session-notes/2026-12-02-datasets-y-acceso-gesis.md) · [Issue #3](https://github.com/gabrielagranja/compliance-culture-intelligence/issues/3) abierto. |
-| Ingesta y análisis | Implementadas en Python la evaluación de fuentes candidatas, la estructura de almacenamiento por origen y la validación del contrato de entrada. La carga, el análisis exploratorio y el cálculo de indicadores están pendientes. | [Propuesta de ingesta](https://github.com/gabrielagranja/compliance-culture-intelligence/blob/dev/openspec/changes/add-survey-ingestion/proposal.md). |
+| Ingesta y análisis | Implementadas en Python la evaluación de fuentes candidatas, la estructura de almacenamiento por origen, la carga reproducible y la validación del contrato de entrada con reglas documentadas de exclusión. El análisis exploratorio y el cálculo de indicadores están pendientes. | [Propuesta de ingesta](https://github.com/gabrielagranja/compliance-culture-intelligence/blob/dev/openspec/changes/add-survey-ingestion/proposal.md). |
 | Panel y asistente | Definidos en el alcance del MVP; aún no hay demostración funcional. | [Issue #4](https://github.com/gabrielagranja/compliance-culture-intelligence/issues/4) abierto. |
 | Modelo y evaluación | Pendientes de definir la tarea, los datos adecuados y las métricas. La necesidad de un modelo propio debe confirmarse con la rúbrica académica. | [Gobernanza](https://github.com/gabrielagranja/compliance-culture-intelligence/blob/dev/docs/governance.md) · [Issue #5](https://github.com/gabrielagranja/compliance-culture-intelligence/issues/5) abierto. |
 
@@ -70,15 +70,27 @@ uv run pytest
 
 `npm run check` necesita Node.js `22.20.0` o posterior y ejecuta la validación estricta de OpenSpec y una prueba mínima del entorno. `uv run pytest` necesita Python `3.11` o posterior y [uv](https://docs.astral.sh/uv/), e instala las dependencias fijadas en `uv.lock` antes de ejecutar las pruebas del código de ingesta con datos sintéticos. Ninguna de las dos comprobaciones requiere credenciales de IA ni descargar microdatos.
 
-### Validar un dataset local
+### Cargar y validar un dataset local
 
-Los microdatos se guardan fuera del control de versiones, en `raw/` o en `data/`, ambas ignoradas por Git. Para validar un CSV contra el contrato de su fuente:
+Los microdatos se guardan fuera del control de versiones, en `raw/` o en `data/`, ambas ignoradas por Git. El flujo local tiene dos pasos.
+
+**1. Carga reproducible.** Guarda en `data/public/raw/<fuente>/<hash>/` una copia de solo lectura del CSV y del manifiesto, junto con un registro de carga que incluye la referencia, el hash SHA-256 y las filas recibidas:
+
+```bash
+uv run cci load --manifest <manifiesto.yaml> --data raw/<archivo>.csv
+```
+
+Cargar el mismo archivo con el mismo manifiesto produce la misma referencia (`<fuente>@<hash>`) y el mismo registro. Si una copia guardada se modifica, la siguiente carga falla.
+
+**2. Validación del contrato.**
 
 ```bash
 uv run cci validate --contract <manifiesto.yaml> --data raw/<archivo>.csv --output data/public/validated/<fuente>/validation.json
 ```
 
-El comando termina con código `0` si la validación pasa y con `1` si es bloqueante. El JSON recoge las filas recibidas, válidas e inválidas, las columnas ausentes y la fila, el identificador, la columna y el motivo de cada valor inválido. El formato del contrato está documentado en [src/cci/contract.py](src/cci/contract.py).
+El comando termina con código `0` si la validación pasa y con `1` si es bloqueante. El JSON recoge las filas recibidas, válidas, inválidas y excluidas por regla, las columnas ausentes y, para cada valor inválido, la fila, el identificador, la columna, el código de error y la regla que lo excluye, si existe.
+
+Una columna obligatoria ausente siempre bloquea. Un valor inválido solo deja de bloquear si el manifiesto declara en `invalid_value_rules` una regla que cubra su columna y su código de error, con una justificación. La regla excluye la fila completa y nunca corrige ni imputa valores, y las filas excluidas no cuentan como respuestas válidas. El formato del contrato y de las reglas está documentado en [src/cci/contract.py](src/cci/contract.py).
 
 Las pull requests hacia `dev` ejecutan las mismas comprobaciones en GitHub Actions. Los avisos pendientes de dependencias de desarrollo y sus alternativas están documentados en [la revisión de dependencias](https://github.com/gabrielagranja/compliance-culture-intelligence/blob/dev/docs/development-dependency-review.md).
 
