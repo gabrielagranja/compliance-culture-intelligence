@@ -1,3 +1,7 @@
+# Project data: microdata and pipeline outputs stay out of the repository
+raw/
+data/
+
 # Byte-compiled / optimized / DLL files
 __pycache__/
 *.py[codz]

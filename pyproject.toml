@@ -1,0 +1,29 @@
+[project]
+name = "compliance-culture-intelligence"
+version = "0.1.0"
+description = "Academic prototype for traceable aggregate indicators of compliance culture."
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "pandas>=2.2",
+    "pyyaml>=6.0",
+]
+
+[project.scripts]
+cci = "cci.cli:main"
+
+[dependency-groups]
+dev = [
+    "pytest>=8.3",
+]
+
+[build-system]
+requires = ["uv_build>=0.8,<0.12"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "cci"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra"

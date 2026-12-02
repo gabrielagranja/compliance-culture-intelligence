@@ -75,4 +75,4 @@ No hay migración de datos ni despliegue productivo porque el repositorio no tie
 ## Preguntas abiertas
 
 - ¿Qué dataset concreto supera la evaluación y qué variable de encuesta permite definir respuestas favorables? Esta decisión queda pendiente de la verificación prevista y no cambia el contrato de validación ni la separación de fuentes.
-- ¿Qué formato tabular y herramienta local están ya disponibles para la implementación? Se puede decidir al comenzar las tareas sin modificar el comportamiento especificado.
+- ~~¿Qué formato tabular y herramienta local están ya disponibles para la implementación?~~ Resuelta al comenzar las tareas: Python 3.11 o posterior con dependencias fijadas mediante uv, pandas para datos tabulares, manifiestos y contratos en YAML y pytest para las pruebas. Los CSV brutos se leen como texto para validar exactamente lo que entrega la fuente. Node se mantiene solo para la CLI de OpenSpec. La decisión no modifica el comportamiento especificado.

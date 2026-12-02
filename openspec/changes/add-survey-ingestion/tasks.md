@@ -2,15 +2,15 @@
 
 ## 1. Evaluación de la fuente y contrato de datos
 
-- [ ] 1.1 Crear el registro de evaluación de candidatos con los criterios de relevancia, acceso, licencia, diccionario de variables y calidad, incluyendo evidencias y estado `candidate`/`approved`/`rejected`; verificar que una evaluación incompleta no permite aprobar la fuente.
+- [x] 1.1 Crear el registro de evaluación de candidatos con los criterios de relevancia, acceso, licencia, diccionario de variables y calidad, incluyendo evidencias y estado `candidate`/`approved`/`rejected`; verificar que una evaluación incompleta no permite aprobar la fuente.
 - [ ] 1.2 Revisar al menos un dataset público candidato y decidir su estado únicamente después de comprobar los cinco criterios; verificar que la decisión queda documentada y que un candidato sin evidencia no se utiliza para indicadores.
 - [ ] 1.3 Definir el manifiesto de la fuente aprobada con referencia de acceso, licencia, fecha o versión, columnas obligatorias, variables usadas, reglas de validez, mapeo de respuestas favorables y transformaciones; verificar que cada variable del indicador apunta a una columna de entrada.
 
 ## 2. Ingesta, separación de orígenes y validación
 
-- [ ] 2.1 Crear la estructura de almacenamiento para evaluación, copia bruta, datos públicos validados, resultados agregados y registros simulados de Pulse, con un identificador de origen obligatorio; verificar que las rutas o tablas públicas y de Pulse no se solapan.
+- [x] 2.1 Crear la estructura de almacenamiento para evaluación, copia bruta, datos públicos validados, resultados agregados y registros simulados de Pulse, con un identificador de origen obligatorio; verificar que las rutas o tablas públicas y de Pulse no se solapan.
 - [ ] 2.2 Implementar la carga reproducible que conserve una copia bruta inmutable y el manifiesto asociado, y que produzca conteos de filas recibidas; verificar que dos ejecuciones con la misma entrada conservan la misma referencia de fuente y resultado de carga.
-- [ ] 2.3 Implementar la validación de columnas obligatorias y tipos, rangos o conjuntos permitidos; verificar con pruebas que las columnas ausentes generan un error bloqueante identificable y que no se genera ningún indicador.
+- [x] 2.3 Implementar la validación de columnas obligatorias y tipos, rangos o conjuntos permitidos; verificar con pruebas que las columnas ausentes generan un error bloqueante identificable y que no se genera ningún indicador.
 - [ ] 2.4 Implementar el tratamiento de valores inválidos según reglas documentadas, con conteos y localización de errores; verificar que los valores sin regla de corrección bloquean el cálculo y que los registros excluidos no se cuentan como respuestas válidas.
 - [ ] 2.5 Documentar el comando o notebook de ingesta, el contrato y el formato del resultado de validación; verificar que una persona puede repetir la carga local siguiendo la documentación.
 
