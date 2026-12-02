@@ -5,11 +5,11 @@ Consulta [docs/governance.md](docs/governance.md) como fuente de verdad para el 
 
 ## Verificación local
 
-La verificación reproducible del repositorio valida todos los cambios OpenSpec presentes en modo estricto. Requiere Node.js `22.20.0` o posterior y la CLI OpenSpec `2.2.0`:
+La verificación reproducible del repositorio instala las dependencias fijadas, valida todos los cambios OpenSpec presentes en modo estricto y ejecuta una prueba mínima del entorno. Requiere Node.js `22.20.0` o posterior:
 
 ```bash
-npm install --global @fission-ai/openspec@2.2.0
-openspec validate --changes --strict
+npm ci
+npm run check
 ```
 
-En Windows PowerShell, si la política de ejecución bloquea el lanzador `.ps1`, usa `openspec.cmd validate --changes --strict`. Esta comprobación solo inspecciona documentación y especificaciones; no requiere secretos, APIs de IA ni descargas de microdatos. Las pruebas de ingesta quedan como tareas verificables de `add-survey-ingestion` hasta que exista código Python.
+Los comandos individuales son `npm run lint` para validar OpenSpec con la CLI `2.2.0` y `npm test` para la prueba mínima. Esta comprobación solo inspecciona documentación y especificaciones; no requiere secretos, APIs de IA ni descargas de microdatos. Las pruebas de ingesta quedan como tareas verificables de `add-survey-ingestion` hasta que exista código de aplicación.
