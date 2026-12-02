@@ -18,7 +18,7 @@ La primera versión persigue dos resultados: un panel con indicadores agregados 
 | --- | --- | --- |
 | Gobernanza y entorno | Base creada y verificaciones automatizadas configuradas. La gobernanza sigue en revisión. | [Gobernanza](https://github.com/gabrielagranja/compliance-culture-intelligence/blob/dev/docs/governance.md) · [Issue #1](https://github.com/gabrielagranja/compliance-culture-intelligence/issues/1) y [#2](https://github.com/gabrielagranja/compliance-culture-intelligence/issues/2) cerrados. |
 | Selección de datos | Fuentes candidatas identificadas y enviadas a Ethical Strategists para valoración. La selección final y la validación técnica están pendientes. | [Acta de trabajo](https://github.com/gabrielagranja/compliance-culture-intelligence/blob/dev/docs/session-notes/2026-12-02-datasets-y-acceso-gesis.md) · [Issue #3](https://github.com/gabrielagranja/compliance-culture-intelligence/issues/3) abierto. |
-| Ingesta y análisis | Implementadas en Python la evaluación de fuentes candidatas, la estructura de almacenamiento por origen, la carga reproducible, la validación del contrato de entrada con reglas documentadas de exclusión y el cálculo del primer indicador favorable con participación independiente y separación de Pulse. Están pendientes el análisis exploratorio y la aplicación a la fuente que se seleccione. | [Propuesta de ingesta](https://github.com/gabrielagranja/compliance-culture-intelligence/blob/dev/openspec/changes/add-survey-ingestion/proposal.md). |
+| Ingesta y análisis | Implementadas en Python la evaluación de fuentes candidatas, la estructura de almacenamiento por origen, la carga reproducible, la validación del contrato de entrada con reglas documentadas de exclusión el cálculo del primer indicador favorable con participación independiente y separación de Pulse, y la capa validada con informes trazables por indicador. Están pendientes el análisis exploratorio y la aplicación a la fuente que se seleccione. | [Propuesta de ingesta](https://github.com/gabrielagranja/compliance-culture-intelligence/blob/dev/openspec/changes/add-survey-ingestion/proposal.md). |
 | Panel y asistente | Definidos en el alcance del MVP; aún no hay demostración funcional. | [Issue #4](https://github.com/gabrielagranja/compliance-culture-intelligence/issues/4) abierto. |
 | Modelo y evaluación | Pendientes de definir la tarea, los datos adecuados y las métricas. La necesidad de un modelo propio debe confirmarse con la rúbrica académica. | [Gobernanza](https://github.com/gabrielagranja/compliance-culture-intelligence/blob/dev/docs/governance.md) · [Issue #5](https://github.com/gabrielagranja/compliance-culture-intelligence/issues/5) abierto. |
 
@@ -91,6 +91,19 @@ uv run cci validate --contract <manifiesto.yaml> --data raw/<archivo>.csv --outp
 El comando termina con código `0` si la validación pasa y con `1` si es bloqueante. El JSON recoge las filas recibidas, válidas, inválidas y excluidas por regla, las columnas ausentes y, para cada valor inválido, la fila, el identificador, la columna, el código de error y la regla que lo excluye, si existe.
 
 Una columna obligatoria ausente siempre bloquea. Un valor inválido solo deja de bloquear si el manifiesto declara en `invalid_value_rules` una regla que cubra su columna y su código de error, con una justificación. La regla excluye la fila completa y nunca corrige ni imputa valores, y las filas excluidas no cuentan como respuestas válidas. El formato del contrato y de las reglas está documentado en [src/cci/contract.py](src/cci/contract.py).
+
+**3. Capa validada e indicadores trazables.** Con una fuente aprobada y su manifiesto, un único comando carga el archivo, genera la capa validada y calcula los indicadores declarados:
+
+```bash
+uv run cci indicator --manifest <manifiesto.yaml> --data raw/<archivo>.csv --evaluation <evaluación.yaml>
+```
+
+- En `data/public/validated/<fuente>/<versión>/` quedan el resultado de la validación (`validation.json`), las filas que cumplen el contrato con su columna de origen (`validated.csv`) y el registro de cada paso aplicado (`transformation.json`). La versión se obtiene de los hashes del archivo y del manifiesto.
+- En `data/public/aggregated/<fuente>/<versión>/` queda un informe JSON por indicador. El informe recoge la fuente, la versión de los datos, las variables y su mapeo, las transformaciones, los conteos y las limitaciones necesarios para reconstruir el valor.
+- Las mismas entradas producen siempre los mismos archivos, y ninguno se sobrescribe.
+- El comando termina con código `1` si la fuente no está aprobada o si la validación bloquea.
+
+El formato del manifiesto (indicadores, denominador de participación y limitaciones) está documentado en [src/cci/manifest.py](src/cci/manifest.py).
 
 Las pull requests hacia `dev` ejecutan las mismas comprobaciones en GitHub Actions. Los avisos pendientes de dependencias de desarrollo y sus alternativas están documentados en [la revisión de dependencias](https://github.com/gabrielagranja/compliance-culture-intelligence/blob/dev/docs/development-dependency-review.md).
 

@@ -73,6 +73,26 @@ def sha256_file(path: Path) -> str:
     return digest.hexdigest()
 
 
+def sha256_text(text: str) -> str:
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+def write_text_once(path: Path, text: str) -> None:
+    """Write UTF-8 text with ``\\n`` line endings once, then keep it read-only.
+
+    Writing again with the same content is a no-op; different content fails,
+    so derived outputs are never silently overwritten.
+    """
+    payload = text.encode("utf-8")
+    if path.exists():
+        if path.read_bytes() != payload:
+            raise IngestError(f"{path} already exists with different content; it is never overwritten.")
+        return
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(payload)
+    os.chmod(path, stat.S_IREAD)
+
+
 def _store_immutable(source: Path, target: Path, expected_sha256: str) -> None:
     if target.exists():
         if sha256_file(target) != expected_sha256:
@@ -117,11 +137,5 @@ def load_raw(
         record_path=record_path,
     )
 
-    payload = json.dumps(result.to_dict(), ensure_ascii=False, indent=2) + "\n"
-    if record_path.exists():
-        if record_path.read_text(encoding="utf-8") != payload:
-            raise IngestError(f"Load record {record_path} differs from a new load of the same inputs.")
-    else:
-        record_path.write_text(payload, encoding="utf-8")
-        os.chmod(record_path, stat.S_IREAD)
+    write_text_once(record_path, json.dumps(result.to_dict(), ensure_ascii=False, indent=2) + "\n")
     return result
