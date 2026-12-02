@@ -1,2 +1,81 @@
-# compliance-culture-intelligence
-Academic prototype for exploring aggregate indicators of compliance culture and asking questions about sample policies using an AI assistant that cites its sources.
+# Compliance Culture Intelligence
+
+Prototipo académico de inteligencia artificial para explorar indicadores agregados relacionados con la cultura de cumplimiento y consultar políticas de ejemplo mediante un asistente que cite sus fuentes.
+
+**Autora:** Gabriela Granja · **Evaluación académica:** Factoría F5 · **Cliente propuesto para validación:** Ethical Strategists
+
+## Visión del proyecto
+
+Los profesionales de compliance necesitan comprender el entorno en el que se aplican las políticas y encontrar información que respalde sus decisiones. El proyecto propone combinar datos públicos de encuestas con consultas a documentos de ejemplo, de manera que cada resultado pueda interpretarse en su contexto y rastrearse a su fuente.
+
+La primera versión persigue dos resultados: un panel con indicadores agregados reproducibles y un asistente capaz de responder preguntas sobre políticas con citas a los pasajes utilizados.
+
+## Estado actual
+
+**Fase: preparación de datos y definición del MVP.** La gobernanza, el entorno de verificación y una propuesta de ingesta ya están disponibles en la rama `dev`. Las funcionalidades de la aplicación todavía están pendientes de implementación.
+
+| Área | Estado | Evidencia |
+| --- | --- | --- |
+| Gobernanza y entorno | Base creada y verificaciones automatizadas configuradas. La gobernanza sigue en revisión. | [Gobernanza](https://github.com/gabrielagranja/compliance-culture-intelligence/blob/dev/docs/governance.md) · [Issue #1](https://github.com/gabrielagranja/compliance-culture-intelligence/issues/1) y [#2](https://github.com/gabrielagranja/compliance-culture-intelligence/issues/2) cerrados. |
+| Selección de datos | Fuentes candidatas identificadas y enviadas a Ethical Strategists para valoración. La selección final y la validación técnica están pendientes. | [Acta de trabajo](https://github.com/gabrielagranja/compliance-culture-intelligence/blob/dev/docs/session-notes/2026-12-02-datasets-y-acceso-gesis.md) · [Issue #3](https://github.com/gabrielagranja/compliance-culture-intelligence/issues/3) abierto. |
+| Ingesta y análisis | Existe una propuesta de especificación. La carga, el análisis exploratorio y el cálculo de indicadores están pendientes. | [Propuesta de ingesta](https://github.com/gabrielagranja/compliance-culture-intelligence/blob/dev/openspec/changes/add-survey-ingestion/proposal.md). |
+| Panel y asistente | Definidos en el alcance del MVP; aún no hay demostración funcional. | [Issue #4](https://github.com/gabrielagranja/compliance-culture-intelligence/issues/4) abierto. |
+| Modelo y evaluación | Pendientes de definir la tarea, los datos adecuados y las métricas. La necesidad de un modelo propio debe confirmarse con la rúbrica académica. | [Gobernanza](https://github.com/gabrielagranja/compliance-culture-intelligence/blob/dev/docs/governance.md) · [Issue #5](https://github.com/gabrielagranja/compliance-culture-intelligence/issues/5) abierto. |
+
+## Alcance del MVP
+
+- **Datos y análisis:** evaluar una encuesta pública, documentar su procedencia y condiciones de uso, validar variables y realizar un análisis exploratorio.
+- **Panel:** mostrar distribuciones e indicadores agregados con fuente, población, denominador y limitaciones.
+- **Asistente documental:** consultar de dos a cinco políticas de ejemplo mediante recuperación documental, con citas y abstención cuando falte evidencia.
+- **Bienvenida y Pulse:** mostrar un recorrido de demostración con un perfil ficticio y preguntas diferenciadas de percepción y aprendizaje.
+- **Clasificación temática:** valorar una línea base si existen datos etiquetados reutilizables y se confirma su encaje con los requisitos académicos.
+
+El proyecto se limita a un prototipo académico. Los datos públicos y los registros ficticios conservarán su origen identificable y se mantendrán separados en los cálculos. El propósito, el público, las responsabilidades y los límites están recogidos en [la gobernanza del proyecto](https://github.com/gabrielagranja/compliance-culture-intelligence/blob/dev/docs/governance.md).
+
+## Datos en evaluación
+
+| Fuente | Aportación | Estado y limitación principal |
+| --- | --- | --- |
+| [Cultura ética en pymes de Malasia](https://data.mendeley.com/datasets/xrhfp865fh/1) | 181 respuestas de gerentes-propietarios y contables sobre sistemas éticos, liderazgo y calidad de la información financiera. | Candidata presentada al cliente. CSV y cuestionario disponibles bajo CC BY 4.0; pendiente verificar la correspondencia completa entre preguntas y columnas. |
+| [Comunicación laboral en Rumanía](https://zenodo.org/records/23503832) | 286 respuestas sobre comunicación, ambiente laboral, satisfacción y desempeño declarado. | Fuente complementaria disponible bajo CC BY 4.0; muestra de conveniencia. |
+| [OSH Pulse 2025](https://search.gesis.org/research_data/ZA9142?doi=10.4232/1.14869) | Encuesta europea sobre condiciones de trabajo y riesgos psicosociales, con cobertura de España. | Microdatos pendientes de acceso en GESIS. Un CSV agregado del barómetro está disponible como referencia por país. |
+
+Estas muestras describen a sus respectivas poblaciones y no permiten por sí solas diagnosticar la cultura de Ethical Strategists. La selección final requiere revisar relevancia, acceso, licencia, diccionario y calidad de los datos.
+
+## Hoja de ruta
+
+| Etapa | Trabajo previsto | Resultado para revisar | Estado |
+| --- | --- | --- | --- |
+| 1. Base del proyecto | Establecer gobernanza, entorno reproducible y comprobaciones. | Documentación, entorno y CI en `dev`. | Completada como base inicial. |
+| 2. Selección de datos | Recoger la valoración del cliente, revisar las fuentes y documentar sus condiciones y variables. | Dataset seleccionado y evidencia de procedencia. | En curso · [#3](https://github.com/gabrielagranja/compliance-culture-intelligence/issues/3). |
+| 3. Ingesta y EDA | Implementar la carga validada, explorar distribuciones y definir un primer indicador con su denominador. | Análisis reproducible y primer resultado agregado. | Pendiente · [tareas de ingesta](https://github.com/gabrielagranja/compliance-culture-intelligence/blob/dev/openspec/changes/add-survey-ingestion/tasks.md). |
+| 4. Construcción del MVP | Integrar el indicador, políticas de ejemplo y asistente con citas. Definir la tarea y la línea base de modelo si corresponde. | Primera versión ejecutable para demostración. | Pendiente · [#4](https://github.com/gabrielagranja/compliance-culture-intelligence/issues/4). |
+| 5. Evaluación y validación | Comprobar trazabilidad, revisar al menos diez consultas del asistente y contrastar la utilidad con el cliente y la rúbrica académica. | Resultados de evaluación y ajustes priorizados. | Pendiente · [#5](https://github.com/gabrielagranja/compliance-culture-intelligence/issues/5). |
+
+La hoja de ruta expresa el orden de trabajo previsto. Las decisiones sobre fuente, indicadores, modelo y políticas de ejemplo se actualizarán con la evidencia y la valoración del cliente.
+
+## Cómo revisar el proyecto
+
+La rama predeterminada `main` presenta esta visión general. La documentación de trabajo, las especificaciones y el entorno de comprobación se encuentran en [`dev`](https://github.com/gabrielagranja/compliance-culture-intelligence/tree/dev).
+
+Para revisar la base técnica desde un clon con acceso al repositorio:
+
+```bash
+git switch dev
+npm ci
+npm run check
+```
+
+Se necesita Node.js `22.20.0` o posterior y npm. `npm run check` ejecuta la validación estricta de OpenSpec y una prueba mínima del entorno. Estas comprobaciones corresponden a la configuración documental actual; no requieren credenciales de IA ni descargar microdatos.
+
+Las pull requests hacia `dev` ejecutan las mismas comprobaciones en GitHub Actions. Los avisos pendientes de dependencias de desarrollo y sus alternativas están documentados en [la revisión de dependencias](https://github.com/gabrielagranja/compliance-culture-intelligence/blob/dev/docs/development-dependency-review.md).
+
+## Documentación y seguimiento
+
+- [Gobernanza: propósito, alcance y responsabilidades](https://github.com/gabrielagranja/compliance-culture-intelligence/blob/dev/docs/governance.md).
+- [Actas y decisiones de trabajo](https://github.com/gabrielagranja/compliance-culture-intelligence/tree/dev/docs/session-notes).
+- [Propuesta, especificación y tareas de ingesta](https://github.com/gabrielagranja/compliance-culture-intelligence/tree/dev/openspec/changes/add-survey-ingestion).
+- [Issues del proyecto](https://github.com/gabrielagranja/compliance-culture-intelligence/issues).
+- [Flujo de contribución](https://github.com/gabrielagranja/compliance-culture-intelligence/blob/dev/AGENTS.md).
+
+Los cambios se preparan en ramas propias y se revisan mediante pull requests. Los microdatos, las credenciales, los secretos y los archivos temporales se mantienen fuera del repositorio.
