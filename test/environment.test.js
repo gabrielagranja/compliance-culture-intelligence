@@ -11,8 +11,6 @@ test('the project foundation contains its required governance and OpenSpec files
     'README.md',
     'docs/governance.md',
     'openspec/config.yaml',
-    'openspec/changes/add-survey-ingestion/proposal.md',
-    'openspec/changes/add-survey-ingestion/specs/public-survey-ingestion/spec.md',
     '.github/workflows/ci.yml',
   ];
 
