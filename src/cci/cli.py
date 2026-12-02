@@ -2,9 +2,13 @@
 
     cci load --manifest <manifest.yaml> --data <file.csv> [--data-root data]
     cci validate --contract <manifest.yaml> --data <file.csv> [--output result.json]
+    cci indicator --manifest <manifest.yaml> --data <file.csv> --evaluation <evaluation.yaml>
 
 ``load`` stores an immutable raw copy and prints its load record.
 ``validate`` exits with 0 when validation passes and 1 when it is blocking.
+``indicator`` loads, builds the validated layer and writes one traceable
+report per indicator declared in the manifest; it exits with 1 when the
+source is not approved or validation blocks.
 """
 
 from __future__ import annotations
@@ -15,9 +19,13 @@ import sys
 from pathlib import Path
 
 from cci.contract import load_contract
+from cci.evaluation import load_evaluation
+from cci.indicators import IndicatorError
 from cci.ingest import load_raw
+from cci.report import build_indicator_report, write_indicator_report
 from cci.storage import DEFAULT_DATA_ROOT, DataLayout
-from cci.validation import validate_csv
+from cci.transform import build_validated
+from cci.validation import ValidationFailed, validate_csv
 
 
 def _load(args: argparse.Namespace) -> int:
@@ -40,6 +48,31 @@ def _validate(args: argparse.Namespace) -> int:
     return 1 if result.blocking else 0
 
 
+def _indicator(args: argparse.Namespace) -> int:
+    layout = DataLayout(args.data_root)
+    evaluation = load_evaluation(args.evaluation)
+    load = load_raw(args.data, args.manifest, layout, encoding=args.encoding)
+    try:
+        dataset = build_validated(load, layout, encoding=args.encoding)
+    except ValidationFailed as exc:
+        print(f"Validation blocks the calculation: {exc.result.summary()}")
+        return 1
+    if not dataset.manifest.indicators:
+        print("The manifest declares no indicators.")
+        return 1
+    print(f"Validated data: {dataset.reference} ({dataset.validation.rows_valid} records)")
+    for definition in dataset.manifest.indicators:
+        try:
+            report = build_indicator_report(dataset, definition, evaluation)
+        except IndicatorError as exc:
+            print(f"Indicator '{definition.indicator_id}' not calculated: {exc}")
+            return 1
+        path = write_indicator_report(report, layout)
+        print(f"{definition.indicator_id}: {report['indicator']['summary']}")
+        print(f"  Report: {path}")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="cci")
     commands = parser.add_subparsers(dest="command", required=True)
@@ -57,6 +90,14 @@ def main(argv: list[str] | None = None) -> int:
     validate.add_argument("--encoding", default="utf-8")
     validate.add_argument("--output", type=Path)
     validate.set_defaults(handler=_validate)
+
+    indicator = commands.add_parser("indicator", help="Compute the manifest indicators with full traceability.")
+    indicator.add_argument("--manifest", type=Path, required=True)
+    indicator.add_argument("--data", type=Path, required=True)
+    indicator.add_argument("--evaluation", type=Path, required=True)
+    indicator.add_argument("--data-root", type=Path, default=DEFAULT_DATA_ROOT)
+    indicator.add_argument("--encoding", default="utf-8")
+    indicator.set_defaults(handler=_indicator)
 
     args = parser.parse_args(argv)
     return args.handler(args)

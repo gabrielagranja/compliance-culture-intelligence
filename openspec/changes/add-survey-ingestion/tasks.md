@@ -16,11 +16,11 @@
 
 ## 3. Transformación e indicadores
 
-- [ ] 3.1 Implementar la transformación reproducible desde bruto a validado y registrar sus pasos en el manifiesto; verificar que el conjunto validado contiene solo observaciones que pasan el contrato.
+- [x] 3.1 Implementar la transformación reproducible desde bruto a validado y registrar sus pasos en el manifiesto; verificar que el conjunto validado contiene solo observaciones que pasan el contrato.
 - [x] 3.2 Implementar el primer indicador como porcentaje de respuestas favorables sobre respuestas válidas para el ítem seleccionado; verificar la fórmula, el conteo de respuestas válidas y el denominador en un caso controlado.
 - [x] 3.3 Implementar la lógica de denominador de participación como campo independiente; verificar que, cuando no existe un denominador válido, se muestra el número de respuestas válidas y el mensaje de que la tasa de participación no se puede calcular.
 - [x] 3.4 Añadir una comprobación de origen a la agregación pública; verificar que los registros simulados de Pulse quedan excluidos y que una mezcla no declarada falla de forma visible.
-- [ ] 3.5 Documentar en la salida del indicador la fuente, variables, transformaciones, versión de datos, respuestas válidas y limitaciones; verificar que el resumen permite reconstruir qué datos produjeron el valor mostrado.
+- [x] 3.5 Documentar en la salida del indicador la fuente, variables, transformaciones, versión de datos, respuestas válidas y limitaciones; verificar que el resumen permite reconstruir qué datos produjeron el valor mostrado.
 
 ## 4. Integración y revisión del MVP
 
