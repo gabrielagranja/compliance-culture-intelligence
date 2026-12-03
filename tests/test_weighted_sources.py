@@ -196,11 +196,11 @@ def _synthetic_osh(manifest, rows=120, seed=11):
     return pd.DataFrame(data)
 
 
-def test_osh_manifest_is_a_candidate_until_licence_evidence_exists():
+def test_osh_source_is_approved_with_gesis_availability_evidence():
     evaluation = load_evaluation(OSH / "evaluation.yaml")
-    assert evaluation.status.value == "candidate"
-    assert "license" in evaluation.unassessed_criteria()
-    assert not evaluation.usable_for_indicators
+    assert evaluation.status.value == "approved"
+    assert evaluation.usable_for_indicators
+    assert "Availability: 0" in evaluation.criteria["license"].evidence
 
 
 def test_osh_manifest_runs_through_the_whole_flow(tmp_path):
