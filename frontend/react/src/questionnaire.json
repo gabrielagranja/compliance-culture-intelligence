@@ -1,0 +1,82 @@
+{
+  "questions": [
+    {
+      "id": "P01",
+      "dimension": 0,
+      "text": "Sé cómo actuar cuando me surge una situación dudosa en el trabajo, como un regalo o un conflicto de interés."
+    },
+    {
+      "id": "P02",
+      "dimension": 1,
+      "text": "La dirección de la empresa actúa de acuerdo con los valores que comunica."
+    },
+    {
+      "id": "P03",
+      "dimension": 2,
+      "text": "Mi responsable directo hace lo mismo que pide a los demás."
+    },
+    {
+      "id": "P04",
+      "dimension": 2,
+      "text": "Cuando aprieta la presión por resultados, mi responsable sigue respetando las normas."
+    },
+    {
+      "id": "P05",
+      "dimension": 3,
+      "text": "Puedo alcanzar mis objetivos sin tener que saltarme normas ni procedimientos."
+    },
+    {
+      "id": "P06",
+      "dimension": 3,
+      "text": "Tengo el tiempo y los medios necesarios para hacer mi trabajo correctamente."
+    },
+    {
+      "id": "P07",
+      "dimension": 4,
+      "text": "Si dudo sobre qué es lo correcto, sé a quién preguntar y me siento cómodo/a haciéndolo."
+    },
+    {
+      "id": "P08",
+      "dimension": 5,
+      "text": "Si alguien de mi entorno hiciera algo incorrecto, probablemente se acabaría sabiendo."
+    },
+    {
+      "id": "P09",
+      "dimension": 6,
+      "text": "En mi equipo se puede hablar abiertamente de errores y dilemas."
+    },
+    {
+      "id": "P10",
+      "dimension": 6,
+      "text": "Podría plantear una preocupación sin temor a que me perjudique."
+    },
+    {
+      "id": "P11",
+      "dimension": 7,
+      "text": "Cuando alguien actúa de forma poco ética, hay consecuencias, sea quien sea."
+    },
+    {
+      "id": "P12",
+      "dimension": 7,
+      "text": "Aquí se reconoce a quien hace lo correcto, aunque le cueste."
+    }
+  ],
+  "areas": [
+    {
+      "id": "operaciones",
+      "label": "Operaciones"
+    },
+    {
+      "id": "comercial",
+      "label": "Comercial"
+    },
+    {
+      "id": "servicios",
+      "label": "Servicios"
+    },
+    {
+      "id": "direccion",
+      "label": "Dirección"
+    }
+  ]
+}
