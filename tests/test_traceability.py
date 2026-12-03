@@ -85,6 +85,7 @@ def test_transformation_record_lists_every_step(setup):
         "read_raw",
         "validate_contract",
         "exclude_rows_by_rule",
+        "select_columns",
         "tag_origin",
         "write_validated",
     ]

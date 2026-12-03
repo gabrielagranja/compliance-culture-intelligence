@@ -102,7 +102,16 @@ def build_indicator_report(
             "dimension": {"id": definition.dimension, "label": DIMENSIONS.get(definition.dimension, "")},
             "favorable_values": list(definition.favorable_values),
             "non_substantive_values": list(definition.non_substantive_values),
-            "formula": "favorable_responses / valid_responses * 100",
+            "population": {
+                "label": definition.population_label,
+                "filters": [{"column": column, "values": list(values)} for column, values in definition.population],
+            },
+            "weight_column": definition.weight_column or None,
+            "formula": (
+                f"sum({definition.weight_column}) of favourable / sum({definition.weight_column}) of valid * 100"
+                if definition.weight_column
+                else "favorable_responses / valid_responses * 100"
+            ),
         },
         "transformations": list(dataset.steps),
         "limitations": _limitations(result, definition, participation, dataset, evaluation),

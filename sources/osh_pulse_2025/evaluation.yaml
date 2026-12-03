@@ -1,0 +1,63 @@
+source_id: osh_pulse_2025
+name: Flash Eurobarometer OSH Pulse 2025 (OSH2, March-April 2025), GESIS ZA9142
+access_reference: https://doi.org/10.4232/1.14869 (GESIS ZA9142, version 2.0.0)
+consulted_on: '2026-12-03'
+status: candidate
+decision_notes: >-
+  Candidata como contexto para España sobre presión, acoso y voz, conforme a la
+  orientación de Ethical Strategists del 3 de diciembre de 2026. No puede aprobarse
+  mientras no se documenten las condiciones de uso de GESIS: hasta entonces no
+  produce indicadores.
+criteria:
+  relevance:
+    met: true
+    evidence: >-
+      Contiene exposición a riesgos psicosociales declarada por personas ocupadas
+      (b1_1 presión de tiempo, b1_2 violencia de terceros, b1_3 acoso o intimidación,
+      b1_4 comunicación deficiente, b1_5 autonomía, b1_6 reconocimiento), iniciativas
+      de prevención y consulta (e1_1-e1_4) y clima para hablar de salud mental (e2_1,
+      e2_2), con 1.006 casos de España. Ethical Strategists la eligió el 3 de diciembre
+      de 2026 como contexto para España y para la dimensión de viabilidad.
+    limitations: >-
+      Describe a la población ocupada de cada país, no a una organización concreta. No
+      pregunta por el canal ético ni por la confianza en Compliance.
+  access:
+    met: true
+    evidence: >-
+      Microdatos facilitados por Ethical Strategists el 3 de diciembre de 2026, tras
+      obtener acceso en GESIS. Archivo ZA9142_v2-0-0.sav, SHA-256
+      3e9ebe78908654bb9703f072a71572e3f42410f319f0a1b23366c844e6460644.
+    limitations: >-
+      El archivo se conserva fuera del repositorio, en raw/. La web de GESIS bloquea el
+      acceso automatizado, por lo que la ficha del estudio debe consultarse en un
+      navegador.
+  license:
+    met: null
+    evidence: ''
+    limitations: >-
+      Pendiente de documentar la categoría de acceso y las condiciones de uso de GESIS
+      (uso permitido, redistribución y cita obligatoria). Sin esta evidencia la fuente
+      no puede aprobarse.
+  data_dictionary:
+    met: true
+    evidence: >-
+      El archivo .sav incluye etiquetas de las 159 variables y de sus valores (por
+      ejemplo, b1_1 "Severe time pressure or overload of work": 1 Yes, 2 No, 98 Don't
+      know). Los códigos observados de las variables usadas coinciden con sus etiquetas.
+    limitations: >-
+      Falta revisar el cuestionario y el informe técnico oficiales de GESIS. Algunas
+      etiquetas declaran códigos que no aparecen en los datos (por ejemplo, dx5a 4 y 99).
+  quality:
+    met: true
+    evidence: >-
+      Perfil del 3 de diciembre de 2026: 28.204 casos de 30 países (UE-27, Islandia,
+      Noruega y Suiza), identificador uniqid único, sin valores vacíos en las variables
+      usadas salvo nace (571). Con los pesos de post-estratificación se reproducen las
+      cifras publicadas de presión de tiempo incluyendo "No sabe" en la base: España
+      49,05 % (publicado 49 %, peso w1) y UE-27 44,39 % (publicado 44 %, peso w116
+      restringido a eu27 = 1).
+    limitations: >-
+      Encuesta telefónica de marzo-abril de 2025 con cuestionario breve. Los
+      indicadores del proyecto dejan "No sabe" fuera de la base, por lo que difieren
+      ligeramente de las cifras publicadas (España 49,3 %, UE-27 44,7 % de exposición a
+      presión de tiempo).

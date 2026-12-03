@@ -1,0 +1,127 @@
+# Manifest of the candidate source osh_pulse_2025 (GESIS ZA9142, version 2.0.0).
+# Evaluation and evidence: sources/osh_pulse_2025/evaluation.yaml
+# Raw file (kept outside the repository, in raw/):
+#   ZA9142_v2-0-0.sav
+#   SHA-256 3e9ebe78908654bb9703f072a71572e3f42410f319f0a1b23366c844e6460644
+#
+# Role agreed with Ethical Strategists on 2026-12-03: context for Spain on pressure,
+# harassment and voice (Kaptein's feasibility dimension). It is never combined with
+# other sources in one calculation.
+#
+# The contract declares only the variables needed for indicators, EDA and the model
+# (data minimisation): the validated layer keeps these columns and drops the rest.
+# Codes are the SPSS codes: 98 = "Don't know", 99 = "Refusal" where applicable.
+#
+# Indicators: weighted shares for Spain (isocntry ES, weight w1) and EU-27 (eu27 = 1,
+# weight w116). "Don't know" (98) is shown apart, outside the base. Favourable answers
+# are presented in the panel as strengths: not being exposed to a risk, or having
+# voice and support.
+
+source_id: osh_pulse_2025
+
+contract:
+  id_column: uniqid
+  columns:
+    - {name: uniqid, type: string, unique: true}
+    # Quoted on purpose: unquoted NO is read by YAML as the boolean false (Norway).
+    - {name: isocntry, type: string, allowed: ["AT", "BE", "BG", "CH", "CY", "CZ", "DE", "DK", "EE", "ES", "FI", "FR", "GR", "HR", "HU", "IE", "IS", "IT", "LT", "LU", "LV", "MT", "NL", "NO", "PL", "PT", "RO", "SE", "SI", "SK"]}
+    - {name: eu27, type: integer, allowed: [0, 1]}
+    # Work context.
+    - {name: dx5a, type: integer, allowed: [1, 2, 3, 4, 99]}
+    - {name: dx5b, type: integer, allowed: [1, 2, 98]}
+    - {name: dx5c, type: integer, allowed: [1, 2, 3, 4, 5, 6, 7, 8, 9, 98, 99]}
+    - {name: dx5d, type: integer, allowed: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 98, 99]}
+    - {name: nace, type: integer, allowed: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], nullable: true}
+    - {name: dx5e, type: integer, allowed: [1, 2, 3, 98, 99]}
+    - {name: dx5f, type: integer, allowed: [1, 2, 3, 4, 5, 6, 98]}
+    - {name: dx6, type: integer, allowed: [1, 2, 3, 4, 5, 6, 98]}
+    # Used only to check model fairness, never as model inputs.
+    - {name: d1r1, type: integer, allowed: [1, 2, 3, 4]}
+    - {name: d2, type: integer, allowed: [1, 2, 3]}
+    - {name: dx8, type: integer, allowed: [1, 2, 3, 4, 99]}
+    # Digital technologies: effects (a1) and management (a2).
+    - {name: a1_1, type: integer, allowed: [1, 2, 98]}
+    - {name: a1_2, type: integer, allowed: [1, 2, 98]}
+    - {name: a1_3, type: integer, allowed: [1, 2, 98]}
+    - {name: a1_4, type: integer, allowed: [1, 2, 98]}
+    - {name: a1_5, type: integer, allowed: [1, 2, 98]}
+    - {name: a1_6, type: integer, allowed: [1, 2, 98]}
+    - {name: a2_1, type: integer, allowed: [1, 2, 98]}
+    - {name: a2_2, type: integer, allowed: [1, 2, 98]}
+    - {name: a2_3, type: integer, allowed: [1, 2, 98]}
+    - {name: a2_4, type: integer, allowed: [1, 2, 98]}
+    - {name: a2_5, type: integer, allowed: [1, 2, 98]}
+    - {name: a2_6, type: integer, allowed: [1, 2, 98]}
+    # Psychosocial risk exposure: 1 Yes, 2 No, 98 Don't know.
+    - {name: b1_1, type: integer, allowed: [1, 2, 98]}
+    - {name: b1_2, type: integer, allowed: [1, 2, 98]}
+    - {name: b1_3, type: integer, allowed: [1, 2, 98]}
+    - {name: b1_4, type: integer, allowed: [1, 2, 98]}
+    - {name: b1_5, type: integer, allowed: [1, 2, 98]}
+    - {name: b1_6, type: integer, allowed: [1, 2, 98]}
+    # Initiatives available at work: 1 Yes, 2 No, 98 Don't know.
+    - {name: e1_1, type: integer, allowed: [1, 2, 98]}
+    - {name: e1_2, type: integer, allowed: [1, 2, 98]}
+    - {name: e1_3, type: integer, allowed: [1, 2, 98]}
+    - {name: e1_4, type: integer, allowed: [1, 2, 98]}
+    # Statements: 1 Strongly agree, 2 Agree, 3 Disagree, 4 Strongly disagree, 98 Don't know.
+    - {name: e2_1, type: integer, allowed: [1, 2, 3, 4, 98]}
+    - {name: e2_2, type: integer, allowed: [1, 2, 3, 4, 98]}
+    # Post-stratification weights.
+    - {name: w1, type: number, minimum: 0}
+    - {name: w116, type: number, minimum: 0}
+
+indicators:
+  # --- Spain (weight w1) ----------------------------------------------------
+  - {id: es_no_time_pressure, column: b1_1, favorable_values: [2], non_substantive_values: [98],
+     dimension: viabilidad, population: [{column: isocntry, values: ["ES"]}], population_label: España, weight_column: w1,
+     question: "B1_1. Would you say that at work you are exposed to: severe time pressure or overload of work? (favourable: No)"}
+  - {id: es_no_harassment, column: b1_3, favorable_values: [2], non_substantive_values: [98],
+     dimension: indicios_incumplimiento, population: [{column: isocntry, values: ["ES"]}], population_label: España, weight_column: w1,
+     question: "B1_3. Would you say that at work you are exposed to: harassment or bullying? (favourable: No)"}
+  - {id: es_no_third_party_violence, column: b1_2, favorable_values: [2], non_substantive_values: [98],
+     dimension: indicios_incumplimiento, population: [{column: isocntry, values: ["ES"]}], population_label: España, weight_column: w1,
+     question: "B1_2. Would you say that at work you are exposed to: violence or verbal abuse from customers, patients, pupils, etc.? (favourable: No)"}
+  - {id: es_good_communication, column: b1_4, favorable_values: [2], non_substantive_values: [98],
+     dimension: confianza_canales, population: [{column: isocntry, values: ["ES"]}], population_label: España, weight_column: w1,
+     question: "B1_4. Would you say that at work you are exposed to: poor communication or cooperation within the organisation? (favourable: No)"}
+  - {id: es_worker_consultation, column: e1_3, favorable_values: [1], non_substantive_values: [98],
+     dimension: confianza_canales, population: [{column: isocntry, values: ["ES"]}], population_label: España, weight_column: w1,
+     question: "E1_3. Is consultation of workers about stressful aspects of work available in your workplace? (favourable: Yes)"}
+  - {id: es_comfortable_speaking_to_manager, column: e2_2, favorable_values: [1, 2], non_substantive_values: [98],
+     dimension: confianza_canales, population: [{column: isocntry, values: ["ES"]}], population_label: España, weight_column: w1,
+     question: "E2_2. I would feel comfortable speaking to my manager or supervisor about my mental health (favourable: strongly agree or agree)"}
+  - {id: es_no_career_penalty_fear, column: e2_1, favorable_values: [3, 4], non_substantive_values: [98],
+     dimension: confianza_canales, population: [{column: isocntry, values: ["ES"]}], population_label: España, weight_column: w1,
+     question: "E2_1. Disclosing a mental health condition would have a negative impact on my career (favourable: disagree or strongly disagree)"}
+  # --- EU-27 (weight w116 restricted to eu27 = 1) -----------------------------
+  - {id: eu27_no_time_pressure, column: b1_1, favorable_values: [2], non_substantive_values: [98],
+     dimension: viabilidad, population: [{column: eu27, values: [1]}], population_label: UE-27, weight_column: w116,
+     question: "B1_1. Would you say that at work you are exposed to: severe time pressure or overload of work? (favourable: No)"}
+  - {id: eu27_no_harassment, column: b1_3, favorable_values: [2], non_substantive_values: [98],
+     dimension: indicios_incumplimiento, population: [{column: eu27, values: [1]}], population_label: UE-27, weight_column: w116,
+     question: "B1_3. Would you say that at work you are exposed to: harassment or bullying? (favourable: No)"}
+  - {id: eu27_no_third_party_violence, column: b1_2, favorable_values: [2], non_substantive_values: [98],
+     dimension: indicios_incumplimiento, population: [{column: eu27, values: [1]}], population_label: UE-27, weight_column: w116,
+     question: "B1_2. Would you say that at work you are exposed to: violence or verbal abuse from customers, patients, pupils, etc.? (favourable: No)"}
+  - {id: eu27_good_communication, column: b1_4, favorable_values: [2], non_substantive_values: [98],
+     dimension: confianza_canales, population: [{column: eu27, values: [1]}], population_label: UE-27, weight_column: w116,
+     question: "B1_4. Would you say that at work you are exposed to: poor communication or cooperation within the organisation? (favourable: No)"}
+  - {id: eu27_worker_consultation, column: e1_3, favorable_values: [1], non_substantive_values: [98],
+     dimension: confianza_canales, population: [{column: eu27, values: [1]}], population_label: UE-27, weight_column: w116,
+     question: "E1_3. Is consultation of workers about stressful aspects of work available in your workplace? (favourable: Yes)"}
+  - {id: eu27_comfortable_speaking_to_manager, column: e2_2, favorable_values: [1, 2], non_substantive_values: [98],
+     dimension: confianza_canales, population: [{column: eu27, values: [1]}], population_label: UE-27, weight_column: w116,
+     question: "E2_2. I would feel comfortable speaking to my manager or supervisor about my mental health (favourable: strongly agree or agree)"}
+  - {id: eu27_no_career_penalty_fear, column: e2_1, favorable_values: [3, 4], non_substantive_values: [98],
+     dimension: confianza_canales, population: [{column: eu27, values: [1]}], population_label: UE-27, weight_column: w116,
+     question: "E2_1. Disclosing a mental health condition would have a negative impact on my career (favourable: disagree or strongly disagree)"}
+
+# No participation_denominator: the published file does not state how many people
+# were contacted per country.
+
+limitations:
+  - "Percepción declarada por personas ocupadas (asalariadas y autónomas) de 16 años o más en encuesta telefónica de marzo-abril de 2025; describe a la población ocupada del país, no a una organización concreta."
+  - "Indicadores ponderados con los pesos de post-estratificación de la encuesta; los conteos que acompañan al porcentaje no están ponderados."
+  - "'No sabe' se muestra aparte, fuera de la base; las cifras publicadas por el barómetro lo incluyen en la base y por eso pueden diferir unas décimas."
+  - "Fuente: Flash Eurobarometer OSH Pulse 2025, GESIS ZA9142, versión 2.0.0, DOI 10.4232/1.14869."

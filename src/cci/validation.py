@@ -127,6 +127,36 @@ def read_raw_csv(path: Path, encoding: str = "utf-8", delimiter: str = ",") -> p
     )
 
 
+def _sav_cell_to_text(value: Any) -> str:
+    """Render an SPSS value as text without losing information.
+
+    Missing values become ``""``, whole numbers drop the ``.0`` (``98.0`` -> ``"98"``)
+    and other floats keep their shortest exact representation.
+    """
+    if value is None:
+        return ""
+    if isinstance(value, float):
+        if math.isnan(value):
+            return ""
+        return str(int(value)) if value.is_integer() else repr(value)
+    return str(value)
+
+
+def read_raw_sav(path: Path) -> pd.DataFrame:
+    """Read an SPSS ``.sav`` file as text, using the stored codes (not value labels)."""
+    import pyreadstat
+
+    frame, _ = pyreadstat.read_sav(str(path), apply_value_formats=False)
+    return pd.DataFrame({column: frame[column].map(_sav_cell_to_text) for column in frame.columns})
+
+
+def read_raw_table(path: Path, encoding: str = "utf-8") -> pd.DataFrame:
+    """Read a raw source file as text: CSV or SPSS ``.sav`` by extension."""
+    if Path(path).suffix.lower() == ".sav":
+        return read_raw_sav(path)
+    return read_raw_csv(path, encoding=encoding)
+
+
 def _parse(value: str, column_type: ColumnType) -> tuple[Any, tuple[ErrorCode, str] | None]:
     if column_type is ColumnType.STRING:
         return value, None
@@ -226,7 +256,8 @@ def validate_frame(frame: pd.DataFrame, contract: DataContract) -> ValidationRes
 
 
 def validate_csv(path: Path, contract: DataContract, encoding: str = "utf-8") -> ValidationResult:
-    return validate_frame(read_raw_csv(path, encoding=encoding), contract)
+    """Validate a raw file (CSV or ``.sav``) against a contract."""
+    return validate_frame(read_raw_table(path, encoding=encoding), contract)
 
 
 def select_valid_rows(frame: pd.DataFrame, result: ValidationResult) -> pd.DataFrame:
