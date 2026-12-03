@@ -4,6 +4,7 @@
     cci validate --contract <manifest.yaml> --data <file.csv> [--output result.json]
     cci indicator --manifest <manifest.yaml> --data <file.csv> --evaluation <evaluation.yaml>
     cci eda --manifest <manifest.yaml> --data <file.csv|file.sav> [--out data/eda]
+    cci train --config models/harassment-v1.yaml --manifest <manifest.yaml> --data <file.sav> --evaluation <evaluation.yaml>
     cci pulse [--seed N] [--dont-know separate_over_received|hidden] [--dimension-method pooled|mean_of_questions]
 
 ``load`` stores an immutable raw copy and prints its load record.
@@ -107,6 +108,29 @@ def _pulse(args: argparse.Namespace) -> int:
     return 0
 
 
+def _train(args: argparse.Namespace) -> int:
+    from cci.model import DEFAULT_MODEL_ROOT, ModelError, load_model_config, run_training  # lazy: scikit-learn
+
+    config = load_model_config(args.config)
+    evaluation = load_evaluation(args.evaluation)
+    layout = DataLayout(args.data_root)
+    load = load_raw(args.data, args.manifest, layout, encoding=args.encoding)
+    try:
+        dataset = build_validated(load, layout, encoding=args.encoding)
+        result = run_training(dataset, evaluation, config, args.out or DEFAULT_MODEL_ROOT)
+    except ValidationFailed as exc:
+        print(f"Validation blocks the training: {exc.result.summary()}")
+        return 1
+    except ModelError as exc:
+        print(f"Training not run: {exc}")
+        return 1
+    test = result.test
+    print(f"Selected model: {result.selected} (threshold {result.threshold:.3f})")
+    print(f"Test PR-AUC {test['pr_auc']:.3f} vs baseline {test['baseline_pr_auc']:.3f}; ROC-AUC {test['roc_auc']:.3f}")
+    print(f"Report: {result.directory / 'report.md'}")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="cci")
     commands = parser.add_subparsers(dest="command", required=True)
@@ -148,6 +172,16 @@ def main(argv: list[str] | None = None) -> int:
     pulse.add_argument("--minimum", type=int, default=5)
     pulse.add_argument("--data-root", type=Path, default=DEFAULT_DATA_ROOT)
     pulse.set_defaults(handler=_pulse)
+
+    train = commands.add_parser("train", help="Train and evaluate the harassment factor model.")
+    train.add_argument("--config", type=Path, required=True)
+    train.add_argument("--manifest", type=Path, required=True)
+    train.add_argument("--data", type=Path, required=True)
+    train.add_argument("--evaluation", type=Path, required=True)
+    train.add_argument("--data-root", type=Path, default=DEFAULT_DATA_ROOT)
+    train.add_argument("--out", type=Path, help="Model runs root (default: data/models)")
+    train.add_argument("--encoding", default="utf-8")
+    train.set_defaults(handler=_train)
 
     args = parser.parse_args(argv)
     return args.handler(args)

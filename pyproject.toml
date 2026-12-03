@@ -9,6 +9,7 @@ dependencies = [
     "pandas>=2.2",
     "pyreadstat>=1.2",
     "pyyaml>=6.0",
+    "scikit-learn>=1.5",
 ]
 
 [project.scripts]

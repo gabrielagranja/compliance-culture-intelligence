@@ -117,6 +117,19 @@ uv run cci eda --manifest sources/osh_pulse_2025/manifest.yaml --data raw/ZA9142
 
 El EDA es descriptivo: las asociaciones no implican causalidad y no se puntúa a ninguna persona.
 
+**5. Modelo de factores asociados al acoso.** Entrena y evalúa el clasificador de la exposición declarada a acoso entre asalariados de OSH Pulse 2025, según la configuración versionada `models/harassment-v1.yaml`:
+
+```bash
+uv run cci train --config models/harassment-v1.yaml --manifest sources/osh_pulse_2025/manifest.yaml --data raw/ZA9142_v2-0-0.sav --evaluation sources/osh_pulse_2025/evaluation.yaml
+```
+
+- **Partición:** 70/15/15 estratificada por variable objetivo y país, con semilla, fijada antes de cualquier ajuste. El conjunto de prueba se evalúa una sola vez.
+- **Modelos:** línea base, regresión logística, *random forest* y *gradient boosting*, ajustados con validación cruzada por PR-AUC. El umbral se fija en validación.
+- **Evaluación:** PR-AUC con intervalo *bootstrap*, ROC-AUC, Brier, calibración, resultados de España, errores por país, sector y tamaño, y equidad por sexo y edad, que no son variables de entrada.
+- **Interpretación:** importancia por permutación, razones de probabilidades y ablación sin violencia de terceros.
+
+Los artefactos (informe, ficha del modelo, métricas, salida agregada para el panel y modelo serializado) se escriben en `data/models/<ejecución>/`, fuera del control de versiones. El modelo solo sirve para identificar condiciones asociadas en agregado: no puntúa ni señala a personas.
+
 ### Indicadores del Pulse (datos simulados)
 
 El cuestionario Pulse v2 de Ethical Strategists tiene una única definición versionada, que comparten Python y el frontend: [`shared/pulse/questionnaire-v2.json`](shared/pulse/questionnaire-v2.json). El texto original está en [docs/pulse/cuestionario-v2.md](docs/pulse/cuestionario-v2.md). Para generar las respuestas simuladas del MVP y la salida agregada del panel:
