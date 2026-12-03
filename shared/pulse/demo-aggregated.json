@@ -1,0 +1,670 @@
+{
+  "questionnaire_version": "pulse-v2",
+  "config": {
+    "dont_know": "separate_over_received",
+    "dimension_method": "pooled",
+    "minimum_group_size": 5
+  },
+  "origin": "pulse_simulated",
+  "vocabulary": {
+    "strength": "fortaleza",
+    "improvement": "oportunidad de mejora"
+  },
+  "dimensions": [
+    {
+      "id": "claridad",
+      "label": "Claridad"
+    },
+    {
+      "id": "congruencia_direccion",
+      "label": "Congruencia de la dirección"
+    },
+    {
+      "id": "congruencia_mando",
+      "label": "Congruencia del mando directo"
+    },
+    {
+      "id": "viabilidad",
+      "label": "Viabilidad"
+    },
+    {
+      "id": "apoyo",
+      "label": "Apoyo"
+    },
+    {
+      "id": "transparencia",
+      "label": "Transparencia"
+    },
+    {
+      "id": "capacidad_discusion",
+      "label": "Capacidad de discusión"
+    },
+    {
+      "id": "sancionabilidad",
+      "label": "Sancionabilidad"
+    }
+  ],
+  "company": {
+    "status": "published",
+    "responses": 43,
+    "headcount": 60,
+    "participation_percent": 71.66666666666667,
+    "comments": 13,
+    "questions": [
+      {
+        "id": "P01",
+        "dimension": "claridad",
+        "status": "published",
+        "strength_percent": 76.92307692307693,
+        "improvement_percent": 23.076923076923066,
+        "valid": 39,
+        "dont_know_percent": 9.30232558139535
+      },
+      {
+        "id": "P02",
+        "dimension": "congruencia_direccion",
+        "status": "published",
+        "strength_percent": 76.92307692307693,
+        "improvement_percent": 23.076923076923066,
+        "valid": 39,
+        "dont_know_percent": 9.30232558139535
+      },
+      {
+        "id": "P03",
+        "dimension": "congruencia_mando",
+        "status": "published",
+        "strength_percent": 82.5,
+        "improvement_percent": 17.5,
+        "valid": 40,
+        "dont_know_percent": 6.976744186046512
+      },
+      {
+        "id": "P04",
+        "dimension": "congruencia_mando",
+        "status": "published",
+        "strength_percent": 43.58974358974359,
+        "improvement_percent": 56.41025641025641,
+        "valid": 39,
+        "dont_know_percent": 9.30232558139535
+      },
+      {
+        "id": "P05",
+        "dimension": "viabilidad",
+        "status": "published",
+        "strength_percent": 70.73170731707317,
+        "improvement_percent": 29.268292682926827,
+        "valid": 41,
+        "dont_know_percent": 4.651162790697675
+      },
+      {
+        "id": "P06",
+        "dimension": "viabilidad",
+        "status": "published",
+        "strength_percent": 58.97435897435898,
+        "improvement_percent": 41.02564102564102,
+        "valid": 39,
+        "dont_know_percent": 9.30232558139535
+      },
+      {
+        "id": "P07",
+        "dimension": "apoyo",
+        "status": "published",
+        "strength_percent": 69.04761904761905,
+        "improvement_percent": 30.95238095238095,
+        "valid": 42,
+        "dont_know_percent": 2.3255813953488373
+      },
+      {
+        "id": "P08",
+        "dimension": "transparencia",
+        "status": "published",
+        "strength_percent": 47.61904761904761,
+        "improvement_percent": 52.38095238095239,
+        "valid": 42,
+        "dont_know_percent": 2.3255813953488373
+      },
+      {
+        "id": "P09",
+        "dimension": "capacidad_discusion",
+        "status": "published",
+        "strength_percent": 53.65853658536586,
+        "improvement_percent": 46.34146341463414,
+        "valid": 41,
+        "dont_know_percent": 4.651162790697675
+      },
+      {
+        "id": "P10",
+        "dimension": "capacidad_discusion",
+        "status": "published",
+        "strength_percent": 47.5,
+        "improvement_percent": 52.5,
+        "valid": 40,
+        "dont_know_percent": 6.976744186046512
+      },
+      {
+        "id": "P11",
+        "dimension": "sancionabilidad",
+        "status": "published",
+        "strength_percent": 38.46153846153847,
+        "improvement_percent": 61.53846153846153,
+        "valid": 39,
+        "dont_know_percent": 9.30232558139535
+      },
+      {
+        "id": "P12",
+        "dimension": "sancionabilidad",
+        "status": "published",
+        "strength_percent": 59.523809523809526,
+        "improvement_percent": 40.476190476190474,
+        "valid": 42,
+        "dont_know_percent": 2.3255813953488373
+      }
+    ],
+    "dimensions": [
+      {
+        "id": "claridad",
+        "label": "Claridad",
+        "status": "published",
+        "strength_percent": 76.92307692307693,
+        "improvement_percent": 23.076923076923066
+      },
+      {
+        "id": "congruencia_direccion",
+        "label": "Congruencia de la dirección",
+        "status": "published",
+        "strength_percent": 76.92307692307693,
+        "improvement_percent": 23.076923076923066
+      },
+      {
+        "id": "congruencia_mando",
+        "label": "Congruencia del mando directo",
+        "status": "published",
+        "strength_percent": 63.29113924050633,
+        "improvement_percent": 36.70886075949367
+      },
+      {
+        "id": "viabilidad",
+        "label": "Viabilidad",
+        "status": "published",
+        "strength_percent": 65.0,
+        "improvement_percent": 35.0
+      },
+      {
+        "id": "apoyo",
+        "label": "Apoyo",
+        "status": "published",
+        "strength_percent": 69.04761904761905,
+        "improvement_percent": 30.95238095238095
+      },
+      {
+        "id": "transparencia",
+        "label": "Transparencia",
+        "status": "published",
+        "strength_percent": 47.61904761904761,
+        "improvement_percent": 52.38095238095239
+      },
+      {
+        "id": "capacidad_discusion",
+        "label": "Capacidad de discusión",
+        "status": "published",
+        "strength_percent": 50.617283950617285,
+        "improvement_percent": 49.382716049382715
+      },
+      {
+        "id": "sancionabilidad",
+        "label": "Sancionabilidad",
+        "status": "published",
+        "strength_percent": 49.382716049382715,
+        "improvement_percent": 50.617283950617285
+      }
+    ]
+  },
+  "areas": [
+    {
+      "id": "operaciones",
+      "label": "Operaciones",
+      "status": "published",
+      "responses": 18,
+      "headcount": 24,
+      "participation_percent": 75.0,
+      "comments": 5,
+      "questions": [
+        {
+          "id": "P01",
+          "dimension": "claridad",
+          "status": "published",
+          "strength_percent": 80.0,
+          "improvement_percent": 20.0,
+          "valid": 15,
+          "dont_know_percent": 16.666666666666664,
+          "company_strength_percent": 76.92307692307693,
+          "difference_points": 3.076923076923066
+        },
+        {
+          "id": "P02",
+          "dimension": "congruencia_direccion",
+          "status": "published",
+          "strength_percent": 70.58823529411765,
+          "improvement_percent": 29.411764705882348,
+          "valid": 17,
+          "dont_know_percent": 5.555555555555555,
+          "company_strength_percent": 76.92307692307693,
+          "difference_points": -6.334841628959282
+        },
+        {
+          "id": "P03",
+          "dimension": "congruencia_mando",
+          "status": "published",
+          "strength_percent": 87.5,
+          "improvement_percent": 12.5,
+          "valid": 16,
+          "dont_know_percent": 11.11111111111111,
+          "company_strength_percent": 82.5,
+          "difference_points": 5.0
+        },
+        {
+          "id": "P04",
+          "dimension": "congruencia_mando",
+          "status": "published",
+          "strength_percent": 37.5,
+          "improvement_percent": 62.5,
+          "valid": 16,
+          "dont_know_percent": 11.11111111111111,
+          "company_strength_percent": 43.58974358974359,
+          "difference_points": -6.089743589743591
+        },
+        {
+          "id": "P05",
+          "dimension": "viabilidad",
+          "status": "published",
+          "strength_percent": 82.35294117647058,
+          "improvement_percent": 17.64705882352942,
+          "valid": 17,
+          "dont_know_percent": 5.555555555555555,
+          "company_strength_percent": 70.73170731707317,
+          "difference_points": 11.621233859397407
+        },
+        {
+          "id": "P06",
+          "dimension": "viabilidad",
+          "status": "published",
+          "strength_percent": 55.55555555555556,
+          "improvement_percent": 44.44444444444444,
+          "valid": 18,
+          "dont_know_percent": 0.0,
+          "company_strength_percent": 58.97435897435898,
+          "difference_points": -3.418803418803421
+        },
+        {
+          "id": "P07",
+          "dimension": "apoyo",
+          "status": "published",
+          "strength_percent": 76.47058823529412,
+          "improvement_percent": 23.529411764705884,
+          "valid": 17,
+          "dont_know_percent": 5.555555555555555,
+          "company_strength_percent": 69.04761904761905,
+          "difference_points": 7.422969187675065
+        },
+        {
+          "id": "P08",
+          "dimension": "transparencia",
+          "status": "published",
+          "strength_percent": 55.55555555555556,
+          "improvement_percent": 44.44444444444444,
+          "valid": 18,
+          "dont_know_percent": 0.0,
+          "company_strength_percent": 47.61904761904761,
+          "difference_points": 7.936507936507944
+        },
+        {
+          "id": "P09",
+          "dimension": "capacidad_discusion",
+          "status": "published",
+          "strength_percent": 68.75,
+          "improvement_percent": 31.25,
+          "valid": 16,
+          "dont_know_percent": 11.11111111111111,
+          "company_strength_percent": 53.65853658536586,
+          "difference_points": 15.091463414634141
+        },
+        {
+          "id": "P10",
+          "dimension": "capacidad_discusion",
+          "status": "published",
+          "strength_percent": 52.94117647058824,
+          "improvement_percent": 47.05882352941176,
+          "valid": 17,
+          "dont_know_percent": 5.555555555555555,
+          "company_strength_percent": 47.5,
+          "difference_points": 5.441176470588239
+        },
+        {
+          "id": "P11",
+          "dimension": "sancionabilidad",
+          "status": "published",
+          "strength_percent": 35.714285714285715,
+          "improvement_percent": 64.28571428571428,
+          "valid": 14,
+          "dont_know_percent": 22.22222222222222,
+          "company_strength_percent": 38.46153846153847,
+          "difference_points": -2.7472527472527517
+        },
+        {
+          "id": "P12",
+          "dimension": "sancionabilidad",
+          "status": "published",
+          "strength_percent": 58.82352941176471,
+          "improvement_percent": 41.17647058823529,
+          "valid": 17,
+          "dont_know_percent": 5.555555555555555,
+          "company_strength_percent": 59.523809523809526,
+          "difference_points": -0.7002801120448154
+        }
+      ],
+      "dimensions": [
+        {
+          "id": "claridad",
+          "label": "Claridad",
+          "status": "published",
+          "strength_percent": 80.0,
+          "improvement_percent": 20.0,
+          "company_strength_percent": 76.92307692307693,
+          "difference_points": 3.076923076923066
+        },
+        {
+          "id": "congruencia_direccion",
+          "label": "Congruencia de la dirección",
+          "status": "published",
+          "strength_percent": 70.58823529411765,
+          "improvement_percent": 29.411764705882348,
+          "company_strength_percent": 76.92307692307693,
+          "difference_points": -6.334841628959282
+        },
+        {
+          "id": "congruencia_mando",
+          "label": "Congruencia del mando directo",
+          "status": "published",
+          "strength_percent": 62.5,
+          "improvement_percent": 37.5,
+          "company_strength_percent": 63.29113924050633,
+          "difference_points": -0.7911392405063324
+        },
+        {
+          "id": "viabilidad",
+          "label": "Viabilidad",
+          "status": "published",
+          "strength_percent": 68.57142857142857,
+          "improvement_percent": 31.42857142857143,
+          "company_strength_percent": 65.0,
+          "difference_points": 3.5714285714285694
+        },
+        {
+          "id": "apoyo",
+          "label": "Apoyo",
+          "status": "published",
+          "strength_percent": 76.47058823529412,
+          "improvement_percent": 23.529411764705884,
+          "company_strength_percent": 69.04761904761905,
+          "difference_points": 7.422969187675065
+        },
+        {
+          "id": "transparencia",
+          "label": "Transparencia",
+          "status": "published",
+          "strength_percent": 55.55555555555556,
+          "improvement_percent": 44.44444444444444,
+          "company_strength_percent": 47.61904761904761,
+          "difference_points": 7.936507936507944
+        },
+        {
+          "id": "capacidad_discusion",
+          "label": "Capacidad de discusión",
+          "status": "published",
+          "strength_percent": 60.60606060606061,
+          "improvement_percent": 39.39393939393939,
+          "company_strength_percent": 50.617283950617285,
+          "difference_points": 9.988776655443324
+        },
+        {
+          "id": "sancionabilidad",
+          "label": "Sancionabilidad",
+          "status": "published",
+          "strength_percent": 48.38709677419355,
+          "improvement_percent": 51.61290322580645,
+          "company_strength_percent": 49.382716049382715,
+          "difference_points": -0.9956192751891635
+        }
+      ]
+    },
+    {
+      "id": "comercial",
+      "label": "Comercial",
+      "status": "published",
+      "responses": 14,
+      "headcount": 20,
+      "participation_percent": 70.0,
+      "comments": 3,
+      "questions": [
+        {
+          "id": "P01",
+          "dimension": "claridad",
+          "status": "published",
+          "strength_percent": 71.42857142857143,
+          "improvement_percent": 28.57142857142857,
+          "valid": 14,
+          "dont_know_percent": 0.0,
+          "company_strength_percent": 76.92307692307693,
+          "difference_points": -5.494505494505503
+        },
+        {
+          "id": "P02",
+          "dimension": "congruencia_direccion",
+          "status": "published",
+          "strength_percent": 75.0,
+          "improvement_percent": 25.0,
+          "valid": 12,
+          "dont_know_percent": 14.285714285714285,
+          "company_strength_percent": 76.92307692307693,
+          "difference_points": -1.923076923076934
+        },
+        {
+          "id": "P03",
+          "dimension": "congruencia_mando",
+          "status": "published",
+          "strength_percent": 84.61538461538461,
+          "improvement_percent": 15.384615384615387,
+          "valid": 13,
+          "dont_know_percent": 7.142857142857142,
+          "company_strength_percent": 82.5,
+          "difference_points": 2.115384615384613
+        },
+        {
+          "id": "P04",
+          "dimension": "congruencia_mando",
+          "status": "published",
+          "strength_percent": 50.0,
+          "improvement_percent": 50.0,
+          "valid": 12,
+          "dont_know_percent": 14.285714285714285,
+          "company_strength_percent": 43.58974358974359,
+          "difference_points": 6.410256410256409
+        },
+        {
+          "id": "P05",
+          "dimension": "viabilidad",
+          "status": "published",
+          "strength_percent": 50.0,
+          "improvement_percent": 50.0,
+          "valid": 14,
+          "dont_know_percent": 0.0,
+          "company_strength_percent": 70.73170731707317,
+          "difference_points": -20.731707317073173
+        },
+        {
+          "id": "P06",
+          "dimension": "viabilidad",
+          "status": "published",
+          "strength_percent": 50.0,
+          "improvement_percent": 50.0,
+          "valid": 12,
+          "dont_know_percent": 14.285714285714285,
+          "company_strength_percent": 58.97435897435898,
+          "difference_points": -8.974358974358978
+        },
+        {
+          "id": "P07",
+          "dimension": "apoyo",
+          "status": "published",
+          "strength_percent": 57.14285714285714,
+          "improvement_percent": 42.85714285714286,
+          "valid": 14,
+          "dont_know_percent": 0.0,
+          "company_strength_percent": 69.04761904761905,
+          "difference_points": -11.904761904761912
+        },
+        {
+          "id": "P08",
+          "dimension": "transparencia",
+          "status": "published",
+          "strength_percent": 23.076923076923077,
+          "improvement_percent": 76.92307692307692,
+          "valid": 13,
+          "dont_know_percent": 7.142857142857142,
+          "company_strength_percent": 47.61904761904761,
+          "difference_points": -24.542124542124537
+        },
+        {
+          "id": "P09",
+          "dimension": "capacidad_discusion",
+          "status": "published",
+          "strength_percent": 42.857142857142854,
+          "improvement_percent": 57.142857142857146,
+          "valid": 14,
+          "dont_know_percent": 0.0,
+          "company_strength_percent": 53.65853658536586,
+          "difference_points": -10.801393728223005
+        },
+        {
+          "id": "P10",
+          "dimension": "capacidad_discusion",
+          "status": "published",
+          "strength_percent": 30.76923076923077,
+          "improvement_percent": 69.23076923076923,
+          "valid": 13,
+          "dont_know_percent": 7.142857142857142,
+          "company_strength_percent": 47.5,
+          "difference_points": -16.73076923076923
+        },
+        {
+          "id": "P11",
+          "dimension": "sancionabilidad",
+          "status": "published",
+          "strength_percent": 28.57142857142857,
+          "improvement_percent": 71.42857142857143,
+          "valid": 14,
+          "dont_know_percent": 0.0,
+          "company_strength_percent": 38.46153846153847,
+          "difference_points": -9.890109890109898
+        },
+        {
+          "id": "P12",
+          "dimension": "sancionabilidad",
+          "status": "published",
+          "strength_percent": 50.0,
+          "improvement_percent": 50.0,
+          "valid": 14,
+          "dont_know_percent": 0.0,
+          "company_strength_percent": 59.523809523809526,
+          "difference_points": -9.523809523809526
+        }
+      ],
+      "dimensions": [
+        {
+          "id": "claridad",
+          "label": "Claridad",
+          "status": "published",
+          "strength_percent": 71.42857142857143,
+          "improvement_percent": 28.57142857142857,
+          "company_strength_percent": 76.92307692307693,
+          "difference_points": -5.494505494505503
+        },
+        {
+          "id": "congruencia_direccion",
+          "label": "Congruencia de la dirección",
+          "status": "published",
+          "strength_percent": 75.0,
+          "improvement_percent": 25.0,
+          "company_strength_percent": 76.92307692307693,
+          "difference_points": -1.923076923076934
+        },
+        {
+          "id": "congruencia_mando",
+          "label": "Congruencia del mando directo",
+          "status": "published",
+          "strength_percent": 68.0,
+          "improvement_percent": 32.0,
+          "company_strength_percent": 63.29113924050633,
+          "difference_points": 4.708860759493668
+        },
+        {
+          "id": "viabilidad",
+          "label": "Viabilidad",
+          "status": "published",
+          "strength_percent": 50.0,
+          "improvement_percent": 50.0,
+          "company_strength_percent": 65.0,
+          "difference_points": -15.0
+        },
+        {
+          "id": "apoyo",
+          "label": "Apoyo",
+          "status": "published",
+          "strength_percent": 57.14285714285714,
+          "improvement_percent": 42.85714285714286,
+          "company_strength_percent": 69.04761904761905,
+          "difference_points": -11.904761904761912
+        },
+        {
+          "id": "transparencia",
+          "label": "Transparencia",
+          "status": "published",
+          "strength_percent": 23.076923076923077,
+          "improvement_percent": 76.92307692307692,
+          "company_strength_percent": 47.61904761904761,
+          "difference_points": -24.542124542124537
+        },
+        {
+          "id": "capacidad_discusion",
+          "label": "Capacidad de discusión",
+          "status": "published",
+          "strength_percent": 37.03703703703704,
+          "improvement_percent": 62.96296296296296,
+          "company_strength_percent": 50.617283950617285,
+          "difference_points": -13.580246913580247
+        },
+        {
+          "id": "sancionabilidad",
+          "label": "Sancionabilidad",
+          "status": "published",
+          "strength_percent": 39.285714285714285,
+          "improvement_percent": 60.714285714285715,
+          "company_strength_percent": 49.382716049382715,
+          "difference_points": -10.09700176366843
+        }
+      ]
+    },
+    {
+      "id": "servicios",
+      "label": "Servicios",
+      "status": "protected",
+      "reason": "supresion_complementaria"
+    },
+    {
+      "id": "direccion",
+      "label": "Dirección",
+      "status": "protected",
+      "reason": "grupo_pequeno"
+    }
+  ]
+}

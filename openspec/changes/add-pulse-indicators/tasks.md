@@ -24,11 +24,12 @@
 
 ## 5. Integración
 
-- [ ] 5.1 Adaptar el frontend para que lea `shared/pulse/questionnaire-v2.json` y la salida agregada, retirando las copias del borrador anterior y sus criterios provisionales; verificar con una prueba que las etiquetas mostradas coinciden con la definición compartida.
+- [x] 5.1 Adaptar el frontend para que lea `shared/pulse/questionnaire-v2.json` y la salida agregada, retirando las copias del borrador anterior y sus criterios provisionales; verificar con una prueba que las etiquetas mostradas coinciden con la definición compartida.
 - [x] 5.2 Ejecutar la verificación documentada en `README.md` (OpenSpec estricto, pruebas Python y pruebas del frontend); verificar que todo pasa.
 
 ## Seguimiento del flujo
 
+- Decidir la retirada del prototipo estático de `frontend/` (`pulse.js`), que conserva el borrador anterior; la aplicación React ya usa la definición compartida.
 - Las reglas de «No lo sé» y del indicador por dimensión siguen pendientes de confirmación del cliente; se aplican por configuración.
 - Si la prueba previa con 5 o 6 personas cambia algún texto, se crea una nueva versión del JSON con la misma estructura.
 - Archivar el cambio cuando se cumplan los requisitos de revisión del proyecto.

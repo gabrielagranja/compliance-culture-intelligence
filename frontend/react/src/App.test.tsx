@@ -33,20 +33,41 @@ test("corregir respuestas elimina errores y finalizar borra el borrador", async 
   ).toBe("");
 });
 
+import shared from "../../../shared/pulse/questionnaire-v2.json";
+test("muestra las preguntas y opciones de la definición compartida v2", async () => {
+  const user = userEvent.setup();
+  render(<Pulse />);
+  await user.selectOptions(screen.getByLabelText("Área ficticia"), "comercial");
+  await user.click(screen.getByText("Continuar"));
+  const legends = [...document.querySelectorAll("legend")].map((l) => l.textContent);
+  expect(legends).toEqual(shared.questions.slice(0, 4).map((q) => q.text));
+  for (const label of [...shared.questions[0].options!, shared.dont_know_label])
+    expect(screen.getAllByRole("radio", { name: label }).length).toBeGreaterThan(0);
+  expect(screen.getAllByRole("radio", { name: "Siempre o casi siempre" }).length).toBe(2);
+  expect(screen.queryByText(/desacuerdo/)).toBeNull();
+});
+
 import Results from "./Results";
-test("muestra la base por pregunta y oculta cifras al cambiar a grupos protegidos", async () => {
+test("muestra fortalezas del backend y oculta cifras al cambiar a grupos protegidos", async () => {
   const user = userEvent.setup();
   render(<Results />);
   await user.click(screen.getByText(/Claridad:/));
-  expect(
-    screen.getByText(/32 favorables de 38 respuestas válidas/),
-  ).toBeTruthy();
+  const p01 = screen.getByText("P01").closest("p")!.textContent;
+  expect(p01).toContain("Fortaleza 76,9 % de 39 respuestas válidas");
+  expect(p01).toContain("«No lo sé»: 9,3 % de las recibidas");
+  expect(screen.queryByText(/favorable/i)).toBeNull();
+  await user.selectOptions(
+    screen.getByLabelText("Población del indicador"),
+    "operaciones",
+  );
+  expect(screen.getByText(/Claridad:.*Empresa: 76,9 %/)).toBeTruthy();
   for (const area of ["direccion", "servicios"]) {
     await user.selectOptions(
       screen.getByLabelText("Población del indicador"),
       area,
     );
     expect(screen.getByRole("status").textContent).toContain("Grupo protegido");
+    expect(screen.queryByText(/Fortaleza/)).toBeNull();
     expect(screen.queryByText(/Participación:/)).toBeNull();
   }
   await user.selectOptions(screen.getByRole("combobox"), "empty");
