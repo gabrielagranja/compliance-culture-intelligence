@@ -18,6 +18,18 @@ const labels = [
   "Fuentes de datos",
   "Asistente documental",
 ];
+const descriptions: Record<View, string> = {
+  resumen:
+    "Elige un recorrido para explorar la cultura ética de una organización ficticia.",
+  pulse:
+    "Reflexiona sobre situaciones cotidianas de trabajo. Puedes revisar tus respuestas antes de terminar.",
+  resultados:
+    "Compara las dimensiones y abre cada indicador para conocer su base de cálculo.",
+  fuentes:
+    "Consulta la procedencia y el alcance de las encuestas que orientan el proyecto.",
+  asistente:
+    "Explora cómo se documenta una respuesta y qué ocurre cuando falta evidencia.",
+};
 const options = ["1", "2", "3", "4", "5", "unknown"];
 const valid = (value: string | undefined) => options.includes(value ?? "");
 function route(): View {
@@ -60,6 +72,9 @@ export default function App() {
             href={"#" + v}
             aria-current={view === v ? "page" : undefined}
           >
+            <span aria-hidden="true" className="nav-index">
+              0{i + 1}
+            </span>
             {labels[i]}
           </a>
         ))}
@@ -69,22 +84,31 @@ export default function App() {
           Demostración · Cuestionario en revisión · Utiliza únicamente datos
           ficticios.
         </p>
-        <h1 ref={heading} tabIndex={-1}>
-          {labels[views.indexOf(view)]}
-        </h1>
+        <header className="page-heading">
+          <p className="eyebrow">
+            Cuaderno de cultura ética · 0{views.indexOf(view) + 1} / 05
+          </p>
+          <h1 ref={heading} tabIndex={-1}>
+            {labels[views.indexOf(view)]}
+          </h1>
+          <p className="page-intro">{descriptions[view]}</p>
+        </header>
         <section hidden={view !== "pulse"}>
           <Pulse />
         </section>
         {view === "resumen" && (
-          <section>
+          <section className="overview">
             <p className="eyebrow">De la escucha a la acción</p>
-            <h2>Una pregunta abre una perspectiva.</h2>
+            <h2>¿Cómo se vive la ética en el trabajo?</h2>
             <p>
               Explora doce afirmaciones propias inspiradas en las ocho
               dimensiones de Kaptein. Este borrador no es una escala validada.
             </p>
             <a className="button" href="#pulse">
               Probar el Pulse
+            </a>
+            <a className="secondary-link" href="#resultados">
+              Explorar resultados →
             </a>
             <p>
               La demostración no envía ni conserva tus respuestas al finalizar o
@@ -96,11 +120,14 @@ export default function App() {
         {view === "fuentes" && (
           <section>
             <h2>Cada fuente, en su contexto</h2>
+            <p className="eyebrow">01 / Cultura ética</p>
             <h3>Malasia</h3>
             <p>
               Base de indicadores de cultura ética. Sus participantes no
               representan a la plantilla de una empresa española.
             </p>
+            <hr />
+            <p className="eyebrow">02 / Contexto laboral español</p>
             <h3>OSH Pulse 2025</h3>
             <p>
               Contexto de condiciones de trabajo en España. El ETL incorpora
@@ -110,7 +137,16 @@ export default function App() {
         )}
         {view === "asistente" && <Assistant />}
       </main>
-      <footer>Prototipo académico · Ethical Strategists</footer>
+      <footer className="site-footer">
+        <div>
+          <strong>Compliance Culture Intelligence</strong>
+          <p>Prototipo académico · Ethical Strategists</p>
+        </div>
+        <div className="footer-links">
+          <a href="#resumen">Inicio</a>
+          <a href="#fuentes">Fuentes de datos</a>
+        </div>
+      </footer>
     </>
   );
 }
@@ -163,6 +199,11 @@ export function Pulse() {
   }
   return (
     <>
+      <p className="eyebrow">
+        {step === 5
+          ? "Recorrido completado"
+          : Object.keys(answers).length + " de 12 afirmaciones respondidas"}
+      </p>
       <progress
         max={12}
         value={step === 5 ? 12 : Object.keys(answers).length}
