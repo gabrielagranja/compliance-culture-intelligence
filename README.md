@@ -105,6 +105,18 @@ uv run cci indicator --manifest <manifiesto.yaml> --data raw/<archivo>.csv --eva
 
 El formato del manifiesto (indicadores, denominador de participación y limitaciones) está documentado en [src/cci/manifest.py](src/cci/manifest.py).
 
+**4. Análisis exploratorio (EDA).** Genera, para la versión de datos validada, un informe en Markdown con tablas, gráficos PNG y un resumen JSON en `data/eda/<fuente>/<versión>/`, fuera del control de versiones:
+
+```bash
+uv run cci eda --manifest sources/malaysia_sme_ethics/manifest.yaml --data "raw/dataset ethical culture and financial reporting quality.csv"
+uv run cci eda --manifest sources/osh_pulse_2025/manifest.yaml --data raw/ZA9142_v2-0-0.sav
+```
+
+- **Malasia:** muestra, distribución de cada ítem, fiabilidad (alfa de Cronbach), relación entre dimensiones, comparación entre gerentes y contables, y calidad del dato (respuestas en línea recta y preguntas inversas).
+- **OSH Pulse:** España frente a la UE-27 con ponderación y preparación del modelo de acoso (prevalencia, «No sabe», asociaciones univariantes y tasas por grupo para revisar la equidad).
+
+El EDA es descriptivo: las asociaciones no implican causalidad y no se puntúa a ninguna persona.
+
 Las pull requests hacia `dev` ejecutan las mismas comprobaciones en GitHub Actions. Los avisos pendientes de dependencias de desarrollo y sus alternativas están documentados en [la revisión de dependencias](https://github.com/gabrielagranja/compliance-culture-intelligence/blob/dev/docs/development-dependency-review.md).
 
 ## Documentación y seguimiento

@@ -3,6 +3,7 @@
     cci load --manifest <manifest.yaml> --data <file.csv> [--data-root data]
     cci validate --contract <manifest.yaml> --data <file.csv> [--output result.json]
     cci indicator --manifest <manifest.yaml> --data <file.csv> --evaluation <evaluation.yaml>
+    cci eda --manifest <manifest.yaml> --data <file.csv|file.sav> [--out data/eda]
 
 ``load`` stores an immutable raw copy and prints its load record.
 ``validate`` exits with 0 when validation passes and 1 when it is blocking.
@@ -74,6 +75,21 @@ def _indicator(args: argparse.Namespace) -> int:
     return 0
 
 
+def _eda(args: argparse.Namespace) -> int:
+    from cci.eda import DEFAULT_EDA_ROOT, run_eda  # lazy: matplotlib is only needed here
+
+    layout = DataLayout(args.data_root)
+    load = load_raw(args.data, args.manifest, layout, encoding=args.encoding)
+    try:
+        dataset = build_validated(load, layout, encoding=args.encoding)
+    except ValidationFailed as exc:
+        print(f"Validation blocks the analysis: {exc.result.summary()}")
+        return 1
+    path = run_eda(dataset, args.out or DEFAULT_EDA_ROOT)
+    print(f"EDA report: {path}")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="cci")
     commands = parser.add_subparsers(dest="command", required=True)
@@ -99,6 +115,14 @@ def main(argv: list[str] | None = None) -> int:
     indicator.add_argument("--data-root", type=Path, default=DEFAULT_DATA_ROOT)
     indicator.add_argument("--encoding", default="utf-8")
     indicator.set_defaults(handler=_indicator)
+
+    eda = commands.add_parser("eda", help="Write the exploratory analysis report of a source.")
+    eda.add_argument("--manifest", type=Path, required=True)
+    eda.add_argument("--data", type=Path, required=True)
+    eda.add_argument("--data-root", type=Path, default=DEFAULT_DATA_ROOT)
+    eda.add_argument("--out", type=Path, help="Report root (default: data/eda)")
+    eda.add_argument("--encoding", default="utf-8")
+    eda.set_defaults(handler=_eda)
 
     args = parser.parse_args(argv)
     return args.handler(args)
