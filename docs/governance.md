@@ -13,7 +13,7 @@ El proyecto final de la especialización en IA de Factoría F5 busca validar si 
 
 | Público | Necesidad o papel |
 | --- | --- |
-| Profesional de compliance | Usuario objetivo. Consulta los indicadores, entiende de dónde proceden y decide qué hallazgos merecen revisión. |
+| Profesional de compliance | Usuario objetivo. Consulta los indicadores, entiende de dónde proceden y decide qué hallazgos merecen revisión. Necesita responder tres preguntas: si existen indicios de posibles incumplimientos, si las personas confían en los canales de comunicación (canal ético, Dirección o Compliance) y si perciben que la actuación de la empresa es coherente con sus valores declarados. |
 | Ethical Strategists | Contraparte propuesta para la validación funcional. Ayuda a revisar la utilidad del prototipo, la interpretación de los indicadores y los casos del asistente. |
 | Factoría F5 | Evalúa el proyecto académico. Queda pendiente confirmar el encaje con su rúbrica y los entregables obligatorios. |
 | Empleado ficticio | Perfil de demostración para recorrer la bienvenida, responder Pulse y consultar el asistente. |
@@ -23,12 +23,16 @@ El proyecto final de la especialización en IA de Factoría F5 busca validar si 
 | Capacidad | Resultado esperado |
 | --- | --- |
 | Ingesta de datos públicos | Cargar y validar un dataset real. Documentar fuente, versión, condiciones de reutilización, variables y transformaciones. |
-| Dashboard | Mostrar distribuciones e indicadores agregados. Calcular participación cuando exista un denominador válido y comparar periodos cuando la fuente permita una comparación defendible. |
+| Dashboard | Mostrar distribuciones e indicadores agregados, organizados según las tres preguntas del profesional de compliance. Distinguir los indicadores favorables de los indicadores de alerta. Calcular participación cuando exista un denominador válido y comparar periodos cuando la fuente permita una comparación defendible. |
 | Asistente documental | Consultar entre dos y cinco políticas de ejemplo mediante recuperación documental. Mostrar la fuente que respalda cada respuesta y abstenerse cuando falte evidencia. Evaluarlo con al menos diez consultas, incluidas preguntas sin respaldo documental. |
-| Bienvenida y Pulse | Demostrar un recorrido web con un perfil ficticio, un paquete de bienvenida y preguntas diferenciadas de percepción y aprendizaje. |
+| Bienvenida y Pulse | Demostrar un recorrido web con un perfil ficticio, un paquete de bienvenida y preguntas diferenciadas de percepción y aprendizaje. El MVP usa registros simulados; la aplicación en una empresa real queda para un piloto posterior. |
 | Clasificación temática | Incluirla si hay datos etiquetados reutilizables y se confirma su encaje con la rúbrica. Si faltan datos adecuados, documentar la limitación y valorar el etiquetado manual acotado y una línea base. |
 
 El MVP excluye la auditoría y certificación, los juicios de conformidad normativa, el asesoramiento jurídico, el perfilado individual, el uso disciplinario y la gestión de denuncias. También quedan fuera las integraciones con sistemas corporativos y el despliegue comercial.
+
+**Indicios de posible incumplimiento.** Son señales de riesgo agregadas que orientan qué áreas merecen revisión por un profesional. No acreditan un incumplimiento ni sustituyen una investigación, y nunca se atribuyen a personas. La encuesta no es un canal de denuncias: quien quiera comunicar un hecho concreto debe ser redirigido al canal interno de información de la organización.
+
+**Piloto en una empresa real.** Queda fuera del MVP. Antes de aplicarlo deberán definirse la información a los participantes, el anonimato y la supresión de grupos pequeños, los plazos de conservación y la evaluación de impacto en protección de datos que corresponda.
 
 ## Cómo tratamos los datos y las respuestas de IA
 
@@ -48,6 +52,7 @@ Cuando una decisión cambie el propósito, el público, el alcance o las respons
 | Decisión | Estado y evidencia pendiente |
 | --- | --- |
 | Dataset para `add-survey-ingestion` | Orientación acordada con Ethical Strategists el 3 de diciembre de 2026: la encuesta de cultura ética en pymes de Malasia será la base de los indicadores (bloques de sistemas formales, sistemas informales y liderazgo, con exclusiones y preguntas inversas indicadas por el cliente). OSH Pulse 2025 servirá como contexto separado para España sobre presión, acoso y voz. Cada fuente queda pendiente de la evaluación con evidencia de los cinco criterios; en OSH Pulse, además, de recibir los microdatos, confirmar las condiciones de reutilización y verificar la ponderación frente al resultado publicado para España. Detalle en el [acta del 3 de diciembre](session-notes/2026-12-03-decision-de-datos-del-cliente.md). |
+| Preguntas del cliente e indicios | Decidido el 3 de diciembre de 2026: los indicios son señales agregadas para revisión profesional, el caso real queda como piloto posterior y F2, G5 e I4 de la fuente de Malasia se incorporan como indicadores de alerta. Pendiente de que Ethical Strategists valide la asignación de ítems a cada pregunta. Detalle en el [acta de necesidades del cliente](session-notes/2026-12-03-necesidades-del-cliente-e-indicios.md). |
 | Validación funcional del asistente | Acordar con Ethical Strategists qué políticas de ejemplo y preguntas se usarán para evaluar las respuestas y las abstenciones. |
 | Evaluación académica | Confirmar con Factoría F5 el alcance de tres semanas y una desarrolladora, la obligatoriedad del modelo propio y las exigencias de entrega. |
 
