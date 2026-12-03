@@ -1,0 +1,86 @@
+# Experiment configuration: harassment factor model, version 1.
+# Change: openspec/changes/add-model-training
+#
+# Task: binary classification of declared exposure to harassment or bullying (b1_3)
+# among employees of OSH Pulse 2025. Used only to identify associated working
+# conditions in aggregate; never to score, classify or single out people.
+
+name: harassment-v1
+source_id: osh_pulse_2025
+
+# Employees with a permanent (2) or temporary (3) contract.
+population: {column: dx5a, values: ["2", "3"]}
+
+# 1 Yes (positive), 2 No (negative); 98 "Don't know" is excluded.
+target: {column: b1_3, positive: ["1"], negative: ["2"]}
+
+# Working and organisational conditions only. Categorical codes, one-hot encoded;
+# "Don't know" (98) and "Refusal" (99) are kept as their own categories.
+features:
+  - b1_1   # time pressure or overload
+  - b1_2   # violence or verbal abuse from third parties
+  - b1_4   # poor communication or cooperation
+  - b1_5   # lack of autonomy
+  - b1_6   # lack of rewards
+  - e1_1   # training on well-being and stress
+  - e1_2   # psychological support
+  - e1_3   # consultation of workers
+  - e1_4   # other measures against stress
+  - e2_1   # disclosing mental health would harm career
+  - e2_2   # comfortable speaking to the manager
+  - a1_1   # digital technologies: workload
+  - a1_2   # digital technologies: pace
+  - a1_3   # digital technologies: less decision latitude
+  - a1_4   # digital technologies: isolation
+  - a1_5   # digital technologies: trivial tasks
+  - a1_6   # digital technologies: fewer skills used
+  - a2_1   # monitoring of the person
+  - a2_2   # automatic allocation of tasks
+  - a2_3   # performance rated by third parties
+  - a2_4   # environmental monitoring
+  - a2_5   # biometric monitoring
+  - a2_6   # automated instructions
+  - dx5a   # contract type
+  - dx5b   # manager or supervisor
+  - dx5c   # type of work
+  - dx5d   # sector (complete; nace has 571 blanks)
+  - dx5e   # platform work
+  - dx5f   # size of the workplace
+  - dx6    # main place of work
+  - isocntry
+
+# Used only to evaluate fairness; never as model inputs.
+evaluation_only: [d2, d1r1]
+
+# Groups for the error analysis.
+error_groups: {country: isocntry, sector: dx5d, size: dx5f}
+spain: {column: isocntry, value: "ES"}
+
+split:
+  train: 0.70
+  validation: 0.15
+  test: 0.15
+  seed: 20261203
+  min_stratum: 10   # country x target strata smaller than this are pooled for stratification
+
+cv_folds: 5
+n_jobs: -1
+selection_metric: average_precision   # PR-AUC
+
+bootstrap: {resamples: 1000, seed: 7}
+permutation: {repeats: 5, seed: 11}
+fairness: {recall_margin: 0.10, calibration_margin: 0.05, min_positives: 20}
+min_group_size: 30
+ablation: [b1_2]
+
+models:
+  logistic_regression:
+    C: [0.1, 1.0, 10.0]
+  random_forest:
+    n_estimators: [300]
+    max_depth: [8, 16]
+    min_samples_leaf: [5, 20]
+  gradient_boosting:
+    learning_rate: [0.05, 0.1]
+    max_depth: [3, 6]
+    max_iter: [300]
