@@ -3,7 +3,9 @@
 The report bundles the indicator with everything needed to reconstruct it:
 the source and its evaluation, the exact data version (raw, manifest and
 validated hashes), the variables and answer mapping, the transformation
-steps, the counts and the limitations. Reports are written once to
+steps, the counts and the limitations. Participation is part of the source
+fact sheet (``source.participation``), not of the indicator. Reports are
+written once to
 
     data/public/aggregated/<source_id>/<version>/indicator-<id>-<sha[:12]>.json
 
@@ -18,22 +20,35 @@ from typing import Any
 
 from cci.evaluation import CRITERIA, CandidateEvaluation
 from cci.indicators import (
-    FavorableIndicatorDefinition,
+    DIMENSIONS,
+    IndicatorDefinition,
     IndicatorResult,
+    Participation,
     ParticipationStatus,
-    compute_favorable_indicator,
+    compute_indicator,
+    compute_participation,
 )
 from cci.ingest import sha256_text, write_text_once
 from cci.storage import DataLayout, PublicStage
 from cci.transform import ValidatedDataset
 
 
+def source_participation(dataset: ValidatedDataset) -> Participation:
+    return compute_participation(
+        dataset.validation.rows_received,
+        dataset.validation.rows_valid,
+        dataset.manifest.participation_denominator,
+    )
+
+
 def _limitations(
     result: IndicatorResult,
+    definition: IndicatorDefinition,
+    participation: Participation,
     dataset: ValidatedDataset,
     evaluation: CandidateEvaluation,
 ) -> list[str]:
-    notes = list(dataset.manifest.limitations)
+    notes = list(definition.limitations) + list(dataset.manifest.limitations)
     for name in CRITERIA:
         assessment = evaluation.criteria.get(name)
         if assessment and assessment.limitations.strip():
@@ -49,23 +64,18 @@ def _limitations(
         notes.append(
             f"{result.non_substantive_responses} respuestas no sustantivas, fuera del denominador."
         )
-    if result.participation.status is ParticipationStatus.NOT_CALCULABLE:
-        notes.append(f"Participación no calculable: {result.participation.reason}")
+    if participation.status is ParticipationStatus.NOT_CALCULABLE:
+        notes.append(f"Participación no calculable: {participation.reason}")
     return notes
 
 
 def build_indicator_report(
     dataset: ValidatedDataset,
-    definition: FavorableIndicatorDefinition,
+    definition: IndicatorDefinition,
     evaluation: CandidateEvaluation,
 ) -> dict[str, Any]:
-    result = compute_favorable_indicator(
-        dataset.frame,
-        definition,
-        evaluation,
-        dataset.validation,
-        dataset.manifest.participation_denominator,
-    )
+    result = compute_indicator(dataset.frame, definition, evaluation, dataset.validation)
+    participation = source_participation(dataset)
     license_assessment = evaluation.criteria.get("license")
     return {
         "indicator": result.to_dict(),
@@ -76,6 +86,7 @@ def build_indicator_report(
             "consulted_on": evaluation.consulted_on,
             "evaluation_status": evaluation.status.value,
             "license": license_assessment.evidence if license_assessment else "",
+            "participation": participation.to_dict(),
         },
         "data_version": {
             "reference": dataset.reference,
@@ -88,12 +99,13 @@ def build_indicator_report(
         "variables": {
             "column": definition.column,
             "question": definition.question,
+            "dimension": {"id": definition.dimension, "label": DIMENSIONS.get(definition.dimension, "")},
             "favorable_values": list(definition.favorable_values),
             "non_substantive_values": list(definition.non_substantive_values),
             "formula": "favorable_responses / valid_responses * 100",
         },
         "transformations": list(dataset.steps),
-        "limitations": _limitations(result, dataset, evaluation),
+        "limitations": _limitations(result, definition, participation, dataset, evaluation),
     }
 
 

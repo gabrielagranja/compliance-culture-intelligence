@@ -4,8 +4,10 @@ import pytest
 from cci.contract import DataContract
 from cci.evaluation import CRITERIA, CandidateEvaluation, CriterionAssessment
 from cci.indicators import (
+    DIMENSIONS,
     NOT_CALCULABLE_MESSAGE,
     FavorableIndicatorDefinition,
+    IndicatorDefinition,
     IndicatorError,
     IndicatorStatus,
     ParticipationDenominator,
@@ -93,28 +95,40 @@ def test_no_valid_responses_gives_no_value():
     assert result.valid_responses == 0
 
 
-def test_participation_is_not_calculable_without_denominator():
+def test_summary_reports_favourable_share_without_participation():
     frame, validation = _prepared()
     result = compute_favorable_indicator(frame, DEFINITION, _evaluation(), validation)
-    participation = result.participation
+    assert result.summary() == "57.1 % de respuestas favorables (4 de 7 respuestas válidas)."
+    assert "participation" not in result.to_dict(), "participation belongs to the source fact sheet"
+
+
+def test_participation_is_not_calculable_without_denominator():
+    participation = compute_participation(10, 9, None)
     assert participation.status is ParticipationStatus.NOT_CALCULABLE
     assert participation.rate_percent is None
-    assert participation.respondents == 10
+    assert (participation.respondents, participation.valid) == (10, 9)
     assert NOT_CALCULABLE_MESSAGE in participation.message
-    assert "Respuestas recibidas: 10" in participation.message
-    assert result.value_percent is not None  # the indicator does not depend on participation
-    summary = result.summary()
-    assert "57.1 % de respuestas favorables (4 de 7 respuestas válidas)" in summary
-    assert NOT_CALCULABLE_MESSAGE in summary
+    assert "Respuestas válidas: 9" in participation.message
 
 
 def test_participation_is_calculated_with_a_valid_denominator():
-    denominator = ParticipationDenominator(40, "Employees invited to the survey", "Invitation log, p. 3")
-    frame, validation = _prepared()
-    result = compute_favorable_indicator(frame, DEFINITION, _evaluation(), validation, denominator)
-    assert result.participation.status is ParticipationStatus.CALCULATED
-    assert result.participation.denominator == 40
-    assert result.participation.rate_percent == pytest.approx(25.0)
+    denominator = ParticipationDenominator(40, "personas invitadas", "Invitation log, p. 3")
+    participation = compute_participation(10, 9, denominator)
+    assert participation.status is ParticipationStatus.CALCULATED
+    assert participation.denominator == 40
+    assert participation.rate_percent == pytest.approx(25.0)
+    assert participation.valid_rate_percent == pytest.approx(22.5)
+
+
+def test_participation_uses_documented_respondents_when_the_file_has_only_valid_records():
+    # Malaysian source: 546 sent, 218 answered, 181 valid records published.
+    denominator = ParticipationDenominator(546, "cuestionarios enviados", "Data in Brief 57, 110868", respondents=218)
+    participation = compute_participation(181, 181, denominator)
+    assert participation.rate_percent == pytest.approx(39.9, abs=0.05)
+    assert participation.valid_rate_percent == pytest.approx(33.2, abs=0.05)
+    assert participation.message == (
+        "546 cuestionarios enviados; 218 respondidos (39.9 %) y 181 válidos (33.2 % de cuestionarios enviados)."
+    )
 
 
 @pytest.mark.parametrize(
@@ -124,12 +138,35 @@ def test_participation_is_calculated_with_a_valid_denominator():
         (ParticipationDenominator("40", "Invited", "log"), "positive integer"),
         (ParticipationDenominator(40, "Invited", ""), "evidence"),
         (ParticipationDenominator(5, "Invited", "log"), "smaller than"),
+        (ParticipationDenominator(40, "Invited", "log", respondents=8), "not smaller than"),
+        (ParticipationDenominator(40, "Invited", "log", respondents=True), "positive integer"),
     ],
 )
 def test_invalid_denominators_are_not_used(denominator, reason):
-    participation = compute_participation(10, denominator)
+    participation = compute_participation(10, 9, denominator)
     assert participation.status is ParticipationStatus.NOT_CALCULABLE
     assert reason in participation.reason
+
+
+def test_dimension_is_validated_and_reported():
+    definition = IndicatorDefinition.from_dict(
+        SOURCE,
+        {
+            "id": "x",
+            "column": "Q1",
+            "question": "Q1",
+            "favorable_values": [4, 5],
+            "dimension": "confianza_canales",
+            "limitations": ["Item caveat."],
+        },
+    )
+    assert definition.limitations == ("Item caveat.",)
+    frame, validation = _prepared()
+    data = compute_favorable_indicator(frame, definition, _evaluation(), validation).to_dict()
+    assert data["dimension"] == {"id": "confianza_canales", "label": DIMENSIONS["confianza_canales"]}
+    with pytest.raises(IndicatorError, match="unknown dimension"):
+        IndicatorDefinition.from_dict(SOURCE, {"id": "x", "column": "Q1", "question": "Q1",
+                                               "favorable_values": [4], "dimension": "legal_verdict"})
 
 
 def test_candidate_source_cannot_produce_indicators():

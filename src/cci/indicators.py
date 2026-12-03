@@ -1,14 +1,20 @@
-"""First aggregate indicator (tasks 3.2 and 3.3 of ``add-survey-ingestion``).
+"""Item indicators and source participation (tasks 3.2 and 3.3 of ``add-survey-ingestion``).
 
-The favourable indicator is ``favourable / valid responses * 100`` for one item.
-Valid responses are the substantive answers to that item among records that
-passed validation; blanks and declared non-substantive answers (for example
-"don't know") are reported but excluded from the denominator.
+An indicator is ``favourable responses / valid responses * 100`` for one item.
+In the panel, favourable answers are presented as strengths and the rest as
+improvement opportunities (Ethical Strategists, 3 December 2026). Valid
+responses are the substantive answers to that item among records that passed
+validation; blanks and declared non-substantive answers (for example "don't
+know") are reported but excluded from the denominator.
 
-Participation is a separate field. It is only calculated when the manifest
-declares a valid denominator (eligible or invited population); otherwise the
-result shows the number of respondents and states that the rate cannot be
-calculated. The total number of rows is never used as that denominator.
+Every indicator may belong to one of the dimensions that answer the compliance
+professional's questions (``DIMENSIONS``).
+
+Participation belongs to the source, not to each indicator, and is shown in the
+source fact sheet. It is only calculated when the manifest declares a valid
+denominator (questionnaires sent, employees invited); otherwise it states that
+the rate cannot be calculated. The total number of rows is never used as that
+denominator.
 
 An indicator is only computed for a source whose evaluation is approved, from
 a non-blocking validation, and from records that all declare a public origin.
@@ -30,6 +36,14 @@ from cci.validation import ValidationResult
 NOT_CALCULABLE_MESSAGE = (
     "La tasa de participación no se puede calcular: la fuente no ofrece un denominador válido."
 )
+
+# Questions the compliance professional needs answered (governance, 3 December 2026).
+DIMENSIONS: dict[str, str] = {
+    "indicios_incumplimiento": "Indicios de posible incumplimiento",
+    "confianza_canales": "Confianza en los canales de comunicación",
+    "coherencia_valores": "Coherencia entre actuación y valores declarados",
+    "marco_etico": "Marco ético: claridad, formación y rendición de cuentas",
+}
 
 
 class IndicatorError(ValueError):
@@ -57,19 +71,26 @@ def _normalise(value: Any) -> str:
 
 
 @dataclass(frozen=True)
-class FavorableIndicatorDefinition:
+class IndicatorDefinition:
     indicator_id: str
     source_id: str
     column: str
     question: str
     favorable_values: tuple[Any, ...]
     non_substantive_values: tuple[Any, ...] = ()
+    dimension: str = ""
+    limitations: tuple[str, ...] = ()
 
     def __post_init__(self) -> None:
         if not self.indicator_id or not self.column or not self.question.strip():
             raise IndicatorError("An indicator needs an id, a column and the question it represents.")
         if not self.favorable_values:
             raise IndicatorError(f"Indicator '{self.indicator_id}': declare its favourable values.")
+        if self.dimension and self.dimension not in DIMENSIONS:
+            raise IndicatorError(
+                f"Indicator '{self.indicator_id}': unknown dimension '{self.dimension}'. "
+                f"Use one of: {', '.join(DIMENSIONS)}."
+            )
         overlap = {_normalise(v) for v in self.favorable_values} & {
             _normalise(v) for v in self.non_substantive_values
         }
@@ -80,7 +101,7 @@ class FavorableIndicatorDefinition:
             )
 
     @classmethod
-    def from_dict(cls, source_id: str, data: Mapping[str, Any]) -> FavorableIndicatorDefinition:
+    def from_dict(cls, source_id: str, data: Mapping[str, Any]) -> IndicatorDefinition:
         return cls(
             indicator_id=str(data.get("id") or ""),
             source_id=source_id,
@@ -88,16 +109,28 @@ class FavorableIndicatorDefinition:
             question=str(data.get("question") or ""),
             favorable_values=tuple(data.get("favorable_values") or ()),
             non_substantive_values=tuple(data.get("non_substantive_values") or ()),
+            dimension=str(data.get("dimension") or ""),
+            limitations=tuple(str(item) for item in data.get("limitations") or ()),
         )
+
+
+# Kept for code written before dimensions existed.
+FavorableIndicatorDefinition = IndicatorDefinition
 
 
 @dataclass(frozen=True)
 class ParticipationDenominator:
-    """Eligible or invited population declared by the source."""
+    """Population the questionnaire was sent to, as declared by the source.
+
+    ``respondents`` is the number of people who answered according to the
+    source documentation, for sources that publish only their valid records.
+    When omitted, the records received are taken as respondents.
+    """
 
     value: int
     description: str
     evidence: str
+    respondents: int | None = None
 
     @classmethod
     def from_dict(cls, data: Mapping[str, Any] | None) -> ParticipationDenominator | None:
@@ -107,6 +140,7 @@ class ParticipationDenominator:
             value=data.get("value"),
             description=str(data.get("description") or ""),
             evidence=str(data.get("evidence") or ""),
+            respondents=data.get("respondents"),
         )
 
 
@@ -114,45 +148,78 @@ class ParticipationDenominator:
 class Participation:
     status: ParticipationStatus
     respondents: int
+    valid: int
     denominator: int | None = None
+    description: str = ""
     rate_percent: float | None = None
+    valid_rate_percent: float | None = None
     reason: str = ""
 
     @property
     def message(self) -> str:
         if self.status is ParticipationStatus.CALCULATED:
-            return f"Participación: {self.rate_percent:.1f} % ({self.respondents} de {self.denominator})."
-        return f"{NOT_CALCULABLE_MESSAGE} Respuestas recibidas: {self.respondents}."
+            return (
+                f"{self.denominator} {self.description}; {self.respondents} respondidos "
+                f"({self.rate_percent:.1f} %) y {self.valid} válidos "
+                f"({self.valid_rate_percent:.1f} % de {self.description})."
+            )
+        return f"{NOT_CALCULABLE_MESSAGE} Respuestas válidas: {self.valid}."
 
     def to_dict(self) -> dict[str, Any]:
         return {
             "status": self.status.value,
             "respondents": self.respondents,
+            "valid": self.valid,
             "denominator": self.denominator,
+            "description": self.description,
             "rate_percent": self.rate_percent,
+            "valid_rate_percent": self.valid_rate_percent,
             "reason": self.reason,
             "message": self.message,
         }
 
 
-def compute_participation(respondents: int, denominator: ParticipationDenominator | None) -> Participation:
+def _positive_int(value: Any) -> bool:
+    return isinstance(value, int) and not isinstance(value, bool) and value > 0
+
+
+def compute_participation(
+    records_received: int,
+    records_valid: int,
+    denominator: ParticipationDenominator | None,
+) -> Participation:
+    respondents = records_received
+    if denominator is not None and denominator.respondents is not None:
+        respondents = denominator.respondents
+
     def not_calculable(reason: str) -> Participation:
-        return Participation(ParticipationStatus.NOT_CALCULABLE, respondents, reason=reason)
+        return Participation(ParticipationStatus.NOT_CALCULABLE, respondents, records_valid, reason=reason)
 
     if denominator is None:
-        return not_calculable("The source declares no eligible or invited population.")
-    value = denominator.value
-    if isinstance(value, bool) or not isinstance(value, int) or value <= 0:
-        return not_calculable(f"Declared denominator {value!r} is not a positive integer.")
+        return not_calculable("The source declares no population the questionnaire was sent to.")
+    if not _positive_int(denominator.value):
+        return not_calculable(f"Declared denominator {denominator.value!r} is not a positive integer.")
     if not denominator.description.strip() or not denominator.evidence.strip():
         return not_calculable("The denominator lacks a description or evidence of its origin.")
-    if value < respondents:
-        return not_calculable(f"Declared denominator {value} is smaller than the {respondents} respondents.")
+    if denominator.respondents is not None and (
+        not _positive_int(denominator.respondents) or denominator.respondents < records_received
+    ):
+        return not_calculable(
+            f"Declared respondents {denominator.respondents!r} must be a positive integer "
+            f"not smaller than the {records_received} records received."
+        )
+    if denominator.value < respondents:
+        return not_calculable(
+            f"Declared denominator {denominator.value} is smaller than the {respondents} respondents."
+        )
     return Participation(
         ParticipationStatus.CALCULATED,
         respondents,
-        denominator=value,
-        rate_percent=respondents / value * 100,
+        records_valid,
+        denominator=denominator.value,
+        description=denominator.description.strip(),
+        rate_percent=respondents / denominator.value * 100,
+        valid_rate_percent=records_valid / denominator.value * 100,
     )
 
 
@@ -169,23 +236,22 @@ class IndicatorResult:
     non_substantive_responses: int
     blank_responses: int
     records_used: int
-    participation: Participation
+    dimension: str = ""
 
     def summary(self) -> str:
         """Plain-language summary for the dashboard."""
-        if self.status is IndicatorStatus.AVAILABLE:
-            headline = (
-                f"{self.value_percent:.1f} % de respuestas favorables "
-                f"({self.favorable_responses} de {self.valid_responses} respuestas válidas)."
-            )
-        else:
-            headline = "Indicador no disponible: 0 respuestas válidas."
-        return f"{headline} {self.participation.message}"
+        if self.status is not IndicatorStatus.AVAILABLE:
+            return "Indicador no disponible: 0 respuestas válidas."
+        return (
+            f"{self.value_percent:.1f} % de respuestas favorables "
+            f"({self.favorable_responses} de {self.valid_responses} respuestas válidas)."
+        )
 
     def to_dict(self) -> dict[str, Any]:
         return {
             "indicator_id": self.indicator_id,
             "source_id": self.source_id,
+            "dimension": {"id": self.dimension, "label": DIMENSIONS.get(self.dimension, "")},
             "column": self.column,
             "question": self.question,
             "status": self.status.value,
@@ -196,19 +262,17 @@ class IndicatorResult:
             "non_substantive_responses": self.non_substantive_responses,
             "blank_responses": self.blank_responses,
             "records_used": self.records_used,
-            "participation": self.participation.to_dict(),
             "summary": self.summary(),
         }
 
 
-def compute_favorable_indicator(
+def compute_indicator(
     frame: pd.DataFrame,
-    definition: FavorableIndicatorDefinition,
+    definition: IndicatorDefinition,
     evaluation: CandidateEvaluation,
     validation: ValidationResult,
-    participation_denominator: ParticipationDenominator | None = None,
 ) -> IndicatorResult:
-    """Compute the favourable indicator from validated public records.
+    """Compute an item indicator from validated public records.
 
     ``frame`` must be the output of ``select_valid_rows`` for ``validation``,
     tagged with ``tag_origin(..., Origin.PUBLIC)``.
@@ -252,5 +316,9 @@ def compute_favorable_indicator(
         non_substantive_responses=non_substantive,
         blank_responses=int(blank.sum()),
         records_used=len(frame),
-        participation=compute_participation(validation.rows_received, participation_denominator),
+        dimension=definition.dimension,
     )
+
+
+# Kept for code written before dimensions existed.
+compute_favorable_indicator = compute_indicator

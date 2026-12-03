@@ -9,12 +9,15 @@ The manifest of an approved source (task 1.3) is one YAML file:
       - id: q1_favorable
         column: Q1
         question: "Q1. My supervisor explains what is expected of me."
-        favorable_values: [4, 5]
-        non_substantive_values: [9]
+        favorable_values: [4, 5]       # shown in the panel as strengths
+        non_substantive_values: [9]    # e.g. "don't know": reported, outside the base
+        dimension: coherencia_valores  # optional; see cci.indicators.DIMENSIONS
+        limitations: [...]             # optional; specific to this indicator
     participation_denominator:   # optional; omit when the source has none
-      value: 400
-      description: Employees invited to the survey
+      value: 400                 # questionnaires sent or people invited
+      description: cuestionarios enviados
       evidence: Technical report, table 2
+      respondents: 250           # optional; people who answered, if the file has only valid records
     limitations:
       - Declared perception of a convenience sample; not representative of any organisation.
 """
@@ -27,14 +30,14 @@ from pathlib import Path
 import yaml
 
 from cci.contract import ContractError, DataContract
-from cci.indicators import FavorableIndicatorDefinition, IndicatorError, ParticipationDenominator
+from cci.indicators import IndicatorDefinition, IndicatorError, ParticipationDenominator
 
 
 @dataclass(frozen=True)
 class SourceManifest:
     source_id: str
     contract: DataContract
-    indicators: tuple[FavorableIndicatorDefinition, ...] = ()
+    indicators: tuple[IndicatorDefinition, ...] = ()
     participation_denominator: ParticipationDenominator | None = None
     limitations: tuple[str, ...] = ()
 
@@ -53,7 +56,7 @@ class SourceManifest:
                     "which the contract does not declare."
                 )
 
-    def indicator(self, indicator_id: str) -> FavorableIndicatorDefinition:
+    def indicator(self, indicator_id: str) -> IndicatorDefinition:
         for definition in self.indicators:
             if definition.indicator_id == indicator_id:
                 return definition
@@ -70,7 +73,7 @@ def load_manifest(path: Path) -> SourceManifest:
         source_id=source_id,
         contract=contract,
         indicators=tuple(
-            FavorableIndicatorDefinition.from_dict(source_id, item) for item in data.get("indicators") or ()
+            IndicatorDefinition.from_dict(source_id, item) for item in data.get("indicators") or ()
         ),
         participation_denominator=ParticipationDenominator.from_dict(data.get("participation_denominator")),
         limitations=tuple(str(item) for item in data.get("limitations") or ()),

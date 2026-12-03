@@ -164,6 +164,8 @@ def test_report_documents_source_variables_transformations_version_and_limitatio
     assert "1 registros sin respuesta" in limitations
     assert "1 respuestas no sustantivas" in limitations
     assert "Participación no calculable" in limitations
+    assert report["source"]["participation"]["status"] == "not_calculable"
+    assert "participation" not in report["indicator"]
 
 
 def test_report_is_enough_to_reconstruct_the_value(setup):
