@@ -1,0 +1,152 @@
+# Manifest of the approved source malaysia_sme_ethics.
+# Evaluation and evidence: sources/malaysia_sme_ethics/evaluation.yaml
+# Raw file (kept outside the repository, in raw/):
+#   "dataset ethical culture and financial reporting quality.csv"
+#   SHA-256 bf2b3d4d1f74ead549056bcd0eb78e4e838e99c707bb47acad229ebde30167cd
+#
+# Scope agreed with Ethical Strategists on 2026-12-03:
+# - Indicators use blocks B (formal systems), C (informal systems) and D (leadership).
+# - Excluded: B8, C4, D5 and block E (religiosity), specific to the Malaysian context.
+# - Section C (blocks F-K, financial reporting quality, 1-7 scale) is validated but not
+#   used for indicators. If it is used later, F2, G5 and I4 are reverse-worded: their
+#   favourable values are the disagreement side of the scale (1, 2, 3).
+#
+# Favourable values in blocks B-D: 4 (agree) and 5 (strongly agree) on the 1-5 scale.
+# Question texts are quoted from Survey.pdf in the original English.
+
+source_id: malaysia_sme_ethics
+
+contract:
+  columns:
+    # Section A: demographic profile. Not used in indicators; inconsistent coding is
+    # tolerated as free text except where categories are stable.
+    - {name: Age, type: string}
+    - {name: Gender, type: string, allowed: [Male, Female]}
+    - {name: Race, type: string, allowed: [Malay, Chinese, Indian]}
+    - {name: Academic, type: string}
+    - {name: "Position ", type: string, allowed: [Owner-manager, Accountant]}
+    - {name: SME Type, type: string, allowed: [Micro, Small, Medium]}
+    - {name: Industry, type: string}
+    # Section B: ethical culture, 1-5 scale.
+    - {name: B1, type: integer, allowed: [1, 2, 3, 4, 5]}
+    - {name: B2, type: integer, allowed: [1, 2, 3, 4, 5]}
+    - {name: B3, type: integer, allowed: [1, 2, 3, 4, 5]}
+    - {name: B4, type: integer, allowed: [1, 2, 3, 4, 5]}
+    - {name: B5, type: integer, allowed: [1, 2, 3, 4, 5]}
+    - {name: B6, type: integer, allowed: [1, 2, 3, 4, 5]}
+    - {name: B7, type: integer, allowed: [1, 2, 3, 4, 5]}
+    - {name: B8, type: integer, allowed: [1, 2, 3, 4, 5]}
+    - {name: B9, type: integer, allowed: [1, 2, 3, 4, 5]}
+    - {name: B10, type: integer, allowed: [1, 2, 3, 4, 5]}
+    - {name: C1, type: integer, allowed: [1, 2, 3, 4, 5]}
+    - {name: C2, type: integer, allowed: [1, 2, 3, 4, 5]}
+    - {name: C3, type: integer, allowed: [1, 2, 3, 4, 5]}
+    - {name: C4, type: integer, allowed: [1, 2, 3, 4, 5]}
+    - {name: C5, type: integer, allowed: [1, 2, 3, 4, 5]}
+    - {name: C6, type: integer, allowed: [1, 2, 3, 4, 5]}
+    - {name: C7, type: integer, allowed: [1, 2, 3, 4, 5]}
+    - {name: D1, type: integer, allowed: [1, 2, 3, 4, 5]}
+    - {name: D2, type: integer, allowed: [1, 2, 3, 4, 5]}
+    - {name: D3, type: integer, allowed: [1, 2, 3, 4, 5]}
+    - {name: D4, type: integer, allowed: [1, 2, 3, 4, 5]}
+    - {name: D5, type: integer, allowed: [1, 2, 3, 4, 5]}
+    - {name: D6, type: integer, allowed: [1, 2, 3, 4, 5]}
+    - {name: D7, type: integer, allowed: [1, 2, 3, 4, 5]}
+    - {name: D8, type: integer, allowed: [1, 2, 3, 4, 5]}
+    - {name: D9, type: integer, allowed: [1, 2, 3, 4, 5]}
+    - {name: D10, type: integer, allowed: [1, 2, 3, 4, 5]}
+    - {name: E1, type: integer, allowed: [1, 2, 3, 4, 5]}
+    - {name: E2, type: integer, allowed: [1, 2, 3, 4, 5]}
+    - {name: E3, type: integer, allowed: [1, 2, 3, 4, 5]}
+    - {name: E4, type: integer, allowed: [1, 2, 3, 4, 5]}
+    - {name: E5, type: integer, allowed: [1, 2, 3, 4, 5]}
+    - {name: E6, type: integer, allowed: [1, 2, 3, 4, 5]}
+    - {name: E7, type: integer, allowed: [1, 2, 3, 4, 5]}
+    - {name: E8, type: integer, allowed: [1, 2, 3, 4, 5]}
+    - {name: E9, type: integer, allowed: [1, 2, 3, 4, 5]}
+    - {name: E10, type: integer, allowed: [1, 2, 3, 4, 5]}
+    - {name: E11, type: integer, allowed: [1, 2, 3, 4, 5]}
+    # Section C: financial reporting quality, 1-7 scale.
+    - {name: F1, type: integer, allowed: [1, 2, 3, 4, 5, 6, 7]}
+    - {name: F2, type: integer, allowed: [1, 2, 3, 4, 5, 6, 7]}
+    - {name: F3, type: integer, allowed: [1, 2, 3, 4, 5, 6, 7]}
+    - {name: F4, type: integer, allowed: [1, 2, 3, 4, 5, 6, 7]}
+    - {name: G1, type: integer, allowed: [1, 2, 3, 4, 5, 6, 7]}
+    - {name: G2, type: integer, allowed: [1, 2, 3, 4, 5, 6, 7]}
+    - {name: G3, type: integer, allowed: [1, 2, 3, 4, 5, 6, 7]}
+    - {name: G4, type: integer, allowed: [1, 2, 3, 4, 5, 6, 7]}
+    - {name: G5, type: integer, allowed: [1, 2, 3, 4, 5, 6, 7]}
+    - {name: H1, type: integer, allowed: [1, 2, 3, 4, 5, 6, 7]}
+    - {name: H2, type: integer, allowed: [1, 2, 3, 4, 5, 6, 7]}
+    - {name: H3, type: integer, allowed: [1, 2, 3, 4, 5, 6, 7]}
+    - {name: H4, type: integer, allowed: [1, 2, 3, 4, 5, 6, 7]}
+    - {name: I1, type: integer, allowed: [1, 2, 3, 4, 5, 6, 7]}
+    - {name: I2, type: integer, allowed: [1, 2, 3, 4, 5, 6, 7]}
+    - {name: I3, type: integer, allowed: [1, 2, 3, 4, 5, 6, 7]}
+    - {name: I4, type: integer, allowed: [1, 2, 3, 4, 5, 6, 7]}
+    - {name: J1, type: integer, allowed: [1, 2, 3, 4, 5, 6, 7]}
+    - {name: J2, type: integer, allowed: [1, 2, 3, 4, 5, 6, 7]}
+    - {name: J3, type: integer, allowed: [1, 2, 3, 4, 5, 6, 7]}
+    - {name: K1, type: integer, allowed: [1, 2, 3, 4, 5, 6, 7]}
+    - {name: K2, type: integer, allowed: [1, 2, 3, 4, 5, 6, 7]}
+
+indicators:
+  # Block B: formal systems (B8 excluded).
+  - {id: b1_code_distributed, column: B1, favorable_values: [4, 5],
+     question: "B1. The code of conduct is widely distributed throughout the organisation"}
+  - {id: b2_ethics_questions_procedure, column: B2, favorable_values: [4, 5],
+     question: "B2. This organisation establishes procedures for employees to ask questions about the code of ethics"}
+  - {id: b3_code_implemented, column: B3, favorable_values: [4, 5],
+     question: "B3. This organisation implements the code of ethics"}
+  - {id: b4_compliance_asserted, column: B4, favorable_values: [4, 5],
+     question: "B4. Employees in this organisation regularly assert that their actions are in compliance with the code of ethics"}
+  - {id: b5_ethics_workshops, column: B5, favorable_values: [4, 5],
+     question: "B5. This organisation provides ethics workshops"}
+  - {id: b6_whistleblower_protection, column: B6, favorable_values: [4, 5],
+     question: "B6. This organisation adopts a programme to protect whistle-blowers"}
+  - {id: b7_ethics_dialogue, column: B7, favorable_values: [4, 5],
+     question: "B7. This organisation organises dialogue sessions on ethical issues"}
+  - {id: b9_ethics_in_evaluation, column: B9, favorable_values: [4, 5],
+     question: "B9. This organisation integrates ethical criteria in the evaluation of employees"}
+  - {id: b10_analytical_guidelines, column: B10, favorable_values: [4, 5],
+     question: "B10. This organisation uses analytical guidelines to make decisions"}
+  # Block C: informal systems (C4 excluded).
+  - {id: c1_opportunity_to_speak, column: C1, favorable_values: [4, 5],
+     question: "C1. Employees in this organisation have opportunities to express their opinion"}
+  - {id: c2_scope_to_discuss_misconduct, column: C2, favorable_values: [4, 5],
+     question: "C2. There is a specific scope to discuss unethical conduct in this organisation"}
+  - {id: c3_feedback_on_behaviour, column: C3, favorable_values: [4, 5],
+     question: "C3. If this organisation receives critiques on its employees' behaviour, the employees will receive feedback, encouragement, and advice to change their action"}
+  - {id: c5_ethical_business_culture, column: C5, favorable_values: [4, 5],
+     question: "C5. This organisation applies ethical behaviour based on standard business culture"}
+  - {id: c6_commitment_to_norms, column: C6, favorable_values: [4, 5],
+     question: "C6. Employees in this organisation are totally committed to the norms and values"}
+  - {id: c7_management_aware_of_incidents, column: C7, favorable_values: [4, 5],
+     question: "C7. Management is aware of the type of incidents and unethical conducts that occur in the working environment"}
+  # Block D: leadership (D5 excluded).
+  - {id: d1_ethical_example, column: D1, favorable_values: [4, 5],
+     question: "D1. The manager sets an example of ethical behaviour in his/her decision making"}
+  - {id: d2_clear_ethical_standards, column: D2, favorable_values: [4, 5],
+     question: "D2. The manager communicates clear ethical standards to employees"}
+  - {id: d3_consistent_with_values, column: D3, favorable_values: [4, 5],
+     question: "D3. The manager keeps his/her actions consistent with his/her stated values"}
+  - {id: d4_concern_for_ethics, column: D4, favorable_values: [4, 5],
+     question: "D4. The manager shows a strong concern for ethical and moral values"}
+  - {id: d6_others_before_self, column: D6, favorable_values: [4, 5],
+     question: "D6. The manager puts the needs of others above his/her own self-interest"}
+  - {id: d7_holds_accountable, column: D7, favorable_values: [4, 5],
+     question: "D7. The manager holds employees accountable for using ethical practices in their work"}
+  - {id: d8_honesty_integrity, column: D8, favorable_values: [4, 5],
+     question: "D8. The manager regards honesty and integrity as important personal values"}
+  - {id: d9_fair_evaluation, column: D9, favorable_values: [4, 5],
+     question: "D9. The manager is fair and transparent when evaluating employees' performance and providing rewards"}
+  - {id: d10_acknowledges_mistakes, column: D10, favorable_values: [4, 5],
+     question: "D10. The manager acknowledges mistakes and takes responsibility for them"}
+
+# No participation_denominator: the source does not report how many SMEs were invited.
+
+limitations:
+  - "Percepción declarada por propietarios-gerentes (130) y contables (51) de pymes malasias; no refleja la percepción de la plantilla."
+  - "Muestra de 181 respuestas utilizables recogidas entre noviembre de 2022 y febrero de 2023, con método de muestreo no documentado; no es representativa de las pymes malasias ni permite diagnosticar la cultura de una organización concreta."
+  - "Cuestionario en inglés aplicado en Malasia; ítems específicos del contexto local excluidos por indicación de Ethical Strategists (B8, C4, D5 y bloque de religiosidad)."
+  - "Fuente: Zainal et al. (2023), Mendeley Data, DOI 10.17632/xrhfp865fh.1, licencia CC BY 4.0."
