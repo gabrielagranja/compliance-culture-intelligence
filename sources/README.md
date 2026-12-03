@@ -10,6 +10,9 @@ Los microdatos no se guardan aquí. Se conservan en `raw/`, que está fuera del 
 | Fuente | Estado | Uso |
 | --- | --- | --- |
 | [`malaysia_sme_ethics`](malaysia_sme_ethics/) | `approved` | Base de los indicadores de cultura ética (bloques B, C y D) según la orientación de Ethical Strategists del 3 de diciembre de 2026. |
+| [`osh_pulse_2025`](osh_pulse_2025/) | `candidate` | Contexto para España y la UE-27 sobre presión, acoso y voz, con indicadores ponderados, y datos para el modelo. Pendiente de documentar las condiciones de uso de GESIS antes de aprobarla. |
+
+Los archivos brutos pueden ser CSV o SPSS (`.sav`). En los `.sav` se usan los códigos almacenados, no las etiquetas. La capa validada conserva solo las columnas que declara el contrato.
 
 ## Calcular los indicadores de una fuente
 

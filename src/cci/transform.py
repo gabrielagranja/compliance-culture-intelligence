@@ -1,17 +1,19 @@
 """Reproducible transformation from raw to validated (task 3.1 of ``add-survey-ingestion``).
 
-From a stored raw copy and the manifest used to load it, this step validates
-the records, keeps only those that pass the contract, tags them with the
-public origin and writes them with a record of every step:
+From a stored raw copy (CSV or SPSS ``.sav``) and the manifest used to load it,
+this step validates the records, keeps only those that pass the contract and
+only the columns the contract declares (data minimisation), tags them with
+the public origin and writes them with a record of every step:
 
-    data/public/validated/<source_id>/<raw sha[:16]>-<manifest sha[:16]>/
+    data/public/validated/<source_id>/<raw sha[:16]>-<manifest sha[:16]>-t<N>/
       validation.json      validation result (also written when it blocks)
       validated.csv        only records that pass the contract, with _origin
       transformation.json  inputs, steps, counts and output hash
 
-The version directory is derived from the raw data and manifest hashes, and
-outputs have no timestamps, so the same inputs always produce the same files.
-Existing outputs are never overwritten.
+The version directory is derived from the raw data and manifest hashes and
+from ``TRANSFORM_VERSION``, which changes whenever this step changes its
+output. Outputs have no timestamps, so the same inputs and code always
+produce the same files. Existing outputs are never overwritten.
 """
 
 from __future__ import annotations
@@ -31,12 +33,16 @@ from cci.storage import DataLayout, Origin, PublicStage
 from cci.validation import (
     ValidationFailed,
     ValidationResult,
-    read_raw_csv,
+    read_raw_table,
     select_valid_rows,
     validate_frame,
 )
 
 _SHORT = 16
+
+# Increase when the transformation changes its output for the same inputs.
+# 2: keep only declared columns.
+TRANSFORM_VERSION = 2
 
 
 def _json(data: Any) -> str:
@@ -86,16 +92,18 @@ def build_validated(
         raise IngestError(f"Manifest copy {load.manifest_path} no longer matches its load record.")
 
     manifest = load_manifest(load.manifest_path)
-    version = f"{load.raw_sha256[:_SHORT]}-{load.manifest_sha256[:_SHORT]}"
+    version = f"{load.raw_sha256[:_SHORT]}-{load.manifest_sha256[:_SHORT]}-t{TRANSFORM_VERSION}"
     directory = layout.public_stage_dir(PublicStage.VALIDATED, manifest.source_id) / version
 
-    frame = read_raw_csv(load.raw_path, encoding=encoding)
+    frame = read_raw_table(load.raw_path, encoding=encoding)
     validation = validate_frame(frame, manifest.contract)
     write_text_once(directory / "validation.json", _json(validation.to_dict()))
     if validation.blocking:
         raise ValidationFailed(validation)
 
-    validated = tag_origin(select_valid_rows(frame, validation), Origin.PUBLIC)
+    declared = [rule.name for rule in manifest.contract.columns if rule.name in frame.columns]
+    dropped = [column for column in frame.columns if column not in declared]
+    validated = tag_origin(select_valid_rows(frame, validation)[declared], Origin.PUBLIC)
     csv_text = validated.to_csv(index=False, lineterminator="\n")
     data_path = directory / "validated.csv"
     data_sha = sha256_text(csv_text)
@@ -104,7 +112,7 @@ def build_validated(
     steps: tuple[dict[str, Any], ...] = (
         {
             "step": "read_raw",
-            "description": "Read the stored raw copy as text, without type inference.",
+            "description": "Read the stored raw copy (CSV or SPSS codes) as text, without type inference.",
             "input_sha256": load.raw_sha256,
             "encoding": encoding,
             "rows": validation.rows_received,
@@ -121,6 +129,12 @@ def build_validated(
             "description": "Drop whole rows covered by documented rules; no value is corrected or imputed.",
             "rules": _exclusions_by_rule(validation),
             "rows_excluded": validation.rows_excluded_by_rule,
+        },
+        {
+            "step": "select_columns",
+            "description": "Keep only the columns declared in the contract (data minimisation).",
+            "columns_kept": len(declared),
+            "columns_dropped": len(dropped),
         },
         {
             "step": "tag_origin",

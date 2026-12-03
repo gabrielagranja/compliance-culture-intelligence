@@ -13,6 +13,10 @@ The manifest of an approved source (task 1.3) is one YAML file:
         non_substantive_values: [9]    # e.g. "don't know": reported, outside the base
         dimension: coherencia_valores  # optional; see cci.indicators.DIMENSIONS
         limitations: [...]             # optional; specific to this indicator
+        population:                    # optional; records the indicator is computed on
+          - {column: country, values: [ES]}
+        population_label: España       # required when population is set
+        weight_column: weight          # optional; survey weight for a weighted share
     participation_denominator:   # optional; omit when the source has none
       value: 400                 # questionnaires sent or people invited
       description: cuestionarios enviados
@@ -50,11 +54,12 @@ class SourceManifest:
         if repeated:
             raise IndicatorError(f"Duplicated indicator ids: {', '.join(repeated)}")
         for definition in self.indicators:
-            if definition.column not in columns:
-                raise IndicatorError(
-                    f"Indicator '{definition.indicator_id}' uses column '{definition.column}', "
-                    "which the contract does not declare."
-                )
+            for column in definition.referenced_columns:
+                if column not in columns:
+                    raise IndicatorError(
+                        f"Indicator '{definition.indicator_id}' uses column '{column}', "
+                        "which the contract does not declare."
+                    )
 
     def indicator(self, indicator_id: str) -> IndicatorDefinition:
         for definition in self.indicators:

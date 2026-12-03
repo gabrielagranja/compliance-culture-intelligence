@@ -10,6 +10,11 @@ know") are reported but excluded from the denominator.
 Every indicator may belong to one of the dimensions that answer the compliance
 professional's questions (``DIMENSIONS``).
 
+An indicator may restrict its population (for example ``isocntry == ES``) and
+use a survey weight column. Weighted indicators report the weighted share and
+the unweighted counts it comes from. The improvement opportunity is the rest
+of the valid responses (``100 - value``).
+
 Participation belongs to the source, not to each indicator, and is shown in the
 source fact sheet. It is only calculated when the manifest declares a valid
 denominator (questionnaires sent, employees invited); otherwise it states that
@@ -43,6 +48,7 @@ DIMENSIONS: dict[str, str] = {
     "confianza_canales": "Confianza en los canales de comunicación",
     "coherencia_valores": "Coherencia entre actuación y valores declarados",
     "marco_etico": "Marco ético: claridad, formación y rendición de cuentas",
+    "viabilidad": "Viabilidad: condiciones de trabajo para actuar con integridad",
 }
 
 
@@ -80,10 +86,18 @@ class IndicatorDefinition:
     non_substantive_values: tuple[Any, ...] = ()
     dimension: str = ""
     limitations: tuple[str, ...] = ()
+    population: tuple[tuple[str, tuple[Any, ...]], ...] = ()
+    population_label: str = ""
+    weight_column: str = ""
 
     def __post_init__(self) -> None:
         if not self.indicator_id or not self.column or not self.question.strip():
             raise IndicatorError("An indicator needs an id, a column and the question it represents.")
+        if self.population and not self.population_label.strip():
+            raise IndicatorError(f"Indicator '{self.indicator_id}': describe its population in population_label.")
+        for column, values in self.population:
+            if not column or not values:
+                raise IndicatorError(f"Indicator '{self.indicator_id}': each population filter needs a column and values.")
         if not self.favorable_values:
             raise IndicatorError(f"Indicator '{self.indicator_id}': declare its favourable values.")
         if self.dimension and self.dimension not in DIMENSIONS:
@@ -111,7 +125,18 @@ class IndicatorDefinition:
             non_substantive_values=tuple(data.get("non_substantive_values") or ()),
             dimension=str(data.get("dimension") or ""),
             limitations=tuple(str(item) for item in data.get("limitations") or ()),
+            population=tuple(
+                (str(item.get("column") or ""), tuple(item.get("values") or ()))
+                for item in data.get("population") or ()
+            ),
+            population_label=str(data.get("population_label") or ""),
+            weight_column=str(data.get("weight_column") or ""),
         )
+
+    @property
+    def referenced_columns(self) -> tuple[str, ...]:
+        extra = tuple(column for column, _ in self.population)
+        return (self.column, *extra, *((self.weight_column,) if self.weight_column else ()))
 
 
 # Kept for code written before dimensions existed.
@@ -237,14 +262,24 @@ class IndicatorResult:
     blank_responses: int
     records_used: int
     dimension: str = ""
+    population_label: str = ""
+    weight_column: str = ""
+
+    @property
+    def improvement_percent(self) -> float | None:
+        """Share of valid responses that are not favourable (improvement opportunity)."""
+        return None if self.value_percent is None else 100 - self.value_percent
 
     def summary(self) -> str:
         """Plain-language summary for the dashboard."""
         if self.status is not IndicatorStatus.AVAILABLE:
             return "Indicador no disponible: 0 respuestas válidas."
+        prefix = f"{self.population_label}: " if self.population_label else ""
+        weighting = ", ponderado" if self.weight_column else ""
+        counts = "respuestas válidas sin ponderar" if self.weight_column else "respuestas válidas"
         return (
-            f"{self.value_percent:.1f} % de respuestas favorables "
-            f"({self.favorable_responses} de {self.valid_responses} respuestas válidas)."
+            f"{prefix}{self.value_percent:.1f} % de respuestas favorables{weighting} "
+            f"({self.favorable_responses} de {self.valid_responses} {counts})."
         )
 
     def to_dict(self) -> dict[str, Any]:
@@ -252,10 +287,13 @@ class IndicatorResult:
             "indicator_id": self.indicator_id,
             "source_id": self.source_id,
             "dimension": {"id": self.dimension, "label": DIMENSIONS.get(self.dimension, "")},
+            "population": self.population_label,
+            "weight_column": self.weight_column or None,
             "column": self.column,
             "question": self.question,
             "status": self.status.value,
             "value_percent": self.value_percent,
+            "improvement_percent": self.improvement_percent,
             "favorable_responses": self.favorable_responses,
             "valid_responses": self.valid_responses,
             "denominator": "valid_responses",
@@ -290,19 +328,37 @@ def compute_indicator(
         raise IndicatorError(
             f"Expected the {validation.rows_valid} valid records of the validation, got {len(frame)}."
         )
-    if definition.column not in frame.columns or definition.column == ORIGIN_COLUMN:
-        raise IndicatorError(f"Column '{definition.column}' is not in the validated records.")
+    for column in definition.referenced_columns:
+        if column not in frame.columns or column == ORIGIN_COLUMN:
+            raise IndicatorError(f"Column '{column}' is not in the validated records.")
 
-    answers = frame[definition.column].fillna("").astype(str).str.strip()
+    subset = frame
+    for column, values in definition.population:
+        accepted = {_normalise(value) for value in values}
+        subset = subset[subset[column].fillna("").astype(str).str.strip().map(_normalise).isin(accepted)]
+
+    answers = subset[definition.column].fillna("").astype(str).str.strip()
     blank = answers == ""
     normalised = answers[~blank].map(_normalise)
     favorable_set = {_normalise(v) for v in definition.favorable_values}
     non_substantive_set = {_normalise(v) for v in definition.non_substantive_values}
 
-    non_substantive = int(normalised.isin(non_substantive_set).sum())
+    is_non_substantive = normalised.isin(non_substantive_set)
+    is_favorable = normalised.isin(favorable_set)
+    non_substantive = int(is_non_substantive.sum())
     valid = int(len(normalised) - non_substantive)
-    favorable = int(normalised.isin(favorable_set).sum())
-    value = favorable / valid * 100 if valid else None
+    favorable = int(is_favorable.sum())
+
+    if definition.weight_column:
+        weights = pd.to_numeric(subset.loc[normalised.index, definition.weight_column], errors="coerce")
+        if weights.isna().any() or (weights < 0).any():
+            raise IndicatorError(
+                f"Weight column '{definition.weight_column}' has missing, non-numeric or negative values."
+            )
+        valid_weight = float(weights[~is_non_substantive].sum())
+        value = float(weights[is_favorable].sum()) / valid_weight * 100 if valid and valid_weight > 0 else None
+    else:
+        value = favorable / valid * 100 if valid else None
 
     return IndicatorResult(
         indicator_id=definition.indicator_id,
@@ -315,8 +371,10 @@ def compute_indicator(
         valid_responses=valid,
         non_substantive_responses=non_substantive,
         blank_responses=int(blank.sum()),
-        records_used=len(frame),
+        records_used=len(subset),
         dimension=definition.dimension,
+        population_label=definition.population_label,
+        weight_column=definition.weight_column,
     )
 
 

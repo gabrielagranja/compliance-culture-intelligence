@@ -26,7 +26,7 @@ from typing import Any
 
 from cci.contract import load_contract
 from cci.storage import DataLayout, PublicStage
-from cci.validation import read_raw_csv
+from cci.validation import read_raw_table
 
 _SHORT = 16
 
@@ -123,7 +123,7 @@ def load_raw(
     _store_immutable(data_path, raw_copy, raw_sha)
     _store_immutable(manifest_path, manifest_copy, manifest_sha)
 
-    frame = read_raw_csv(raw_copy, encoding=encoding)
+    frame = read_raw_table(raw_copy, encoding=encoding)
     result = LoadResult(
         source_id=contract.source_id,
         raw_sha256=raw_sha,
