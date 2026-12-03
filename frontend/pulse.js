@@ -89,6 +89,7 @@
       participation: invited > 0 ? responses / invited * 100 : null,
       dimensions: dimensions.map((label, dimension) => ({
         label,
+        items: questions.flatMap((q,i) => q.dimension === dimension && counts[i].valid >= minimumGroupSize ? [{ id:q.id, ...counts[i] }] : []),
         ...summarize(counts.filter((_, index) => questions[index].dimension === dimension)),
       })),
     };
