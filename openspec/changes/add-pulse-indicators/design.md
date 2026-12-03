@@ -48,7 +48,7 @@ Una respuesta solo puede contener `area`, las 12 claves `P01`–`P12` y, opciona
 
 La supresión se calcula en Python antes de generar la salida:
 
-- un área con menos de 5 respuestas recibidas se oculta por completo;
+- un área con menos de 5 respuestas recibidas se oculta por completo; un área sin ninguna respuesta se marca como «sin respuestas» y no activa la supresión complementaria, porque no tiene datos que proteger;
 - si queda exactamente un área oculta, también se oculta la siguiente área publicable más pequeña (supresión complementaria);
 - en un área publicable, una pregunta con menos de 5 respuestas válidas oculta su indicador y el de su dimensión;
 - el número de comentarios abiertos solo se publica en áreas publicables.

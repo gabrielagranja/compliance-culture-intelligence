@@ -1,0 +1,101 @@
+{
+  "version": "pulse-v2",
+  "source": "Ethical Strategists, 3 de diciembre de 2026 (docs/pulse/cuestionario-v2.md)",
+  "introduction": "Esta encuesta es anónima y dura unos 3 minutos. No hay respuestas buenas ni malas: nos interesa cómo lo vives tú en tu día a día. Todas las respuestas, incluido 'No lo sé', nos ayudan a mejorar.",
+  "dont_know_label": "No lo sé",
+  "strength_values": [3, 4],
+  "dimensions": [
+    {"id": "claridad", "label": "Claridad"},
+    {"id": "congruencia_direccion", "label": "Congruencia de la dirección"},
+    {"id": "congruencia_mando", "label": "Congruencia del mando directo"},
+    {"id": "viabilidad", "label": "Viabilidad"},
+    {"id": "apoyo", "label": "Apoyo"},
+    {"id": "transparencia", "label": "Transparencia"},
+    {"id": "capacidad_discusion", "label": "Capacidad de discusión"},
+    {"id": "sancionabilidad", "label": "Sancionabilidad"}
+  ],
+  "scales": {
+    "frequency": ["Nunca o casi nunca", "A veces", "A menudo", "Siempre o casi siempre"]
+  },
+  "questions": [
+    {
+      "id": "P01",
+      "dimension": "claridad",
+      "text": "Ante una situación dudosa en el trabajo (por ejemplo, un regalo o un conflicto de interés), ¿cómo de claro tienes cómo actuar?",
+      "options": ["Nada claro", "Algo claro", "Bastante claro", "Muy claro"]
+    },
+    {
+      "id": "P02",
+      "dimension": "congruencia_direccion",
+      "text": "¿En qué medida ves reflejados en las decisiones de la dirección los valores que comunica la empresa?",
+      "options": ["Muy poco", "En parte", "En buena medida", "Plenamente"]
+    },
+    {
+      "id": "P03",
+      "dimension": "congruencia_mando",
+      "text": "¿Con qué frecuencia tu responsable directo actúa como pide actuar a los demás?",
+      "scale": "frequency"
+    },
+    {
+      "id": "P04",
+      "dimension": "congruencia_mando",
+      "text": "Cuando hay mucha presión por resultados, ¿con qué frecuencia tu responsable sigue respetando las normas?",
+      "scale": "frequency"
+    },
+    {
+      "id": "P05",
+      "dimension": "viabilidad",
+      "text": "¿Con qué frecuencia puedes alcanzar tus objetivos siguiendo las normas y los procedimientos?",
+      "scale": "frequency"
+    },
+    {
+      "id": "P06",
+      "dimension": "viabilidad",
+      "text": "¿Cómo valoras el tiempo y los medios de los que dispones para hacer bien tu trabajo?",
+      "options": ["Insuficientes", "Justos", "Suficientes", "Más que suficientes"]
+    },
+    {
+      "id": "P07",
+      "dimension": "apoyo",
+      "text": "Si dudas sobre qué es lo correcto, ¿cómo de fácil te resulta saber a quién preguntar?",
+      "options": ["Nada fácil", "Algo fácil", "Bastante fácil", "Muy fácil"]
+    },
+    {
+      "id": "P08",
+      "dimension": "transparencia",
+      "text": "Si alguien de tu entorno actuara de forma incorrecta, ¿qué probabilidad crees que hay de que se llegara a saber?",
+      "options": ["Muy baja", "Baja", "Alta", "Muy alta"]
+    },
+    {
+      "id": "P09",
+      "dimension": "capacidad_discusion",
+      "text": "¿Con qué frecuencia se habla abiertamente en tu equipo de errores y dilemas?",
+      "scale": "frequency"
+    },
+    {
+      "id": "P10",
+      "dimension": "capacidad_discusion",
+      "text": "Si tuvieras una preocupación sobre cómo se hacen las cosas, ¿cómo de cómodo/a te sentirías planteándola?",
+      "options": ["Nada cómodo/a", "Algo cómodo/a", "Bastante cómodo/a", "Muy cómodo/a"]
+    },
+    {
+      "id": "P11",
+      "dimension": "sancionabilidad",
+      "text": "Cuando alguien actúa de forma poco ética, ¿con qué frecuencia hay consecuencias, sea cual sea su puesto?",
+      "scale": "frequency"
+    },
+    {
+      "id": "P12",
+      "dimension": "sancionabilidad",
+      "text": "¿Con qué frecuencia se reconoce a quien hace lo correcto, aunque le cueste?",
+      "scale": "frequency"
+    }
+  ],
+  "open_question": {
+    "id": "comment",
+    "text": "¿Qué te ayudaría a hacer lo correcto con más facilidad en tu día a día?",
+    "optional": true,
+    "max_length": 600,
+    "notice": "Si quieres comunicar una posible irregularidad, utiliza el canal ético. Esta encuesta no es un canal de denuncias."
+  }
+}

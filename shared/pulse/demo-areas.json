@@ -1,0 +1,9 @@
+{
+  "description": "Áreas ficticias de la demostración del MVP. La plantilla es el denominador de la participación; las respuestas son las que genera la simulación. No describen ninguna organización real.",
+  "areas": [
+    {"id": "operaciones", "label": "Operaciones", "headcount": 24, "responses": 18},
+    {"id": "comercial", "label": "Comercial", "headcount": 20, "responses": 14},
+    {"id": "servicios", "label": "Servicios", "headcount": 12, "responses": 8},
+    {"id": "direccion", "label": "Dirección", "headcount": 4, "responses": 3}
+  ]
+}
