@@ -1,11 +1,15 @@
 ## ADDED Requirements
 
 ### Requirement: Navegación entre vistas del prototipo
-El prototipo SHALL permitir consultar resumen, fuentes y asistente mediante enlaces, identificar la vista activa y conservar una única vista visible.
+El prototipo SHALL permitir consultar resumen, Pulse, resultados, fuentes y asistente mediante enlaces, identificar la vista activa y conservar una única vista visible.
 
 #### Scenario: Abrir un enlace directo
 - **WHEN** se abre `#fuentes`
 - **THEN** se muestra la vista de fuentes y su enlace indica la ubicación actual
+
+#### Scenario: Abrir las vistas de escucha
+- **WHEN** se abre `#pulse` o `#resultados`
+- **THEN** se muestra la vista solicitada y su enlace indica la ubicación actual
 
 #### Scenario: Cerrar el menú con teclado
 - **WHEN** se pulsa Escape dentro del menú expandido
@@ -16,11 +20,11 @@ El prototipo SHALL permitir consultar resumen, fuentes y asistente mediante enla
 - **THEN** el foco pasa al contenido conservando la vista abierta
 
 ### Requirement: Estado fiel a la evidencia disponible
-El prototipo SHALL identificar los datasets como candidatos y mantener pendientes los resultados y las consultas que todavía no tienen un servicio conectado.
+El prototipo SHALL mostrar el estado documentado de cada fuente, identificar los resultados simulados y mantener desactivadas las consultas sin un servicio conectado.
 
-#### Scenario: Revisar indicadores antes de seleccionar una fuente
-- **WHEN** se consulta el resumen sin fuente validada
-- **THEN** se presenta un estado sin datos y una acción para revisar las fuentes
+#### Scenario: Consultar fuentes con distinto estado
+- **WHEN** se revisan las fuentes
+- **THEN** Malasia figura como base del pipeline, Rumanía como alternativa y OSH Pulse como contexto pendiente de descarga autorizada para el proyecto
 
 #### Scenario: Filtrar candidatos por acceso
 - **WHEN** se selecciona acceso pendiente

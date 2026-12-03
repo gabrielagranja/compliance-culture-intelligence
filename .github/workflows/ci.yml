@@ -8,6 +8,9 @@ on:
 permissions:
   contents: read
 
+env:
+  OPENSPEC_TELEMETRY: "0"
+
 jobs:
   foundation:
     name: Validate project foundation

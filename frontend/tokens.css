@@ -1,0 +1,12 @@
+:root {
+  --navy: #10264D; --green: #649D32; --ivory: #F7F6F0; --white: #FFFFFF;
+  --green-text: #365C19; --secondary: #46566C; --border: #D2D9E1;
+  --control: #78889A; --hover: #203B66; --focus: #2859A1;
+  --warning-text: #704800; --warning-bg: #FFF3D6; --info-text: #254C83;
+  --info-bg: #EAF0FA; --neutral-bg: #E7EBF0;
+  --font: Montserrat, Arial, sans-serif; --editorial: 'EB Garamond', Georgia, serif;
+  --danger-text: #9B2531; --danger-bg: #FDEBEC;
+  --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px;
+  --space-5: 20px; --space-6: 24px; --space-8: 32px; --space-10: 40px;
+  --space-12: 48px; --space-16: 64px; --radius: 8px; --space: 24px;
+}

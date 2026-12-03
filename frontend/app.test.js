@@ -23,7 +23,7 @@ function element(id = '') {
 }
 
 function setup(hash = '') {
-  const views = ['resumen', 'fuentes', 'asistente'].map(element);
+  const views = ['resumen', 'pulse', 'resultados', 'fuentes', 'asistente'].map(element);
   const links = views.map(view => Object.assign(element(), { hash: `#${view.id}` }));
   const ids = Object.fromEntries(['navigation', 'source-filter', 'filter-result', 'workspace', ...views.map(v => `${v.id}-heading`)].map(id => [id, element(id)]));
   ids.navigation.querySelectorAll = () => links;
@@ -42,17 +42,17 @@ function setup(hash = '') {
 
 test('a direct link opens its view, updates title and sets one active navigation link', () => {
   const ui = setup('#fuentes');
-  assert.deepEqual(ui.views.map(v => !v.hidden), [false, true, false]);
+  assert.deepEqual(ui.views.map(v => !v.hidden), [false, false, false, true, false]);
   assert.equal(ui.document.title, 'Fuentes de datos · Compliance Culture Intelligence');
   assert.equal(ui.links.filter(l => l.getAttribute('aria-current') === 'page').length, 1);
   ui.window.location.hash = '#asistente';
   ui.events.hashchange();
   assert.equal(ui.ids['asistente-heading'].focused, true);
-  assert.deepEqual(ui.views.map(v => !v.hidden), [false, false, true]);
+  assert.deepEqual(ui.views.map(v => !v.hidden), [false, false, false, false, true]);
 });
 
 test('unknown routes recover to the overview', () => {
-  assert.deepEqual(setup('#unknown').views.map(v => !v.hidden), [true, false, false]);
+  assert.deepEqual(setup('#unknown').views.map(v => !v.hidden), [true, false, false, false, false]);
 });
 
 test('source access filters display the matching sources and accessible count', () => {
@@ -81,5 +81,5 @@ test('skip link preserves the selected view and focuses the workspace', () => {
   ui.selectors['.skip-link'].listeners.click({ preventDefault() { prevented = true; } });
   assert.equal(prevented, true);
   assert.equal(ui.ids.workspace.focused, true);
-  assert.equal(ui.views[2].hidden, false);
+  assert.equal(ui.views[4].hidden, false);
 });
