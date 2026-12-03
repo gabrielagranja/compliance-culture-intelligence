@@ -1,3 +1,4 @@
+import Assistant from "./Assistant";
 import Results from "./Results";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import questionnaire from "./questionnaire.json";
@@ -38,7 +39,14 @@ export default function App() {
   }, [view]);
   return (
     <>
-      <a className="skip" href="#content">
+      <a
+        className="skip"
+        href="#content"
+        onClick={(e) => {
+          e.preventDefault();
+          document.getElementById("content")?.focus();
+        }}
+      >
         Saltar al contenido
       </a>
       <header>
@@ -56,7 +64,7 @@ export default function App() {
           </a>
         ))}
       </nav>
-      <main id="content">
+      <main id="content" tabIndex={-1}>
         <p className="notice">
           Demostración · Cuestionario en revisión · Utiliza únicamente datos
           ficticios.
@@ -100,18 +108,7 @@ export default function App() {
             </p>
           </section>
         )}
-        {view === "asistente" && (
-          <section>
-            <h2>Consultar con referencias</h2>
-            <p>
-              El servicio documental todavía no está conectado. Cuando esté
-              disponible, mostrará citas y se abstendrá si falta evidencia.
-            </p>
-            <label htmlFor="query">Pregunta sobre una política</label>
-            <textarea id="query" disabled />
-            <button disabled>Consultar · Próximamente</button>
-          </section>
-        )}
+        {view === "asistente" && <Assistant />}
       </main>
       <footer>Prototipo académico · Ethical Strategists</footer>
     </>
