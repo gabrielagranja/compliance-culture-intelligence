@@ -21,6 +21,9 @@ jobs:
         with:
           node-version: '22.20.0'
       - name: Check JavaScript syntax
-        run: node --check frontend/app.js
+        run: |
+          node --check frontend/app.js
+          node --check frontend/pulse.js
+          node --check frontend/pulse-ui.js
       - name: Test navigation and filters
-        run: node --test frontend/app.test.js
+        run: npm run test:frontend

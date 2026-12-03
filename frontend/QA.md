@@ -1,5 +1,24 @@
 # Revisión del prototipo — 3 de diciembre de 2026
 
+## Ampliación: Pulse y resultados
+
+Rama `feat/pulse-frontend-review`, basada en `dev` en `b8f7d8bab91c0384533373bcf884985dbe732fc5`.
+
+- Sintaxis de `app.js`, `pulse.js` y `pulse-ui.js`: correcta.
+- Doce pruebas de frontend con Node: correctas. Cubren navegación, filtros, preguntas, valores válidos, umbral mínimo, supresión complementaria y bases de cálculo separadas.
+- Cuatro recorridos de integración en DOM con jsdom 27.0.1: correctos. Cubren el Pulse completo, errores, volver atrás, «No lo sé», texto opcional tratado como valor, borrado al finalizar, enlaces directos, preservación del borrador entre vistas, filtros, estados vacíos, grupos protegidos y ausencia del servicio del asistente.
+- El harness bloquea intentos de `fetch`, telemetría con `sendBeacon` y acceso a almacenamiento persistente durante la prueba. No hace peticiones de red para cargar la aplicación: ejecuta sus archivos localmente en el DOM.
+- Regresión Python en esta base: 88 pruebas correctas.
+- El PNG conserva exactamente el SHA-256 de la versión anterior; se ha trasladado a un asset independiente. El manifiesto registra su procedencia y estado.
+- La supresión complementaria del fixture oculta Servicios junto con Dirección para que esta última no se aísle por diferencia. El panel no muestra cifras de los grupos ocultos.
+- OpenSpec estricto: cuatro cambios válidos y una prueba de entorno correcta, con telemetría desactivada.
+
+**Límite de revisión:** el navegador remoto no alcanzó el servidor local (`ERR_CONNECTION_REFUSED`). No se han obtenido nuevas capturas ni verificado el renderizado, zoom, teclado en navegador real o lector de pantalla. La revisión visual de abajo continúa pendiente; el DOM simulado no sustituye esas pruebas. El cambio se entrega como propuesta de frontend para revisión.
+
+OpenSpec se ejecuta con `OPENSPEC_TELEMETRY=0`, también configurado en el workflow del repositorio, para evitar su conexión de telemetría durante las comprobaciones.
+
+## Evidencia anterior del shell
+
 ## Evidencia disponible
 
 - JavaScript: sintaxis verificada y cinco pruebas de comportamiento correctas con Node 24.22.3.

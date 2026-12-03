@@ -1,7 +1,7 @@
 const views = [...document.querySelectorAll('.view')];
 const navigation = document.getElementById('navigation');
 const menuToggle = document.querySelector('.menu-toggle');
-const labels = { resumen: 'Resumen', fuentes: 'Fuentes de datos', asistente: 'Asistente documental' };
+const labels = { resumen: 'Resumen', pulse: 'Responder el Pulse', resultados: 'Resultados', fuentes: 'Fuentes de datos', asistente: 'Asistente documental' };
 
 function showView(focusHeading = false) {
   const requested = window.location.hash.slice(1);
