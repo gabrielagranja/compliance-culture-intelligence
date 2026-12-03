@@ -1,3 +1,4 @@
+import Results from "./Results";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import questionnaire from "./questionnaire.json";
 import logo from "../../assets/logos/wordmark-positive.png";
@@ -83,21 +84,7 @@ export default function App() {
             </p>
           </section>
         )}
-        {view === "resultados" && (
-          <section>
-            <h2>Integración de resultados pendiente</h2>
-            <p>
-              El panel React se conectará a resultados agregados validados en la
-              etapa 4. La demostración anterior continúa disponible por
-              separado.
-            </p>
-            <p>
-              Cada indicador mostrará fuente, periodo, numerador, denominador y
-              limitaciones. Los datos públicos y el Pulse conservarán sus
-              poblaciones separadas.
-            </p>
-          </section>
-        )}
+        {view === "resultados" && <Results />}
         {view === "fuentes" && (
           <section>
             <h2>Cada fuente, en su contexto</h2>

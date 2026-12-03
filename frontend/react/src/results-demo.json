@@ -1,0 +1,460 @@
+[
+  {
+    "id": "all",
+    "label": "Toda la empresa",
+    "report": {
+      "status": "ready",
+      "responses": 43,
+      "invited": 60,
+      "participation": 71.66666666666667,
+      "dimensions": [
+        {
+          "label": "Claridad",
+          "items": [
+            {
+              "id": "P01",
+              "valid": 38,
+              "unknown": 5,
+              "favorable": 32
+            }
+          ],
+          "favorable": 84.21052631578947,
+          "unknown": 11.627906976744185,
+          "valid": 38
+        },
+        {
+          "label": "Congruencia de la dirección",
+          "items": [
+            {
+              "id": "P02",
+              "valid": 43,
+              "unknown": 0,
+              "favorable": 32
+            }
+          ],
+          "favorable": 74.4186046511628,
+          "unknown": 0,
+          "valid": 43
+        },
+        {
+          "label": "Congruencia del mando directo",
+          "items": [
+            {
+              "id": "P03",
+              "valid": 43,
+              "unknown": 0,
+              "favorable": 34
+            },
+            {
+              "id": "P04",
+              "valid": 38,
+              "unknown": 5,
+              "favorable": 25
+            }
+          ],
+          "favorable": 72.4296205630355,
+          "unknown": 5.813953488372093,
+          "valid": 81
+        },
+        {
+          "label": "Viabilidad",
+          "items": [
+            {
+              "id": "P05",
+              "valid": 43,
+              "unknown": 0,
+              "favorable": 27
+            },
+            {
+              "id": "P06",
+              "valid": 43,
+              "unknown": 0,
+              "favorable": 25
+            }
+          ],
+          "favorable": 60.46511627906977,
+          "unknown": 0,
+          "valid": 86
+        },
+        {
+          "label": "Apoyo",
+          "items": [
+            {
+              "id": "P07",
+              "valid": 38,
+              "unknown": 5,
+              "favorable": 30
+            }
+          ],
+          "favorable": 78.94736842105263,
+          "unknown": 11.627906976744185,
+          "valid": 38
+        },
+        {
+          "label": "Transparencia",
+          "items": [
+            {
+              "id": "P08",
+              "valid": 43,
+              "unknown": 0,
+              "favorable": 30
+            }
+          ],
+          "favorable": 69.76744186046511,
+          "unknown": 0,
+          "valid": 43
+        },
+        {
+          "label": "Capacidad de discusión",
+          "items": [
+            {
+              "id": "P09",
+              "valid": 43,
+              "unknown": 0,
+              "favorable": 30
+            },
+            {
+              "id": "P10",
+              "valid": 38,
+              "unknown": 5,
+              "favorable": 22
+            }
+          ],
+          "favorable": 63.831089351285186,
+          "unknown": 5.813953488372093,
+          "valid": 81
+        },
+        {
+          "label": "Sancionabilidad",
+          "items": [
+            {
+              "id": "P11",
+              "valid": 43,
+              "unknown": 0,
+              "favorable": 28
+            },
+            {
+              "id": "P12",
+              "valid": 43,
+              "unknown": 0,
+              "favorable": 32
+            }
+          ],
+          "favorable": 69.76744186046511,
+          "unknown": 0,
+          "valid": 86
+        }
+      ]
+    }
+  },
+  {
+    "id": "operaciones",
+    "label": "Operaciones",
+    "report": {
+      "status": "ready",
+      "responses": 18,
+      "invited": 24,
+      "participation": 75,
+      "dimensions": [
+        {
+          "label": "Claridad",
+          "items": [
+            {
+              "id": "P01",
+              "valid": 16,
+              "unknown": 2,
+              "favorable": 14
+            }
+          ],
+          "favorable": 87.5,
+          "unknown": 11.11111111111111,
+          "valid": 16
+        },
+        {
+          "label": "Congruencia de la dirección",
+          "items": [
+            {
+              "id": "P02",
+              "valid": 18,
+              "unknown": 0,
+              "favorable": 14
+            }
+          ],
+          "favorable": 77.77777777777779,
+          "unknown": 0,
+          "valid": 18
+        },
+        {
+          "label": "Congruencia del mando directo",
+          "items": [
+            {
+              "id": "P03",
+              "valid": 18,
+              "unknown": 0,
+              "favorable": 15
+            },
+            {
+              "id": "P04",
+              "valid": 16,
+              "unknown": 2,
+              "favorable": 11
+            }
+          ],
+          "favorable": 76.04166666666667,
+          "unknown": 5.555555555555555,
+          "valid": 34
+        },
+        {
+          "label": "Viabilidad",
+          "items": [
+            {
+              "id": "P05",
+              "valid": 18,
+              "unknown": 0,
+              "favorable": 12
+            },
+            {
+              "id": "P06",
+              "valid": 18,
+              "unknown": 0,
+              "favorable": 11
+            }
+          ],
+          "favorable": 63.888888888888886,
+          "unknown": 0,
+          "valid": 36
+        },
+        {
+          "label": "Apoyo",
+          "items": [
+            {
+              "id": "P07",
+              "valid": 16,
+              "unknown": 2,
+              "favorable": 13
+            }
+          ],
+          "favorable": 81.25,
+          "unknown": 11.11111111111111,
+          "valid": 16
+        },
+        {
+          "label": "Transparencia",
+          "items": [
+            {
+              "id": "P08",
+              "valid": 18,
+              "unknown": 0,
+              "favorable": 13
+            }
+          ],
+          "favorable": 72.22222222222221,
+          "unknown": 0,
+          "valid": 18
+        },
+        {
+          "label": "Capacidad de discusión",
+          "items": [
+            {
+              "id": "P09",
+              "valid": 18,
+              "unknown": 0,
+              "favorable": 13
+            },
+            {
+              "id": "P10",
+              "valid": 16,
+              "unknown": 2,
+              "favorable": 10
+            }
+          ],
+          "favorable": 67.36111111111111,
+          "unknown": 5.555555555555555,
+          "valid": 34
+        },
+        {
+          "label": "Sancionabilidad",
+          "items": [
+            {
+              "id": "P11",
+              "valid": 18,
+              "unknown": 0,
+              "favorable": 12
+            },
+            {
+              "id": "P12",
+              "valid": 18,
+              "unknown": 0,
+              "favorable": 14
+            }
+          ],
+          "favorable": 72.22222222222223,
+          "unknown": 0,
+          "valid": 36
+        }
+      ]
+    }
+  },
+  {
+    "id": "comercial",
+    "label": "Comercial",
+    "report": {
+      "status": "ready",
+      "responses": 14,
+      "invited": 20,
+      "participation": 70,
+      "dimensions": [
+        {
+          "label": "Claridad",
+          "items": [
+            {
+              "id": "P01",
+              "valid": 12,
+              "unknown": 2,
+              "favorable": 9
+            }
+          ],
+          "favorable": 75,
+          "unknown": 14.285714285714285,
+          "valid": 12
+        },
+        {
+          "label": "Congruencia de la dirección",
+          "items": [
+            {
+              "id": "P02",
+              "valid": 14,
+              "unknown": 0,
+              "favorable": 10
+            }
+          ],
+          "favorable": 71.42857142857143,
+          "unknown": 0,
+          "valid": 14
+        },
+        {
+          "label": "Congruencia del mando directo",
+          "items": [
+            {
+              "id": "P03",
+              "valid": 14,
+              "unknown": 0,
+              "favorable": 10
+            },
+            {
+              "id": "P04",
+              "valid": 12,
+              "unknown": 2,
+              "favorable": 7
+            }
+          ],
+          "favorable": 64.88095238095238,
+          "unknown": 7.142857142857142,
+          "valid": 26
+        },
+        {
+          "label": "Viabilidad",
+          "items": [
+            {
+              "id": "P05",
+              "valid": 14,
+              "unknown": 0,
+              "favorable": 8
+            },
+            {
+              "id": "P06",
+              "valid": 14,
+              "unknown": 0,
+              "favorable": 7
+            }
+          ],
+          "favorable": 53.57142857142857,
+          "unknown": 0,
+          "valid": 28
+        },
+        {
+          "label": "Apoyo",
+          "items": [
+            {
+              "id": "P07",
+              "valid": 12,
+              "unknown": 2,
+              "favorable": 9
+            }
+          ],
+          "favorable": 75,
+          "unknown": 14.285714285714285,
+          "valid": 12
+        },
+        {
+          "label": "Transparencia",
+          "items": [
+            {
+              "id": "P08",
+              "valid": 14,
+              "unknown": 0,
+              "favorable": 9
+            }
+          ],
+          "favorable": 64.28571428571429,
+          "unknown": 0,
+          "valid": 14
+        },
+        {
+          "label": "Capacidad de discusión",
+          "items": [
+            {
+              "id": "P09",
+              "valid": 14,
+              "unknown": 0,
+              "favorable": 9
+            },
+            {
+              "id": "P10",
+              "valid": 12,
+              "unknown": 2,
+              "favorable": 6
+            }
+          ],
+          "favorable": 57.142857142857146,
+          "unknown": 7.142857142857142,
+          "valid": 26
+        },
+        {
+          "label": "Sancionabilidad",
+          "items": [
+            {
+              "id": "P11",
+              "valid": 14,
+              "unknown": 0,
+              "favorable": 8
+            },
+            {
+              "id": "P12",
+              "valid": 14,
+              "unknown": 0,
+              "favorable": 10
+            }
+          ],
+          "favorable": 64.28571428571428,
+          "unknown": 0,
+          "valid": 28
+        }
+      ]
+    }
+  },
+  {
+    "id": "servicios",
+    "label": "Servicios",
+    "report": {
+      "status": "protected"
+    }
+  },
+  {
+    "id": "direccion",
+    "label": "Dirección",
+    "report": {
+      "status": "protected"
+    }
+  }
+]

@@ -32,3 +32,23 @@ test("corregir respuestas elimina errores y finalizar borra el borrador", async 
     (screen.getByLabelText("Área ficticia") as HTMLSelectElement).value,
   ).toBe("");
 });
+
+import Results from "./Results";
+test("muestra la base por pregunta y oculta cifras al cambiar a grupos protegidos", async () => {
+  const user = userEvent.setup();
+  render(<Results />);
+  await user.click(screen.getByText(/Claridad:/));
+  expect(
+    screen.getByText(/32 favorables de 38 respuestas válidas/),
+  ).toBeTruthy();
+  for (const area of ["direccion", "servicios"]) {
+    await user.selectOptions(
+      screen.getByLabelText("Población del indicador"),
+      area,
+    );
+    expect(screen.getByRole("status").textContent).toContain("Grupo protegido");
+    expect(screen.queryByText(/Participación:/)).toBeNull();
+  }
+  await user.selectOptions(screen.getByRole("combobox"), "empty");
+  expect(screen.getByRole("status").textContent).toContain("No hay resultados");
+});
