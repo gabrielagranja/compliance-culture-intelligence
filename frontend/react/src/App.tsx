@@ -60,6 +60,9 @@ export default function App() {
             href={"#" + v}
             aria-current={view === v ? "page" : undefined}
           >
+            <span aria-hidden="true" className="nav-index">
+              0{i + 1}
+            </span>
             {labels[i]}
           </a>
         ))}
@@ -76,15 +79,18 @@ export default function App() {
           <Pulse />
         </section>
         {view === "resumen" && (
-          <section>
+          <section className="overview">
             <p className="eyebrow">De la escucha a la acción</p>
-            <h2>Una pregunta abre una perspectiva.</h2>
+            <h2>¿Cómo se vive la ética en el trabajo?</h2>
             <p>
               Explora doce afirmaciones propias inspiradas en las ocho
               dimensiones de Kaptein. Este borrador no es una escala validada.
             </p>
             <a className="button" href="#pulse">
               Probar el Pulse
+            </a>
+            <a className="secondary-link" href="#resultados">
+              Explorar resultados →
             </a>
             <p>
               La demostración no envía ni conserva tus respuestas al finalizar o
@@ -96,11 +102,14 @@ export default function App() {
         {view === "fuentes" && (
           <section>
             <h2>Cada fuente, en su contexto</h2>
+            <p className="eyebrow">01 / Cultura ética</p>
             <h3>Malasia</h3>
             <p>
               Base de indicadores de cultura ética. Sus participantes no
               representan a la plantilla de una empresa española.
             </p>
+            <hr />
+            <p className="eyebrow">02 / Contexto laboral español</p>
             <h3>OSH Pulse 2025</h3>
             <p>
               Contexto de condiciones de trabajo en España. El ETL incorpora
@@ -163,6 +172,11 @@ export function Pulse() {
   }
   return (
     <>
+      <p className="eyebrow">
+        {step === 5
+          ? "Recorrido completado"
+          : Object.keys(answers).length + " de 12 afirmaciones respondidas"}
+      </p>
       <progress
         max={12}
         value={step === 5 ? 12 : Object.keys(answers).length}
