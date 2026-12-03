@@ -6,6 +6,8 @@
     cci eda --manifest <manifest.yaml> --data <file.csv|file.sav> [--out data/eda]
     cci train --config models/harassment-v1.yaml --manifest <manifest.yaml> --data <file.sav> --evaluation <evaluation.yaml>
     cci pulse [--seed N] [--dont-know separate_over_received|hidden] [--dimension-method pooled|mean_of_questions]
+    cci ask "<question>" [--policies policies] [--threshold N]
+    cci assistant-eval [--cases evaluation/policy-assistant/cases.yaml] [--threshold N]
 
 ``load`` stores an immutable raw copy and prints its load record.
 ``validate`` exits with 0 when validation passes and 1 when it is blocking.
@@ -137,6 +139,31 @@ def _train(args: argparse.Namespace) -> int:
     return 0
 
 
+def _ask(args: argparse.Namespace) -> int:
+    from cci.assistant import Assistant, AssistantError
+
+    try:
+        reply = Assistant.default(args.policies, args.threshold).ask(args.question)
+    except AssistantError as exc:
+        print(f"Question not processed: {exc}")
+        return 1
+    print(json.dumps(reply, ensure_ascii=False, indent=2))
+    return 0
+
+
+def _assistant_eval(args: argparse.Namespace) -> int:
+    from cci.assistant_eval import run_evaluation
+
+    run = run_evaluation(args.cases, args.policies, args.threshold, args.out)
+    summary, versions = run.report["summary"], run.report["versions"]
+    print(f"Threshold {versions['threshold']:g} ({'calibrated' if versions['threshold_calibrated_on_non_reserved_cases'] else 'given'})")
+    for name in ("all", "calibration", "reserved"):
+        s = summary[name]
+        print(f"  {name}: {s['correct']}/{s['cases']} correct · unsupported answers {s['unsupported_answers']} · wrong citations {s['wrong_citations']}")
+    print(f"Report: {run.directory / 'report.md'}")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="cci")
     commands = parser.add_subparsers(dest="command", required=True)
@@ -179,6 +206,22 @@ def main(argv: list[str] | None = None) -> int:
     pulse.add_argument("--data-root", type=Path, default=DEFAULT_DATA_ROOT)
     pulse.add_argument("--export", type=Path, help="Also write the aggregated output here (e.g. shared/pulse/demo-aggregated.json)")
     pulse.set_defaults(handler=_pulse)
+
+    from cci.assistant import DEFAULT_POLICIES_DIR, DEFAULT_THRESHOLD
+    from cci.assistant_eval import DEFAULT_CASES, DEFAULT_EVAL_ROOT
+
+    ask = commands.add_parser("ask", help="Ask the documentary assistant about the sample policies.")
+    ask.add_argument("question")
+    ask.add_argument("--policies", type=Path, default=DEFAULT_POLICIES_DIR)
+    ask.add_argument("--threshold", type=float, default=DEFAULT_THRESHOLD)
+    ask.set_defaults(handler=_ask)
+
+    assistant_eval = commands.add_parser("assistant-eval", help="Evaluate the documentary assistant.")
+    assistant_eval.add_argument("--cases", type=Path, default=DEFAULT_CASES)
+    assistant_eval.add_argument("--policies", type=Path, default=DEFAULT_POLICIES_DIR)
+    assistant_eval.add_argument("--threshold", type=float, help="Fixed threshold (default: calibrate on non-reserved cases)")
+    assistant_eval.add_argument("--out", type=Path, default=DEFAULT_EVAL_ROOT)
+    assistant_eval.set_defaults(handler=_assistant_eval)
 
     train = commands.add_parser("train", help="Train and evaluate the harassment factor model.")
     train.add_argument("--config", type=Path, required=True)

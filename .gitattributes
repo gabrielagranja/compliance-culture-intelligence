@@ -1,3 +1,5 @@
 # Source manifests and evaluations are hashed to version the data they produce.
 # Keep LF line endings on every system so the same file gives the same hash.
 sources/** text eol=lf
+# The policy corpus is hashed to version the assistant's answers.
+policies/** text eol=lf

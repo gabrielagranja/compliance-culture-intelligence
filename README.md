@@ -143,6 +143,21 @@ uv run cci pulse
 - **Reglas pendientes del cliente:** se eligen por configuración (`--dont-know` y `--dimension-method`).
 - **Separación de datos:** las respuestas se guardan en `data/pulse_simulated/` con su origen y nunca se combinan con datos públicos. La salida no contiene respuestas individuales ni comentarios.
 
+### Asistente documental
+
+Responde preguntas sobre las políticas **ficticias** de [`policies/`](policies/) citando literalmente la sección que lo respalda, y se abstiene cuando no hay evidencia o la pregunta queda fuera de alcance:
+
+```bash
+uv run cci ask "¿Dónde registro un obsequio?"
+uv run cci assistant-eval
+```
+
+- **Flujo de cada pregunta:** control de alcance, búsqueda BM25 por sección, umbral de evidencia, generación y verificación de citas.
+- **Fuera de alcance:** asesoramiento jurídico, juicios de conformidad, casos individuales, medidas disciplinarias y denuncias. En esos casos se abstiene sin consultar el generador y remite al canal interno cuando procede.
+- **Modo extractivo:** responde con la frase más relevante de la política, sin modelo de lenguaje y sin credenciales. Es la línea base; el adaptador del modelo queda pendiente de elegir proveedor.
+- **Contrato de salida:** coincide con el del frontend (`{status, answer, citations: [{section, quote}]}` o `{status: "abstained", reason}`).
+- **Evaluación:** `evaluation/policy-assistant/cases.yaml` tiene 18 consultas de tres tipos. El umbral se calibra con los casos no reservados y los reservados se informan aparte. El resumen para la revisión con el cliente está en [docs/assistant/evaluacion-extractiva-v1.md](docs/assistant/evaluacion-extractiva-v1.md).
+
 Las pull requests hacia `dev` ejecutan las mismas comprobaciones en GitHub Actions. Los avisos pendientes de dependencias de desarrollo y sus alternativas están documentados en [la revisión de dependencias](https://github.com/gabrielagranja/compliance-culture-intelligence/blob/dev/docs/development-dependency-review.md).
 
 ## Documentación y seguimiento
