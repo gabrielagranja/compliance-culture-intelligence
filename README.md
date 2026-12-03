@@ -130,6 +130,19 @@ uv run cci train --config models/harassment-v1.yaml --manifest sources/osh_pulse
 
 Los artefactos (informe, ficha del modelo, métricas, salida agregada para el panel y modelo serializado) se escriben en `data/models/<ejecución>/`, fuera del control de versiones. El modelo solo sirve para identificar condiciones asociadas en agregado: no puntúa ni señala a personas.
 
+### Indicadores del Pulse (datos simulados)
+
+El cuestionario Pulse v2 de Ethical Strategists tiene una única definición versionada, que comparten Python y el frontend: [`shared/pulse/questionnaire-v2.json`](shared/pulse/questionnaire-v2.json). El texto original está en [docs/pulse/cuestionario-v2.md](docs/pulse/cuestionario-v2.md). Para generar las respuestas simuladas del MVP y la salida agregada del panel:
+
+```bash
+uv run cci pulse
+```
+
+- **Indicadores:** fortaleza (opciones 3 y 4) sobre respuestas válidas por pregunta y por dimensión, «No lo sé» aparte sobre las recibidas y participación por área.
+- **Protección:** con menos de 5 respuestas no se muestra el resultado; se aplica supresión complementaria si un área oculta pudiera deducirse por diferencia.
+- **Reglas pendientes del cliente:** se eligen por configuración (`--dont-know` y `--dimension-method`).
+- **Separación de datos:** las respuestas se guardan en `data/pulse_simulated/` con su origen y nunca se combinan con datos públicos. La salida no contiene respuestas individuales ni comentarios.
+
 Las pull requests hacia `dev` ejecutan las mismas comprobaciones en GitHub Actions. Los avisos pendientes de dependencias de desarrollo y sus alternativas están documentados en [la revisión de dependencias](https://github.com/gabrielagranja/compliance-culture-intelligence/blob/dev/docs/development-dependency-review.md).
 
 ## Documentación y seguimiento

@@ -5,6 +5,7 @@
     cci indicator --manifest <manifest.yaml> --data <file.csv> --evaluation <evaluation.yaml>
     cci eda --manifest <manifest.yaml> --data <file.csv|file.sav> [--out data/eda]
     cci train --config models/harassment-v1.yaml --manifest <manifest.yaml> --data <file.sav> --evaluation <evaluation.yaml>
+    cci pulse [--seed N] [--dont-know separate_over_received|hidden] [--dimension-method pooled|mean_of_questions]
 
 ``load`` stores an immutable raw copy and prints its load record.
 ``validate`` exits with 0 when validation passes and 1 when it is blocking.
@@ -91,6 +92,22 @@ def _eda(args: argparse.Namespace) -> int:
     return 0
 
 
+def _pulse(args: argparse.Namespace) -> int:
+    from cci.pulse import DimensionMethod, DontKnowMode, PulseConfig, run_pulse
+
+    config = PulseConfig(DontKnowMode(args.dont_know), DimensionMethod(args.dimension_method), args.minimum)
+    run = run_pulse(seed=args.seed, config=config, layout=DataLayout(args.data_root))
+    company = run.output["company"]
+    print(f"Simulated Pulse responses: {run.extra['responses']} ({run.output['questionnaire_version']})")
+    if company["status"] == "published":
+        print(f"Company participation: {company['participation_percent']:.1f} %")
+    for area in run.output["areas"]:
+        detail = f"{area['participation_percent']:.1f} % participation" if area["status"] == "published" else area["reason"]
+        print(f"  {area['label']}: {area['status']} ({detail})")
+    print(f"Panel output: {run.output_path}")
+    return 0
+
+
 def _train(args: argparse.Namespace) -> int:
     from cci.model import DEFAULT_MODEL_ROOT, ModelError, load_model_config, run_training  # lazy: scikit-learn
 
@@ -147,6 +164,14 @@ def main(argv: list[str] | None = None) -> int:
     eda.add_argument("--out", type=Path, help="Report root (default: data/eda)")
     eda.add_argument("--encoding", default="utf-8")
     eda.set_defaults(handler=_eda)
+
+    pulse = commands.add_parser("pulse", help="Simulate the Pulse demo responses and write the panel output.")
+    pulse.add_argument("--seed", type=int, default=20261203)
+    pulse.add_argument("--dont-know", default="separate_over_received", choices=["separate_over_received", "hidden"])
+    pulse.add_argument("--dimension-method", default="pooled", choices=["pooled", "mean_of_questions"])
+    pulse.add_argument("--minimum", type=int, default=5)
+    pulse.add_argument("--data-root", type=Path, default=DEFAULT_DATA_ROOT)
+    pulse.set_defaults(handler=_pulse)
 
     train = commands.add_parser("train", help="Train and evaluate the harassment factor model.")
     train.add_argument("--config", type=Path, required=True)
