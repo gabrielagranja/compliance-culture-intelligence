@@ -389,3 +389,59 @@ hr {
     display: inline-flex;
   }
 }
+
+/* One UI type family; hierarchy comes from size, weight and spacing. */
+h1,
+h2,
+.overview h2 {
+  font-family: inherit;
+}
+h1 {
+  font-weight: 680;
+  line-height: 1.04;
+}
+h2,
+.overview h2 {
+  font-weight: 620;
+  letter-spacing: -0.03em;
+}
+.page-heading {
+  max-width: none;
+  padding: 0;
+  margin: 2.2rem 0 1.8rem;
+}
+.page-heading h1 {
+  margin: 0.5rem 0;
+}
+.page-intro {
+  font-size: clamp(1rem, 1.5vw, 1.18rem);
+  color: #46566c;
+  margin: 0.6rem 0;
+}
+.site-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+.site-footer p {
+  margin: 0;
+}
+.footer-links {
+  display: flex;
+  gap: 1rem;
+}
+.footer-links a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+@media (max-width: 480px) {
+  .page-heading {
+    margin: 1.4rem 0;
+  }
+  .footer-links {
+    width: 100%;
+  }
+}

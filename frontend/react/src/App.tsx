@@ -18,6 +18,18 @@ const labels = [
   "Fuentes de datos",
   "Asistente documental",
 ];
+const descriptions: Record<View, string> = {
+  resumen:
+    "Elige un recorrido para explorar la cultura ética de una organización ficticia.",
+  pulse:
+    "Reflexiona sobre situaciones cotidianas de trabajo. Puedes revisar tus respuestas antes de terminar.",
+  resultados:
+    "Compara las dimensiones y abre cada indicador para conocer su base de cálculo.",
+  fuentes:
+    "Consulta la procedencia y el alcance de las encuestas que orientan el proyecto.",
+  asistente:
+    "Explora cómo se documenta una respuesta y qué ocurre cuando falta evidencia.",
+};
 const options = ["1", "2", "3", "4", "5", "unknown"];
 const valid = (value: string | undefined) => options.includes(value ?? "");
 function route(): View {
@@ -72,9 +84,15 @@ export default function App() {
           Demostración · Cuestionario en revisión · Utiliza únicamente datos
           ficticios.
         </p>
-        <h1 ref={heading} tabIndex={-1}>
-          {labels[views.indexOf(view)]}
-        </h1>
+        <header className="page-heading">
+          <p className="eyebrow">
+            Cuaderno de cultura ética · 0{views.indexOf(view) + 1} / 05
+          </p>
+          <h1 ref={heading} tabIndex={-1}>
+            {labels[views.indexOf(view)]}
+          </h1>
+          <p className="page-intro">{descriptions[view]}</p>
+        </header>
         <section hidden={view !== "pulse"}>
           <Pulse />
         </section>
@@ -119,7 +137,16 @@ export default function App() {
         )}
         {view === "asistente" && <Assistant />}
       </main>
-      <footer>Prototipo académico · Ethical Strategists</footer>
+      <footer className="site-footer">
+        <div>
+          <strong>Compliance Culture Intelligence</strong>
+          <p>Prototipo académico · Ethical Strategists</p>
+        </div>
+        <div className="footer-links">
+          <a href="#resumen">Inicio</a>
+          <a href="#fuentes">Fuentes de datos</a>
+        </div>
+      </footer>
     </>
   );
 }
