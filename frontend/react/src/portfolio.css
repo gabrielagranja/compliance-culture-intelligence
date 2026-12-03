@@ -1,0 +1,121 @@
+#root:has(.workspace) {
+  display: block;
+}
+.workspace {
+  display: grid;
+  grid-template-columns: 230px minmax(0, 1fr);
+  min-height: 100vh;
+  grid-template-rows: auto 1fr auto;
+}
+.mast {
+  grid-column: 1/-1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  border-bottom: 1px solid #d2d9e1;
+  background: white;
+  width: 100%;
+  max-width: none;
+}
+.mast img {
+  width: 205px;
+}
+.workspace aside {
+  padding: 1.5rem;
+  background: white;
+  border-right: 1px solid #d2d9e1;
+}
+.workspace nav {
+  padding: 0;
+  display: grid;
+  gap: 0.45rem;
+}
+.workspace nav button {
+  text-align: left;
+  background: white;
+  color: #10264d;
+}
+.workspace nav button[aria-pressed="true"] {
+  background: #10264d;
+  color: white;
+}
+.workspace aside > p:last-child {
+  font-size: 0.85rem;
+  color: #46566c;
+}
+.workspace main {
+  width: 100%;
+  max-width: 950px;
+  padding: clamp(1rem, 4vw, 3rem);
+  min-width: 0;
+}
+.workspace section,
+.delivery {
+  margin: 1rem 0;
+  padding: clamp(1rem, 3vw, 2rem);
+  background: white;
+  border: 1px solid #d2d9e1;
+}
+.workspace h2 {
+  font-size: 1.5rem;
+}
+.company,
+.metric {
+  display: flex;
+  width: 100%;
+  justify-content: space-between;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  margin: 0.6rem 0;
+  padding: 1rem;
+  background: white;
+  color: #10264d;
+  border: 1px solid #d2d9e1;
+}
+.metric meter {
+  width: 100%;
+  height: 1rem;
+}
+.workspace > footer {
+  grid-column: 1/-1;
+  width: 100%;
+}
+.workspace label {
+  display: block;
+}
+.workspace .choice {
+  display: inline-flex;
+}
+@media (max-width: 750px) {
+  .workspace {
+    display: block;
+  }
+  .mast {
+    flex-wrap: wrap;
+  }
+  .workspace aside {
+    padding: 1rem;
+  }
+  .workspace nav {
+    grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  }
+}
+@media print {
+  .workspace {
+    display: block;
+  }
+  .workspace aside,
+  .workspace button,
+  .workspace main > label,
+  .workspace main > h1,
+  .workspace main > .eyebrow {
+    display: none;
+  }
+  .workspace main {
+    max-width: none;
+  }
+  .metric {
+    break-inside: avoid;
+  }
+}
