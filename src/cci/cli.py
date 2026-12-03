@@ -22,7 +22,7 @@ from cci.contract import load_contract
 from cci.evaluation import load_evaluation
 from cci.indicators import IndicatorError
 from cci.ingest import load_raw
-from cci.report import build_indicator_report, write_indicator_report
+from cci.report import build_indicator_report, source_participation, write_indicator_report
 from cci.storage import DEFAULT_DATA_ROOT, DataLayout
 from cci.transform import build_validated
 from cci.validation import ValidationFailed, validate_csv
@@ -61,6 +61,7 @@ def _indicator(args: argparse.Namespace) -> int:
         print("The manifest declares no indicators.")
         return 1
     print(f"Validated data: {dataset.reference} ({dataset.validation.rows_valid} records)")
+    print(f"Source participation: {source_participation(dataset).message}")
     for definition in dataset.manifest.indicators:
         try:
             report = build_indicator_report(dataset, definition, evaluation)

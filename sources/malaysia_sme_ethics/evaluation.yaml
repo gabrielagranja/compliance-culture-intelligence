@@ -7,8 +7,10 @@ decision_notes: >-
   Aprobada como base de los indicadores de cultura ética tras comprobar los cinco
   criterios, conforme a la orientación de Ethical Strategists del 3 de diciembre de
   2026. Uso limitado a los bloques B (sistemas formales), C (sistemas informales) y
-  D (liderazgo), excluidas B8, C4 y D5 y el bloque E (religiosidad). La aprobación
-  queda registrada en la pull request que incorpora esta evaluación.
+  D (liderazgo), excluidas B8, C4 y D5 y el bloque E (religiosidad). La sección
+  financiera (F-K), incluidas F2, G5 e I4, queda fuera de los indicadores por
+  decisión de Ethical Strategists del 3 de diciembre de 2026. La aprobación queda
+  registrada en la pull request que incorpora esta evaluación.
 criteria:
   relevance:
     met: true
@@ -46,10 +48,12 @@ criteria:
       Survey.pdf documenta la sección A (perfil), la sección B (B1-B10, C1-C7, D1-D10,
       E1-E11, escala 1-5 de muy en desacuerdo a muy de acuerdo) y la sección C de
       calidad de la información financiera (F1-F4, G1-G6, H1-H4, I1-I4, J1-J3, K1-K2,
-      escala 1-7). Las columnas del CSV coinciden con esos códigos, salvo en el bloque G.
+      escala 1-7). El artículo de datos (Zainal et al., 2024, Data in Brief 57, 110868,
+      DOI 10.1016/j.dib.2024.110868, tabla 6) asigna cada columna a su ítem y solo
+      incluye G1-G5, con G5 "creative accounting to avoid taxes".
     limitations: >-
-      El cuestionario tiene G1-G6 y el CSV solo G1-G5, sin nota que indique qué ítem
-      falta; el bloque G no se usa en los indicadores. Las categorías de edad del CSV
+      Survey.pdf muestra una pregunta G6 que no figura en el artículo ni en el CSV. El
+      artículo no menciona preguntas inversas ni su recodificación. Las categorías de edad del CSV
       (por ejemplo "< 29") no siguen las del cuestionario ("< 30 years old"). El CSV no
       tiene identificador de respondiente.
   quality:
@@ -59,8 +63,15 @@ criteria:
       utilizables declaradas en la ficha; 67 columnas; ninguna fila duplicada; ningún
       valor vacío ni no entero en los ítems; B-E dentro de 1-5 y F-K dentro de 1-7.
     limitations: >-
-      Muestra pequeña de pymes malasias recogida entre noviembre de 2022 y febrero de
-      2023, con método de muestreo y número de invitaciones no documentados; no es
-      representativa ni permite calcular la participación. Variables demográficas con
-      codificación inconsistente (espacios finales, variantes de edad) y cabecera
-      "Position " con espacio final; no se usan en los indicadores.
+      Muestreo por conveniencia de pymes malasias entre noviembre de 2022 y febrero de
+      2023: según el artículo de datos se distribuyeron 546 cuestionarios, respondieron
+      218 y se conservaron 181 tras excluir 26 respuestas en línea recta y 11 de
+      personas fuera del público objetivo. No es representativa de las pymes malasias.
+      Variables demográficas con codificación inconsistente (espacios finales,
+      variantes de edad) y cabecera "Position " con espacio final; no se usan en los
+      indicadores. Hallazgo de calidad: las preguntas redactadas en sentido inverso F2,
+      G5 e I4 se correlacionan positivamente con las preguntas favorables de su bloque
+      (Spearman de G5 con G1-G4 entre +0,18 y +0,29; de I4 con I1-I3 entre +0,35 y
+      +0,47) y tienen medias similares (F2 5,02; G5 5,23; I4 5,31 frente a 5,41-5,85
+      en el resto de la sección), lo que indica un probable sesgo de aquiescencia. Por
+      eso no se usan como indicadores.
