@@ -2,12 +2,13 @@ source_id: osh_pulse_2025
 name: Flash Eurobarometer OSH Pulse 2025 (OSH2, March-April 2025), GESIS ZA9142
 access_reference: https://doi.org/10.4232/1.14869 (GESIS ZA9142, version 2.0.0)
 consulted_on: '2026-12-03'
-status: candidate
+status: approved
 decision_notes: >-
-  Candidata como contexto para España sobre presión, acoso y voz, conforme a la
-  orientación de Ethical Strategists del 3 de diciembre de 2026. No puede aprobarse
-  mientras no se documenten las condiciones de uso de GESIS: hasta entonces no
-  produce indicadores.
+  Aprobada como contexto para España y la UE-27 sobre presión, acoso y voz, y como
+  datos del modelo, conforme a la orientación de Ethical Strategists del 3 de
+  diciembre de 2026, tras documentar la categoría de acceso de GESIS. No se combina
+  con otras fuentes en un mismo cálculo. La aprobación queda registrada en la pull
+  request que incorpora esta evaluación.
 criteria:
   relevance:
     met: true
@@ -29,15 +30,17 @@ criteria:
       3e9ebe78908654bb9703f072a71572e3f42410f319f0a1b23366c844e6460644.
     limitations: >-
       El archivo se conserva fuera del repositorio, en raw/. La web de GESIS bloquea el
-      acceso automatizado, por lo que la ficha del estudio debe consultarse en un
-      navegador.
+      acceso automatizado, por lo que la ficha del estudio se consulta en un navegador.
   license:
-    met: null
-    evidence: ''
+    met: true
+    evidence: >-
+      Ficha de GESIS del estudio ZA9142, consultada por Gabriela Granja en el navegador
+      el 3 de diciembre de 2026: "Availability: 0 - Data and documents are released for
+      everybody."
     limitations: >-
-      Pendiente de documentar la categoría de acceso y las condiciones de uso de GESIS
-      (uso permitido, redistribución y cita obligatoria). Sin esta evidencia la fuente
-      no puede aprobarse.
+      Los microdatos se mantienen fuera del repositorio y solo se publican resultados
+      agregados. Toda presentación de resultados cita el estudio: Flash Eurobarometer
+      OSH Pulse 2025, GESIS ZA9142, versión 2.0.0, DOI 10.4232/1.14869.
   data_dictionary:
     met: true
     evidence: >-
