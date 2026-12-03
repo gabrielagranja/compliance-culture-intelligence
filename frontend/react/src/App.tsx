@@ -1,7 +1,7 @@
 import Assistant from "./Assistant";
 import Results from "./Results";
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import questionnaire from "./questionnaire.json";
+import { answerValues, areas, DONT_KNOW, questionnaire } from "./pulseData";
 import logo from "../../assets/logos/wordmark-positive.png";
 const views = [
   "resumen",
@@ -30,8 +30,7 @@ const descriptions: Record<View, string> = {
   asistente:
     "Explora cómo se documenta una respuesta y qué ocurre cuando falta evidencia.",
 };
-const options = ["1", "2", "3", "4", "5", "unknown"];
-const valid = (value: string | undefined) => options.includes(value ?? "");
+const valid = (value: string | undefined) => answerValues.includes(value ?? "");
 function route(): View {
   const value = location.hash.slice(1);
   return views.includes(value as View) ? (value as View) : "resumen";
@@ -101,8 +100,10 @@ export default function App() {
             <p className="eyebrow">De la escucha a la acción</p>
             <h2>¿Cómo se vive la ética en el trabajo?</h2>
             <p>
-              Explora doce afirmaciones propias inspiradas en las ocho
-              dimensiones de Kaptein. Este borrador no es una escala validada.
+              Explora las doce preguntas del Pulse de Ethical Strategists,
+              organizadas en las ocho dimensiones de Kaptein. Versión{" "}
+              {questionnaire.version}, pendiente de la prueba previa con
+              personas reales.
             </p>
             <a className="button" href="#pulse">
               Probar el Pulse
@@ -160,7 +161,7 @@ export function Pulse() {
     error = useRef<HTMLDivElement>(null);
   const questions = questionnaire.questions.slice((step - 1) * 4, step * 4);
   const missing = questions.filter((q) => !valid(answers[q.id]));
-  const invalidArea = !questionnaire.areas.some((a) => a.id === area);
+  const invalidArea = !areas.some((a) => a.id === area);
   const errorText = attempted
     ? step === 0 && invalidArea
       ? "Selecciona un área ficticia."
@@ -202,12 +203,12 @@ export function Pulse() {
       <p className="eyebrow">
         {step === 5
           ? "Recorrido completado"
-          : Object.keys(answers).length + " de 12 afirmaciones respondidas"}
+          : Object.keys(answers).length + " de 12 preguntas respondidas"}
       </p>
       <progress
         max={12}
         value={step === 5 ? 12 : Object.keys(answers).length}
-        aria-label="Afirmaciones respondidas"
+        aria-label="Preguntas respondidas"
       />
       <form onSubmit={submit} noValidate>
         {errorText && (
@@ -226,6 +227,7 @@ export function Pulse() {
         </h2>
         {step === 0 && (
           <>
+            <p>{questionnaire.introduction}</p>
             <p>
               Solo prueba local: sin envío ni almacenamiento. No introduzcas
               nombres ni información real.
@@ -238,7 +240,7 @@ export function Pulse() {
               onChange={(e) => setArea(e.target.value)}
             >
               <option value="">Selecciona un área</option>
-              {questionnaire.areas.map((a) => (
+              {areas.map((a) => (
                 <option key={a.id} value={a.id}>
                   {a.label}
                 </option>
@@ -248,27 +250,36 @@ export function Pulse() {
         )}
         {step >= 1 && step <= 3 && (
           <>
-            <p>1: totalmente en desacuerdo · 5: totalmente de acuerdo.</p>
+            <p>
+              Las opciones van de menos a más. No hay respuestas buenas ni
+              malas; «{questionnaire.dontKnowLabel}» también es una respuesta
+              válida.
+            </p>
             {questions.map((q) => (
               <fieldset
                 key={q.id}
                 aria-invalid={attempted && !valid(answers[q.id])}
               >
                 <legend>{q.text}</legend>
-                {options.map((value) => (
-                  <label className="choice" key={value}>
-                    <input
-                      type="radio"
-                      name={q.id}
-                      value={value}
-                      checked={answers[q.id] === value}
-                      onChange={() =>
-                        setAnswers((prev) => ({ ...prev, [q.id]: value }))
-                      }
-                    />
-                    {value === "unknown" ? "No lo sé" : value}
-                  </label>
-                ))}
+                {[...q.options.map((label, i) => [String(i + 1), label]), [DONT_KNOW, questionnaire.dontKnowLabel]].map(
+                  ([value, label]) => (
+                    <label
+                      className={value === DONT_KNOW ? "choice dont-know" : "choice"}
+                      key={value}
+                    >
+                      <input
+                        type="radio"
+                        name={q.id}
+                        value={value}
+                        checked={answers[q.id] === value}
+                        onChange={() =>
+                          setAnswers((prev) => ({ ...prev, [q.id]: value }))
+                        }
+                      />
+                      {label}
+                    </label>
+                  ),
+                )}
               </fieldset>
             ))}
           </>
@@ -276,22 +287,22 @@ export function Pulse() {
         {step === 4 && (
           <>
             <p>
-              Has respondido las doce afirmaciones. Puedes volver para
-              revisarlas.
+              Has respondido las doce preguntas. Puedes volver para revisarlas.
             </p>
             <label htmlFor="comment">
-              ¿Qué te ayudaría a hacer lo correcto? (Opcional)
+              {questionnaire.openQuestion.text} (Opcional)
             </label>
             <textarea
               id="comment"
-              maxLength={600}
+              maxLength={questionnaire.openQuestion.max_length}
               value={comment}
               onChange={(e) => setComment(e.target.value)}
               aria-describedby="comment-help"
             />
             <p id="comment-help">
-              Máximo 600 caracteres. Usa un ejemplo inventado y evita detalles
-              identificativos. El Pulse no es un canal de denuncias.
+              {questionnaire.openQuestion.notice} Máximo{" "}
+              {questionnaire.openQuestion.max_length} caracteres. Usa un ejemplo
+              inventado y evita detalles identificativos.
             </p>
           </>
         )}

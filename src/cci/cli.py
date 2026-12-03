@@ -105,6 +105,12 @@ def _pulse(args: argparse.Namespace) -> int:
         detail = f"{area['participation_percent']:.1f} % participation" if area["status"] == "published" else area["reason"]
         print(f"  {area['label']}: {area['status']} ({detail})")
     print(f"Panel output: {run.output_path}")
+    if args.export:
+        Path(args.export).parent.mkdir(parents=True, exist_ok=True)
+        Path(args.export).write_text(
+            json.dumps(run.output, ensure_ascii=False, indent=2, default=float) + "\n", encoding="utf-8", newline="\n"
+        )
+        print(f"Exported for the frontend: {args.export}")
     return 0
 
 
@@ -171,6 +177,7 @@ def main(argv: list[str] | None = None) -> int:
     pulse.add_argument("--dimension-method", default="pooled", choices=["pooled", "mean_of_questions"])
     pulse.add_argument("--minimum", type=int, default=5)
     pulse.add_argument("--data-root", type=Path, default=DEFAULT_DATA_ROOT)
+    pulse.add_argument("--export", type=Path, help="Also write the aggregated output here (e.g. shared/pulse/demo-aggregated.json)")
     pulse.set_defaults(handler=_pulse)
 
     train = commands.add_parser("train", help="Train and evaluate the harassment factor model.")

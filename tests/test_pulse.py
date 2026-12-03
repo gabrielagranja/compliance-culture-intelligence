@@ -220,6 +220,14 @@ def test_output_has_no_individual_data(questionnaire, tmp_path):
     assert again.output == run.output
 
 
+def test_frontend_demo_output_is_in_sync_with_the_backend(tmp_path):
+    exported = json.loads((ROOT / "shared" / "pulse" / "demo-aggregated.json").read_text(encoding="utf-8"))
+    run = run_pulse(layout=DataLayout(tmp_path / "data"))
+    assert exported == json.loads(json.dumps(run.output, default=float)), (
+        "Regenerate with: uv run cci pulse --export shared/pulse/demo-aggregated.json"
+    )
+
+
 def test_cli_pulse(tmp_path, capsys):
     assert main(["pulse", "--seed", "5", "--data-root", str(tmp_path / "data")]) == 0
     output = capsys.readouterr().out
