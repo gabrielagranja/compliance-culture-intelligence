@@ -1,0 +1,66 @@
+source_id: malaysia_sme_ethics
+name: 'Panel Dataset on "Ethical Culture and Financial Reporting Quality in Malaysian Small and Medium Enterprises"'
+access_reference: https://data.mendeley.com/datasets/xrhfp865fh/1 (DOI 10.17632/xrhfp865fh.1, version 1, published 2023-09-07)
+consulted_on: '2026-12-03'
+status: approved
+decision_notes: >-
+  Aprobada como base de los indicadores de cultura ética tras comprobar los cinco
+  criterios, conforme a la orientación de Ethical Strategists del 3 de diciembre de
+  2026. Uso limitado a los bloques B (sistemas formales), C (sistemas informales) y
+  D (liderazgo), excluidas B8, C4 y D5 y el bloque E (religiosidad). La aprobación
+  queda registrada en la pull request que incorpora esta evaluación.
+criteria:
+  relevance:
+    met: true
+    evidence: >-
+      Sección B del cuestionario (Survey.pdf, pp. 1-2) mide cultura ética con tres
+      bloques pertinentes para compliance: B sistemas formales (código de conducta,
+      canal de consultas, protección de denunciantes, formación), C sistemas informales
+      (voz, discusión de conductas no éticas, conocimiento de incidentes) y D liderazgo
+      ético. Ethical Strategists confirmó el 3 de diciembre de 2026 su uso como base de
+      los indicadores.
+    limitations: >-
+      Mide percepción declarada de propietarios-gerentes y contables, no de la
+      plantilla. B8, C4 y D5 (meditación, silencio, contemplación y autosacrificio) y
+      el bloque E (religiosidad) son específicos del contexto malasio y se excluyen
+      por indicación del cliente.
+  access:
+    met: true
+    evidence: >-
+      Descarga pública sin registro desde Mendeley Data el 3 de diciembre de 2026.
+      SHA-256 del CSV "dataset ethical culture and financial reporting quality.csv":
+      bf2b3d4d1f74ead549056bcd0eb78e4e838e99c707bb47acad229ebde30167cd. SHA-256 de
+      Survey.pdf: 3629f512da05178d640fbec5b1ffac45622d7f10e549c99f56fd3b8da2a5c50d.
+    limitations: Los archivos se conservan fuera del repositorio, en raw/.
+  license:
+    met: true
+    evidence: >-
+      CC BY 4.0 según la ficha de Mendeley Data. Atribución: Zainal, S. F., Hashim,
+      H. A., Mohamad, N. R., Salleh, Z. y Mohamad Ariff, A. (2023), Universiti
+      Malaysia Terengganu; financiación del Ministry of Higher Education
+      (FRGS/1/2020/SS01/UMT/02/3).
+    limitations: Toda presentación de resultados debe citar la fuente y su licencia.
+  data_dictionary:
+    met: true
+    evidence: >-
+      Survey.pdf documenta la sección A (perfil), la sección B (B1-B10, C1-C7, D1-D10,
+      E1-E11, escala 1-5 de muy en desacuerdo a muy de acuerdo) y la sección C de
+      calidad de la información financiera (F1-F4, G1-G6, H1-H4, I1-I4, J1-J3, K1-K2,
+      escala 1-7). Las columnas del CSV coinciden con esos códigos, salvo en el bloque G.
+    limitations: >-
+      El cuestionario tiene G1-G6 y el CSV solo G1-G5, sin nota que indique qué ítem
+      falta; el bloque G no se usa en los indicadores. Las categorías de edad del CSV
+      (por ejemplo "< 29") no siguen las del cuestionario ("< 30 years old"). El CSV no
+      tiene identificador de respondiente.
+  quality:
+    met: true
+    evidence: >-
+      Perfil del 3 de diciembre de 2026: 181 filas, igual que las 181 respuestas
+      utilizables declaradas en la ficha; 67 columnas; ninguna fila duplicada; ningún
+      valor vacío ni no entero en los ítems; B-E dentro de 1-5 y F-K dentro de 1-7.
+    limitations: >-
+      Muestra pequeña de pymes malasias recogida entre noviembre de 2022 y febrero de
+      2023, con método de muestreo y número de invitaciones no documentados; no es
+      representativa ni permite calcular la participación. Variables demográficas con
+      codificación inconsistente (espacios finales, variantes de edad) y cabecera
+      "Position " con espacio final; no se usan en los indicadores.

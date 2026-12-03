@@ -3,8 +3,8 @@
 ## 1. Evaluación de la fuente y contrato de datos
 
 - [x] 1.1 Crear el registro de evaluación de candidatos con los criterios de relevancia, acceso, licencia, diccionario de variables y calidad, incluyendo evidencias y estado `candidate`/`approved`/`rejected`; verificar que una evaluación incompleta no permite aprobar la fuente.
-- [ ] 1.2 Revisar al menos un dataset público candidato y decidir su estado únicamente después de comprobar los cinco criterios; verificar que la decisión queda documentada y que un candidato sin evidencia no se utiliza para indicadores.
-- [ ] 1.3 Definir el manifiesto de la fuente aprobada con referencia de acceso, licencia, fecha o versión, columnas obligatorias, variables usadas, reglas de validez, mapeo de respuestas favorables y transformaciones; verificar que cada variable del indicador apunta a una columna de entrada.
+- [x] 1.2 Revisar al menos un dataset público candidato y decidir su estado únicamente después de comprobar los cinco criterios; verificar que la decisión queda documentada y que un candidato sin evidencia no se utiliza para indicadores.
+- [x] 1.3 Definir el manifiesto de la fuente aprobada con referencia de acceso, licencia, fecha o versión, columnas obligatorias, variables usadas, reglas de validez, mapeo de respuestas favorables y transformaciones; verificar que cada variable del indicador apunta a una columna de entrada.
 
 ## 2. Ingesta, separación de orígenes y validación
 
