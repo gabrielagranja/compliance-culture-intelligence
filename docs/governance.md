@@ -47,7 +47,7 @@ Cuando una decisión cambie el propósito, el público, el alcance o las respons
 
 | Decisión | Estado y evidencia pendiente |
 | --- | --- |
-| Dataset para `add-survey-ingestion` | OSH Pulse 2025, versión 2.0.0, es el candidato preferente. Queda pendiente inspeccionar los microdatos, confirmar las condiciones de reutilización y verificar el campo y la ponderación del ítem E2 frente al resultado publicado para España. |
+| Dataset para `add-survey-ingestion` | Orientación acordada con Ethical Strategists el 3 de diciembre de 2026: la encuesta de cultura ética en pymes de Malasia será la base de los indicadores (bloques de sistemas formales, sistemas informales y liderazgo, con exclusiones y preguntas inversas indicadas por el cliente). OSH Pulse 2025 servirá como contexto separado para España sobre presión, acoso y voz. Cada fuente queda pendiente de la evaluación con evidencia de los cinco criterios; en OSH Pulse, además, de recibir los microdatos, confirmar las condiciones de reutilización y verificar la ponderación frente al resultado publicado para España. Detalle en el [acta del 3 de diciembre](session-notes/2026-12-03-decision-de-datos-del-cliente.md). |
 | Validación funcional del asistente | Acordar con Ethical Strategists qué políticas de ejemplo y preguntas se usarán para evaluar las respuestas y las abstenciones. |
 | Evaluación académica | Confirmar con Factoría F5 el alcance de tres semanas y una desarrolladora, la obligatoriedad del modelo propio y las exigencias de entrega. |
 
