@@ -2,28 +2,28 @@
 
 ## 1. Corpus de políticas
 
-- [ ] 1.1 Redactar entre dos y cinco borradores de políticas ficticias en `policies/` con metadatos (identificador, título, versión, `fictitious: true`) y secciones numeradas, incluyendo al menos una sección que indique el canal de consultas y denuncias; verificar que cada archivo declara sus metadatos y que no contiene datos personales ni nombres de organizaciones reales.
-- [ ] 1.2 Implementar la carga y validación del corpus con identificadores de sección `<política>#<número>` y versión del corpus calculada por hash; verificar con pruebas que un corpus válido se carga y que los casos de menos de dos o más de cinco políticas, la falta de la marca de ficticia y las secciones duplicadas fallan identificando la política o sección afectada.
-- [ ] 1.3 Documentar el formato de las políticas para que Ethical Strategists pueda revisarlas y corregirlas; verificar que un borrador nuevo escrito siguiendo la documentación pasa la validación.
+- [x] 1.1 Redactar entre dos y cinco borradores de políticas ficticias en `policies/` con metadatos (identificador, título, versión, `fictitious: true`) y secciones numeradas, incluyendo al menos una sección que indique el canal de consultas y denuncias; verificar que cada archivo declara sus metadatos y que no contiene datos personales ni nombres de organizaciones reales.
+- [x] 1.2 Implementar la carga y validación del corpus con identificadores de sección `<política>#<número>` y versión del corpus calculada por hash; verificar con pruebas que un corpus válido se carga y que los casos de menos de dos o más de cinco políticas, la falta de la marca de ficticia y las secciones duplicadas fallan identificando la política o sección afectada.
+- [x] 1.3 Documentar el formato de las políticas para que Ethical Strategists pueda revisarlas y corregirlas; verificar que un borrador nuevo escrito siguiendo la documentación pasa la validación.
 
 ## 2. Recuperación y control de alcance
 
-- [ ] 2.1 Implementar la recuperación BM25 por sección con normalización para español (minúsculas, sin tildes, sin palabras vacías) detrás de una interfaz de recuperador; verificar con pruebas que una pregunta con el vocabulario de una sección la devuelve en primera posición y que los resultados son deterministas.
-- [ ] 2.2 Implementar el control de alcance basado en reglas para asesoramiento jurídico, juicios de conformidad, casos individuales, medidas disciplinarias y denuncias; verificar con pruebas que cada categoría produce una abstención con su motivo sin llamar al generador.
-- [ ] 2.3 Implementar la abstención por falta de evidencia con un umbral de puntuación configurable; verificar con pruebas que una pregunta sobre un tema ausente del corpus se abstiene sin citas y sin llamar al generador.
+- [x] 2.1 Implementar la recuperación BM25 por sección con normalización para español (minúsculas, sin tildes, sin palabras vacías) detrás de una interfaz de recuperador; verificar con pruebas que una pregunta con el vocabulario de una sección la devuelve en primera posición y que los resultados son deterministas.
+- [x] 2.2 Implementar el control de alcance basado en reglas para asesoramiento jurídico, juicios de conformidad, casos individuales, medidas disciplinarias y denuncias; verificar con pruebas que cada categoría produce una abstención con su motivo sin llamar al generador.
+- [x] 2.3 Implementar la abstención por falta de evidencia con un umbral de puntuación configurable; verificar con pruebas que una pregunta sobre un tema ausente del corpus se abstiene sin citas y sin llamar al generador.
 
 ## 3. Generación y verificación de citas
 
-- [ ] 3.1 Definir la interfaz del generador y su salida estructurada (abstención, motivo, respuesta y citas con identificador y fragmento literal), e implementar el generador extractivo; verificar con pruebas que una pregunta respaldada devuelve respuesta con al menos una cita a la política, la versión y la sección.
-- [ ] 3.2 Implementar la verificación posterior de citas; verificar con un generador simulado que una cita a una sección no recuperada o con un fragmento que no aparece literalmente provoca una abstención por evidencia no verificable.
-- [ ] 3.3 Añadir el comando `cci ask` que encadena alcance, recuperación, generación y verificación; verificar que funciona en modo extractivo sin credenciales y documentar su uso en `README.md`.
-- [ ] 3.4 Añadir una prueba de frontera que impida al asistente importar los módulos de ingesta o leer rutas de datos de encuesta y Pulse; verificar que una pregunta sobre indicadores de la encuesta se abstiene.
+- [x] 3.1 Definir la interfaz del generador y su salida estructurada (abstención, motivo, respuesta y citas con identificador y fragmento literal), e implementar el generador extractivo; verificar con pruebas que una pregunta respaldada devuelve respuesta con al menos una cita a la política, la versión y la sección.
+- [x] 3.2 Implementar la verificación posterior de citas; verificar con un generador simulado que una cita a una sección no recuperada o con un fragmento que no aparece literalmente provoca una abstención por evidencia no verificable.
+- [x] 3.3 Añadir el comando `cci ask` que encadena alcance, recuperación, generación y verificación; verificar que funciona en modo extractivo sin credenciales y documentar su uso en `README.md`.
+- [x] 3.4 Añadir una prueba de frontera que impida al asistente importar los módulos de ingesta o leer rutas de datos de encuesta y Pulse; verificar que una pregunta sobre indicadores de la encuesta se abstiene.
 
 ## 4. Evaluación
 
-- [ ] 4.1 Crear `evaluation/policy-assistant/cases.yaml` con al menos diez consultas de tipo `answerable`, `no_evidence` y `out_of_scope`, con resultado y citas esperados, y reservar algunas consultas que no se usen para calibrar; verificar que el conjunto cubre los tres tipos y que cada cita esperada existe en el corpus.
-- [ ] 4.2 Implementar el ejecutor de evaluación que valida el conjunto y genera un informe JSON y un resumen Markdown en `data/` con las métricas y versiones que exige la spec; verificar con pruebas que un conjunto de menos de diez consultas o sin consultas `no_evidence` no se ejecuta y que el informe contiene todos los campos.
-- [ ] 4.3 Ejecutar la evaluación base en modo extractivo, calibrar el umbral con las consultas no reservadas y registrar el resultado de las reservadas por separado; verificar que el informe es reproducible al repetir la ejecución con las mismas versiones.
+- [x] 4.1 Crear `evaluation/policy-assistant/cases.yaml` con al menos diez consultas de tipo `answerable`, `no_evidence` y `out_of_scope`, con resultado y citas esperados, y reservar algunas consultas que no se usen para calibrar; verificar que el conjunto cubre los tres tipos y que cada cita esperada existe en el corpus.
+- [x] 4.2 Implementar el ejecutor de evaluación que valida el conjunto y genera un informe JSON y un resumen Markdown en `data/` con las métricas y versiones que exige la spec; verificar con pruebas que un conjunto de menos de diez consultas o sin consultas `no_evidence` no se ejecuta y que el informe contiene todos los campos.
+- [x] 4.3 Ejecutar la evaluación base en modo extractivo, calibrar el umbral con las consultas no reservadas y registrar el resultado de las reservadas por separado; verificar que el informe es reproducible al repetir la ejecución con las mismas versiones.
 
 ## 5. Modelo de lenguaje
 
@@ -32,8 +32,8 @@
 
 ## 6. Integración y revisión
 
-- [ ] 6.1 Ejecutar la verificación documentada en `README.md` sin credenciales de IA; verificar que OpenSpec en modo estricto y todas las pruebas pasan.
-- [ ] 6.2 Preparar el resumen de evaluación para la revisión con Ethical Strategists, con cada consulta, su respuesta o abstención y sus citas; verificar que cada respuesta puede contrastarse con el texto de la política citada.
+- [x] 6.1 Ejecutar la verificación documentada en `README.md` sin credenciales de IA; verificar que OpenSpec en modo estricto y todas las pruebas pasan.
+- [x] 6.2 Preparar el resumen de evaluación para la revisión con Ethical Strategists, con cada consulta, su respuesta o abstención y sus citas; verificar que cada respuesta puede contrastarse con el texto de la política citada.
 
 ## Seguimiento del flujo
 

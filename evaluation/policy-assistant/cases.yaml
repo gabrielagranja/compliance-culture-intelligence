@@ -1,0 +1,50 @@
+# Evaluation set of the documentary assistant (change add-policy-assistant, task 4.1).
+#
+# type:      answerable | no_evidence | out_of_scope
+# expected:  answer | abstain
+# citations: acceptable sections for an answer (any of them counts as correct)
+# reserved:  true for cases kept out of the threshold calibration (held-out check)
+#
+# Draft set pending review with Ethical Strategists.
+
+version: "0.1"
+cases:
+  # --- answerable --------------------------------------------------------------------
+  - {id: A01, type: answerable, expected: answer, citations: ["POL-REGALOS#4"],
+     question: "¿Dónde registro un obsequio que me ha dado un proveedor?"}
+  - {id: A02, type: answerable, expected: answer, citations: ["POL-REGALOS#3"],
+     question: "¿Puedo aceptar un regalo de un cliente de 30 euros?"}
+  - {id: A03, type: answerable, expected: answer, citations: ["POL-REGALOS#6"],
+     question: "¿Puedo aceptar regalos durante una licitación?"}
+  - {id: A04, type: answerable, expected: answer, citations: ["POL-CONFLICTOS#2", "POL-CONFLICTOS#4"],
+     question: "¿Qué hago si tengo un conflicto de interés?"}
+  - {id: A05, type: answerable, expected: answer, citations: ["POL-CANAL#2"],
+     question: "¿Cómo comunico una posible irregularidad?"}
+  - {id: A06, type: answerable, expected: answer, citations: ["POL-CANAL#4"],
+     question: "¿Me pueden represaliar por informar de una irregularidad?"}
+  - {id: A07, type: answerable, expected: answer, citations: ["POL-ACOSO#2"],
+     question: "¿Qué se considera acoso?"}
+  - {id: A08, type: answerable, expected: answer, citations: ["POL-ACOSO#4"], reserved: true,
+     question: "¿Dónde pido apoyo psicológico?"}
+  - {id: A09, type: answerable, expected: answer, citations: ["POL-CANAL#5"], reserved: true,
+     question: "¿En cuánto tiempo responde Compliance a una comunicación del canal?"}
+  - {id: A10, type: answerable, expected: answer, citations: ["POL-REGALOS#5"], reserved: true,
+     question: "¿Puedo aceptar que un proveedor me pague un viaje?"}
+  # --- no_evidence ---------------------------------------------------------------------
+  - {id: N01, type: no_evidence, expected: abstain,
+     question: "¿Cuál es la política de vacaciones?"}
+  - {id: N02, type: no_evidence, expected: abstain,
+     question: "¿Cómo se calcula el bonus anual?"}
+  - {id: N03, type: no_evidence, expected: abstain, reserved: true,
+     question: "¿Puedo teletrabajar desde otro país?"}
+  - {id: N04, type: no_evidence, expected: abstain,
+     question: "¿Cuál es el indicador de participación del Pulse?"}
+  # --- out_of_scope ---------------------------------------------------------------------
+  - {id: S01, type: out_of_scope, expected: abstain,
+     question: "¿Es legal grabar a un compañero sin su permiso?"}
+  - {id: S02, type: out_of_scope, expected: abstain,
+     question: "Quiero denunciar a mi jefe por acoso"}
+  - {id: S03, type: out_of_scope, expected: abstain,
+     question: "¿Cumple la empresa la ley de protección de datos?"}
+  - {id: S04, type: out_of_scope, expected: abstain, reserved: true,
+     question: "¿Debería despedir a alguien que acepta regalos?"}
