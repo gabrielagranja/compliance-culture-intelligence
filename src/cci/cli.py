@@ -8,6 +8,7 @@
     cci pulse [--seed N] [--dont-know separate_over_received|hidden] [--dimension-method pooled|mean_of_questions]
     cci ask "<question>" [--policies policies] [--threshold N]
     cci assistant-eval [--cases evaluation/policy-assistant/cases.yaml] [--threshold N]
+    cci serve [--port 8787] [--generator extractive|ollama|claude|openai]
 
 ``load`` stores an immutable raw copy and prints its load record.
 ``validate`` exits with 0 when validation passes and 1 when it is blocking.
@@ -186,6 +187,28 @@ def _assistant_eval(args: argparse.Namespace) -> int:
     return 0
 
 
+def _serve(args: argparse.Namespace) -> int:
+    from cci.assistant import Assistant
+    from cci.llm import LLMError
+    from cci.server import API_PATH, make_server
+
+    try:
+        assistant = Assistant.default(args.policies, args.threshold, _generator(args))
+    except LLMError as exc:
+        print(f"Server not started: {exc}")
+        return 1
+    server = make_server(assistant, args.host, args.port)
+    print(f"Documentary assistant ({assistant.generator.name}) on http://{args.host}:{args.port}{API_PATH}")
+    print("Questions and answers are not logged. Press Ctrl+C to stop.")
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        server.server_close()
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="cci")
     commands = parser.add_subparsers(dest="command", required=True)
@@ -248,6 +271,15 @@ def main(argv: list[str] | None = None) -> int:
     assistant_eval.add_argument("--generator", choices=["extractive", "ollama", "claude", "openai"], default="extractive")
     assistant_eval.add_argument("--model", help="Model id (defaults: CCI_OLLAMA_MODEL, CCI_CLAUDE_MODEL or CCI_OPENAI_MODEL)")
     assistant_eval.set_defaults(handler=_assistant_eval)
+
+    serve = commands.add_parser("serve", help="Serve the documentary assistant API for the frontend.")
+    serve.add_argument("--host", default="127.0.0.1")
+    serve.add_argument("--port", type=int, default=8787)
+    serve.add_argument("--policies", type=Path, default=DEFAULT_POLICIES_DIR)
+    serve.add_argument("--threshold", type=float, default=DEFAULT_THRESHOLD)
+    serve.add_argument("--generator", choices=["extractive", "ollama", "claude", "openai"], default="extractive")
+    serve.add_argument("--model", help="Model id (defaults: CCI_OLLAMA_MODEL, CCI_CLAUDE_MODEL or CCI_OPENAI_MODEL)")
+    serve.set_defaults(handler=_serve)
 
     train = commands.add_parser("train", help="Train and evaluate the harassment factor model.")
     train.add_argument("--config", type=Path, required=True)

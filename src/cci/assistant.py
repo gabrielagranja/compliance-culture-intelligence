@@ -31,7 +31,7 @@ DEFAULT_POLICIES_DIR = REPOSITORY_ROOT / "policies"
 # Calibrated with `cci assistant-eval` on the non-reserved cases of
 # evaluation/policy-assistant/cases.yaml (corpus 7bdc3c52, set 75fb70d8): 13/13.
 DEFAULT_THRESHOLD = 3.75
-MAX_QUESTION_LENGTH = 500
+MAX_QUESTION_LENGTH = 600  # same limit as the frontend form (frontend/react/src/Assistant.tsx)
 MIN_POLICIES, MAX_POLICIES = 2, 5
 
 

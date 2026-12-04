@@ -162,6 +162,14 @@ uv run cci assistant-eval
 
   Ejemplo: `uv run cci assistant-eval --generator claude` compara el modelo con la línea base usando las mismas 18 consultas.
 - **Contrato de salida:** coincide con el del frontend (`{status, answer, citations: [{section, quote}]}` o `{status: "abstained", reason}`).
+- **API para el frontend:** `uv run cci serve` expone `POST /api/policy-assistant` y `GET /api/health` en `127.0.0.1:8787`, con cualquiera de los generadores (`--generator`). Acepta solo JSON de hasta 4 KB y preguntas de hasta 600 caracteres, y **no registra preguntas ni respuestas** (el log contiene solo método, ruta y código). Para usarlo desde la interfaz:
+
+  ```bash
+  uv run cci serve                                   # terminal 1
+  VITE_DOCUMENTAL_API=enabled npm run dev --prefix frontend/react   # terminal 2 (PowerShell: $env:VITE_DOCUMENTAL_API="enabled")
+  ```
+
+  Vite reenvía `/api` al asistente, así que la página y la API comparten origen. Es un servidor de demostración (biblioteca estándar), no un despliegue de producción.
 - **Evaluación:** `evaluation/policy-assistant/cases.yaml` tiene 18 consultas de tres tipos. El umbral se calibra con los casos no reservados y los reservados se informan aparte. El resumen para la revisión con el cliente está en [docs/assistant/evaluacion-extractiva-v1.md](docs/assistant/evaluacion-extractiva-v1.md).
 
 Las pull requests hacia `dev` ejecutan las mismas comprobaciones en GitHub Actions. Los avisos pendientes de dependencias de desarrollo y sus alternativas están documentados en [la revisión de dependencias](https://github.com/gabrielagranja/compliance-culture-intelligence/blob/dev/docs/development-dependency-review.md).
