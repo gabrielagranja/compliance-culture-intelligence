@@ -1,0 +1,696 @@
+{
+  "vocabulary": {
+    "strength": "fortaleza",
+    "improvement": "oportunidad de mejora"
+  },
+  "note": "Datos agregados de encuestas públicas. Describen a sus poblaciones, no a una organización concreta.",
+  "sources": [
+    {
+      "source_id": "malaysia_sme_ethics",
+      "name": "Panel Dataset on \"Ethical Culture and Financial Reporting Quality in Malaysian Small and Medium Enterprises\"",
+      "access_reference": "https://data.mendeley.com/datasets/xrhfp865fh/1 (DOI 10.17632/xrhfp865fh.1, version 1, published 2023-09-07)",
+      "consulted_on": "2026-12-03",
+      "license": "CC BY 4.0 según la ficha de Mendeley Data. Atribución: Zainal, S. F., Hashim, H. A., Mohamad, N. R., Salleh, Z. y Mohamad Ariff, A. (2023), Universiti Malaysia Terengganu; financiación del Ministry of Higher Education (FRGS/1/2020/SS01/UMT/02/3).",
+      "evaluation_status": "approved",
+      "participation": "546 cuestionarios enviados; 218 respondidos (39.9 %) y 181 válidos (33.2 % de cuestionarios enviados).",
+      "data_reference": "malaysia_sme_ethics@bf2b3d4d1f74ead5-bec2627ad6b13fb7-t2",
+      "limitations": [
+        "Percepción declarada por propietarios-gerentes (130) y contables (51) de pymes malasias; no refleja la percepción de la plantilla.",
+        "Muestra de 181 respuestas utilizables recogidas entre noviembre de 2022 y febrero de 2023, con método de muestreo no documentado; no es representativa de las pymes malasias ni permite diagnosticar la cultura de una organización concreta.",
+        "Cuestionario en inglés aplicado en Malasia; ítems específicos del contexto local excluidos por indicación de Ethical Strategists (B8, C4, D5 y bloque de religiosidad).",
+        "Fuente: Zainal et al. (2023), Mendeley Data, DOI 10.17632/xrhfp865fh.1, licencia CC BY 4.0.",
+        "Evaluación de la fuente (relevance): Mide percepción declarada de propietarios-gerentes y contables, no de la plantilla. B8, C4 y D5 (meditación, silencio, contemplación y autosacrificio) y el bloque E (religiosidad) son específicos del contexto malasio y se excluyen por indicación del cliente.",
+        "Evaluación de la fuente (data_dictionary): Survey.pdf muestra una pregunta G6 que no figura en el artículo ni en el CSV. El artículo no menciona preguntas inversas ni su recodificación. Las categorías de edad del CSV (por ejemplo \"< 29\") no siguen las del cuestionario (\"< 30 years old\"). El CSV no tiene identificador de respondiente.",
+        "Evaluación de la fuente (quality): Muestreo por conveniencia de pymes malasias entre noviembre de 2022 y febrero de 2023: según el artículo de datos se distribuyeron 546 cuestionarios, respondieron 218 y se conservaron 181 tras excluir 26 respuestas en línea recta y 11 de personas fuera del público objetivo. No es representativa de las pymes malasias. Variables demográficas con codificación inconsistente (espacios finales, variantes de edad) y cabecera \"Position \" con espacio final; no se usan en los indicadores. Hallazgo de calidad: las preguntas redactadas en sentido inverso F2, G5 e I4 se correlacionan positivamente con las preguntas favorables de su bloque (Spearman de G5 con G1-G4 entre +0,18 y +0,29; de I4 con I1-I3 entre +0,35 y +0,47) y tienen medias similares (F2 5,02; G5 5,23; I4 5,31 frente a 5,41-5,85 en el resto de la sección), lo que indica un probable sesgo de aquiescencia. Por eso no se usan como indicadores."
+      ]
+    },
+    {
+      "source_id": "osh_pulse_2025",
+      "name": "Flash Eurobarometer OSH Pulse 2025 (OSH2, March-April 2025), GESIS ZA9142",
+      "access_reference": "https://doi.org/10.4232/1.14869 (GESIS ZA9142, version 2.0.0)",
+      "consulted_on": "2026-12-03",
+      "license": "Ficha de GESIS del estudio ZA9142, consultada por Gabriela Granja en el navegador el 3 de diciembre de 2026: \"Availability: 0 - Data and documents are released for everybody.\"",
+      "evaluation_status": "approved",
+      "participation": "La tasa de participación no se puede calcular: la fuente no ofrece un denominador válido. Respuestas válidas: 28204.",
+      "data_reference": "osh_pulse_2025@3e9ebe78908654bb-0ae118965256d6fa-t2",
+      "limitations": [
+        "Percepción declarada por personas ocupadas (asalariadas y autónomas) de 16 años o más en encuesta telefónica de marzo-abril de 2025; describe a la población ocupada del país, no a una organización concreta.",
+        "Indicadores ponderados con los pesos de post-estratificación de la encuesta; los conteos que acompañan al porcentaje no están ponderados.",
+        "'No sabe' se muestra aparte, fuera de la base; las cifras publicadas por el barómetro lo incluyen en la base y por eso pueden diferir unas décimas.",
+        "Fuente: Flash Eurobarometer OSH Pulse 2025, GESIS ZA9142, versión 2.0.0, DOI 10.4232/1.14869.",
+        "Evaluación de la fuente (relevance): Describe a la población ocupada de cada país, no a una organización concreta. No pregunta por el canal ético ni por la confianza en Compliance.",
+        "Evaluación de la fuente (data_dictionary): Falta revisar el cuestionario y el informe técnico oficiales de GESIS. Algunas etiquetas declaran códigos que no aparecen en los datos (por ejemplo, dx5a 4 y 99).",
+        "Evaluación de la fuente (quality): Encuesta telefónica de marzo-abril de 2025 con cuestionario breve. Los indicadores del proyecto dejan \"No sabe\" fuera de la base, por lo que difieren ligeramente de las cifras publicadas (España 49,3 %, UE-27 44,7 % de exposición a presión de tiempo).",
+        "Participación no calculable: The source declares no population the questionnaire was sent to."
+      ]
+    }
+  ],
+  "indicators": [
+    {
+      "indicator_id": "b1_code_distributed",
+      "source_id": "malaysia_sme_ethics",
+      "dimension": {
+        "id": "marco_etico",
+        "label": "Marco ético: claridad, formación y rendición de cuentas"
+      },
+      "question": "B1. The code of conduct is widely distributed throughout the organisation",
+      "population": "",
+      "weight_column": null,
+      "status": "available",
+      "value_percent": 59.66850828729282,
+      "improvement_percent": 40.33149171270718,
+      "favorable_responses": 108,
+      "valid_responses": 181,
+      "non_substantive_responses": 0
+    },
+    {
+      "indicator_id": "b2_ethics_questions_procedure",
+      "source_id": "malaysia_sme_ethics",
+      "dimension": {
+        "id": "confianza_canales",
+        "label": "Confianza en los canales de comunicación"
+      },
+      "question": "B2. This organisation establishes procedures for employees to ask questions about the code of ethics",
+      "population": "",
+      "weight_column": null,
+      "status": "available",
+      "value_percent": 59.66850828729282,
+      "improvement_percent": 40.33149171270718,
+      "favorable_responses": 108,
+      "valid_responses": 181,
+      "non_substantive_responses": 0
+    },
+    {
+      "indicator_id": "b3_code_implemented",
+      "source_id": "malaysia_sme_ethics",
+      "dimension": {
+        "id": "coherencia_valores",
+        "label": "Coherencia entre actuación y valores declarados"
+      },
+      "question": "B3. This organisation implements the code of ethics",
+      "population": "",
+      "weight_column": null,
+      "status": "available",
+      "value_percent": 63.53591160220995,
+      "improvement_percent": 36.46408839779005,
+      "favorable_responses": 115,
+      "valid_responses": 181,
+      "non_substantive_responses": 0
+    },
+    {
+      "indicator_id": "b4_compliance_asserted",
+      "source_id": "malaysia_sme_ethics",
+      "dimension": {
+        "id": "marco_etico",
+        "label": "Marco ético: claridad, formación y rendición de cuentas"
+      },
+      "question": "B4. Employees in this organisation regularly assert that their actions are in compliance with the code of ethics",
+      "population": "",
+      "weight_column": null,
+      "status": "available",
+      "value_percent": 51.93370165745856,
+      "improvement_percent": 48.06629834254144,
+      "favorable_responses": 94,
+      "valid_responses": 181,
+      "non_substantive_responses": 0
+    },
+    {
+      "indicator_id": "b5_ethics_workshops",
+      "source_id": "malaysia_sme_ethics",
+      "dimension": {
+        "id": "marco_etico",
+        "label": "Marco ético: claridad, formación y rendición de cuentas"
+      },
+      "question": "B5. This organisation provides ethics workshops",
+      "population": "",
+      "weight_column": null,
+      "status": "available",
+      "value_percent": 53.03867403314917,
+      "improvement_percent": 46.96132596685083,
+      "favorable_responses": 96,
+      "valid_responses": 181,
+      "non_substantive_responses": 0
+    },
+    {
+      "indicator_id": "b6_whistleblower_protection",
+      "source_id": "malaysia_sme_ethics",
+      "dimension": {
+        "id": "confianza_canales",
+        "label": "Confianza en los canales de comunicación"
+      },
+      "question": "B6. This organisation adopts a programme to protect whistle-blowers",
+      "population": "",
+      "weight_column": null,
+      "status": "available",
+      "value_percent": 55.80110497237569,
+      "improvement_percent": 44.19889502762431,
+      "favorable_responses": 101,
+      "valid_responses": 181,
+      "non_substantive_responses": 0
+    },
+    {
+      "indicator_id": "b7_ethics_dialogue",
+      "source_id": "malaysia_sme_ethics",
+      "dimension": {
+        "id": "confianza_canales",
+        "label": "Confianza en los canales de comunicación"
+      },
+      "question": "B7. This organisation organises dialogue sessions on ethical issues",
+      "population": "",
+      "weight_column": null,
+      "status": "available",
+      "value_percent": 49.72375690607735,
+      "improvement_percent": 50.27624309392265,
+      "favorable_responses": 90,
+      "valid_responses": 181,
+      "non_substantive_responses": 0
+    },
+    {
+      "indicator_id": "b9_ethics_in_evaluation",
+      "source_id": "malaysia_sme_ethics",
+      "dimension": {
+        "id": "coherencia_valores",
+        "label": "Coherencia entre actuación y valores declarados"
+      },
+      "question": "B9. This organisation integrates ethical criteria in the evaluation of employees",
+      "population": "",
+      "weight_column": null,
+      "status": "available",
+      "value_percent": 62.430939226519335,
+      "improvement_percent": 37.569060773480665,
+      "favorable_responses": 113,
+      "valid_responses": 181,
+      "non_substantive_responses": 0
+    },
+    {
+      "indicator_id": "b10_analytical_guidelines",
+      "source_id": "malaysia_sme_ethics",
+      "dimension": {
+        "id": "marco_etico",
+        "label": "Marco ético: claridad, formación y rendición de cuentas"
+      },
+      "question": "B10. This organisation uses analytical guidelines to make decisions",
+      "population": "",
+      "weight_column": null,
+      "status": "available",
+      "value_percent": 56.353591160220994,
+      "improvement_percent": 43.646408839779006,
+      "favorable_responses": 102,
+      "valid_responses": 181,
+      "non_substantive_responses": 0
+    },
+    {
+      "indicator_id": "c1_opportunity_to_speak",
+      "source_id": "malaysia_sme_ethics",
+      "dimension": {
+        "id": "confianza_canales",
+        "label": "Confianza en los canales de comunicación"
+      },
+      "question": "C1. Employees in this organisation have opportunities to express their opinion",
+      "population": "",
+      "weight_column": null,
+      "status": "available",
+      "value_percent": 65.19337016574586,
+      "improvement_percent": 34.80662983425414,
+      "favorable_responses": 118,
+      "valid_responses": 181,
+      "non_substantive_responses": 0
+    },
+    {
+      "indicator_id": "c2_scope_to_discuss_misconduct",
+      "source_id": "malaysia_sme_ethics",
+      "dimension": {
+        "id": "confianza_canales",
+        "label": "Confianza en los canales de comunicación"
+      },
+      "question": "C2. There is a specific scope to discuss unethical conduct in this organisation",
+      "population": "",
+      "weight_column": null,
+      "status": "available",
+      "value_percent": 55.24861878453039,
+      "improvement_percent": 44.75138121546961,
+      "favorable_responses": 100,
+      "valid_responses": 181,
+      "non_substantive_responses": 0
+    },
+    {
+      "indicator_id": "c3_feedback_on_behaviour",
+      "source_id": "malaysia_sme_ethics",
+      "dimension": {
+        "id": "confianza_canales",
+        "label": "Confianza en los canales de comunicación"
+      },
+      "question": "C3. If this organisation receives critiques on its employees' behaviour, the employees will receive feedback, encouragement, and advice to change their action",
+      "population": "",
+      "weight_column": null,
+      "status": "available",
+      "value_percent": 63.53591160220995,
+      "improvement_percent": 36.46408839779005,
+      "favorable_responses": 115,
+      "valid_responses": 181,
+      "non_substantive_responses": 0
+    },
+    {
+      "indicator_id": "c5_ethical_business_culture",
+      "source_id": "malaysia_sme_ethics",
+      "dimension": {
+        "id": "coherencia_valores",
+        "label": "Coherencia entre actuación y valores declarados"
+      },
+      "question": "C5. This organisation applies ethical behaviour based on standard business culture",
+      "population": "",
+      "weight_column": null,
+      "status": "available",
+      "value_percent": 64.08839779005525,
+      "improvement_percent": 35.911602209944746,
+      "favorable_responses": 116,
+      "valid_responses": 181,
+      "non_substantive_responses": 0
+    },
+    {
+      "indicator_id": "c6_commitment_to_norms",
+      "source_id": "malaysia_sme_ethics",
+      "dimension": {
+        "id": "coherencia_valores",
+        "label": "Coherencia entre actuación y valores declarados"
+      },
+      "question": "C6. Employees in this organisation are totally committed to the norms and values",
+      "population": "",
+      "weight_column": null,
+      "status": "available",
+      "value_percent": 67.40331491712708,
+      "improvement_percent": 32.59668508287292,
+      "favorable_responses": 122,
+      "valid_responses": 181,
+      "non_substantive_responses": 0
+    },
+    {
+      "indicator_id": "c7_management_aware_of_incidents",
+      "source_id": "malaysia_sme_ethics",
+      "dimension": {
+        "id": "confianza_canales",
+        "label": "Confianza en los canales de comunicación"
+      },
+      "question": "C7. Management is aware of the type of incidents and unethical conducts that occur in the working environment",
+      "population": "",
+      "weight_column": null,
+      "status": "available",
+      "value_percent": 65.19337016574586,
+      "improvement_percent": 34.80662983425414,
+      "favorable_responses": 118,
+      "valid_responses": 181,
+      "non_substantive_responses": 0
+    },
+    {
+      "indicator_id": "d1_ethical_example",
+      "source_id": "malaysia_sme_ethics",
+      "dimension": {
+        "id": "coherencia_valores",
+        "label": "Coherencia entre actuación y valores declarados"
+      },
+      "question": "D1. The manager sets an example of ethical behaviour in his/her decision making",
+      "population": "",
+      "weight_column": null,
+      "status": "available",
+      "value_percent": 66.29834254143645,
+      "improvement_percent": 33.701657458563545,
+      "favorable_responses": 120,
+      "valid_responses": 181,
+      "non_substantive_responses": 0
+    },
+    {
+      "indicator_id": "d2_clear_ethical_standards",
+      "source_id": "malaysia_sme_ethics",
+      "dimension": {
+        "id": "marco_etico",
+        "label": "Marco ético: claridad, formación y rendición de cuentas"
+      },
+      "question": "D2. The manager communicates clear ethical standards to employees",
+      "population": "",
+      "weight_column": null,
+      "status": "available",
+      "value_percent": 66.85082872928176,
+      "improvement_percent": 33.14917127071824,
+      "favorable_responses": 121,
+      "valid_responses": 181,
+      "non_substantive_responses": 0
+    },
+    {
+      "indicator_id": "d3_consistent_with_values",
+      "source_id": "malaysia_sme_ethics",
+      "dimension": {
+        "id": "coherencia_valores",
+        "label": "Coherencia entre actuación y valores declarados"
+      },
+      "question": "D3. The manager keeps his/her actions consistent with his/her stated values",
+      "population": "",
+      "weight_column": null,
+      "status": "available",
+      "value_percent": 71.27071823204419,
+      "improvement_percent": 28.72928176795581,
+      "favorable_responses": 129,
+      "valid_responses": 181,
+      "non_substantive_responses": 0
+    },
+    {
+      "indicator_id": "d4_concern_for_ethics",
+      "source_id": "malaysia_sme_ethics",
+      "dimension": {
+        "id": "coherencia_valores",
+        "label": "Coherencia entre actuación y valores declarados"
+      },
+      "question": "D4. The manager shows a strong concern for ethical and moral values",
+      "population": "",
+      "weight_column": null,
+      "status": "available",
+      "value_percent": 60.773480662983424,
+      "improvement_percent": 39.226519337016576,
+      "favorable_responses": 110,
+      "valid_responses": 181,
+      "non_substantive_responses": 0
+    },
+    {
+      "indicator_id": "d6_others_before_self",
+      "source_id": "malaysia_sme_ethics",
+      "dimension": {
+        "id": "coherencia_valores",
+        "label": "Coherencia entre actuación y valores declarados"
+      },
+      "question": "D6. The manager puts the needs of others above his/her own self-interest",
+      "population": "",
+      "weight_column": null,
+      "status": "available",
+      "value_percent": 64.08839779005525,
+      "improvement_percent": 35.911602209944746,
+      "favorable_responses": 116,
+      "valid_responses": 181,
+      "non_substantive_responses": 0
+    },
+    {
+      "indicator_id": "d7_holds_accountable",
+      "source_id": "malaysia_sme_ethics",
+      "dimension": {
+        "id": "marco_etico",
+        "label": "Marco ético: claridad, formación y rendición de cuentas"
+      },
+      "question": "D7. The manager holds employees accountable for using ethical practices in their work",
+      "population": "",
+      "weight_column": null,
+      "status": "available",
+      "value_percent": 66.29834254143645,
+      "improvement_percent": 33.701657458563545,
+      "favorable_responses": 120,
+      "valid_responses": 181,
+      "non_substantive_responses": 0
+    },
+    {
+      "indicator_id": "d8_honesty_integrity",
+      "source_id": "malaysia_sme_ethics",
+      "dimension": {
+        "id": "coherencia_valores",
+        "label": "Coherencia entre actuación y valores declarados"
+      },
+      "question": "D8. The manager regards honesty and integrity as important personal values",
+      "population": "",
+      "weight_column": null,
+      "status": "available",
+      "value_percent": 69.61325966850829,
+      "improvement_percent": 30.38674033149171,
+      "favorable_responses": 126,
+      "valid_responses": 181,
+      "non_substantive_responses": 0
+    },
+    {
+      "indicator_id": "d9_fair_evaluation",
+      "source_id": "malaysia_sme_ethics",
+      "dimension": {
+        "id": "coherencia_valores",
+        "label": "Coherencia entre actuación y valores declarados"
+      },
+      "question": "D9. The manager is fair and transparent when evaluating employees' performance and providing rewards",
+      "population": "",
+      "weight_column": null,
+      "status": "available",
+      "value_percent": 67.95580110497238,
+      "improvement_percent": 32.04419889502762,
+      "favorable_responses": 123,
+      "valid_responses": 181,
+      "non_substantive_responses": 0
+    },
+    {
+      "indicator_id": "d10_acknowledges_mistakes",
+      "source_id": "malaysia_sme_ethics",
+      "dimension": {
+        "id": "coherencia_valores",
+        "label": "Coherencia entre actuación y valores declarados"
+      },
+      "question": "D10. The manager acknowledges mistakes and takes responsibility for them",
+      "population": "",
+      "weight_column": null,
+      "status": "available",
+      "value_percent": 64.64088397790056,
+      "improvement_percent": 35.35911602209944,
+      "favorable_responses": 117,
+      "valid_responses": 181,
+      "non_substantive_responses": 0
+    },
+    {
+      "indicator_id": "es_no_time_pressure",
+      "source_id": "osh_pulse_2025",
+      "dimension": {
+        "id": "viabilidad",
+        "label": "Viabilidad: condiciones de trabajo para actuar con integridad"
+      },
+      "question": "B1_1. Would you say that at work you are exposed to: severe time pressure or overload of work? (favourable: No)",
+      "population": "España",
+      "weight_column": "w1",
+      "status": "available",
+      "value_percent": 50.7029530114288,
+      "improvement_percent": 49.2970469885712,
+      "favorable_responses": 497,
+      "valid_responses": 1002,
+      "non_substantive_responses": 4
+    },
+    {
+      "indicator_id": "es_no_harassment",
+      "source_id": "osh_pulse_2025",
+      "dimension": {
+        "id": "indicios_incumplimiento",
+        "label": "Indicios de posible incumplimiento"
+      },
+      "question": "B1_3. Would you say that at work you are exposed to: harassment or bullying? (favourable: No)",
+      "population": "España",
+      "weight_column": "w1",
+      "status": "available",
+      "value_percent": 89.63980840233515,
+      "improvement_percent": 10.360191597664851,
+      "favorable_responses": 898,
+      "valid_responses": 997,
+      "non_substantive_responses": 9
+    },
+    {
+      "indicator_id": "es_no_third_party_violence",
+      "source_id": "osh_pulse_2025",
+      "dimension": {
+        "id": "indicios_incumplimiento",
+        "label": "Indicios de posible incumplimiento"
+      },
+      "question": "B1_2. Would you say that at work you are exposed to: violence or verbal abuse from customers, patients, pupils, etc.? (favourable: No)",
+      "population": "España",
+      "weight_column": "w1",
+      "status": "available",
+      "value_percent": 78.89507553892552,
+      "improvement_percent": 21.104924461074475,
+      "favorable_responses": 800,
+      "valid_responses": 1006,
+      "non_substantive_responses": 0
+    },
+    {
+      "indicator_id": "es_good_communication",
+      "source_id": "osh_pulse_2025",
+      "dimension": {
+        "id": "confianza_canales",
+        "label": "Confianza en los canales de comunicación"
+      },
+      "question": "B1_4. Would you say that at work you are exposed to: poor communication or cooperation within the organisation? (favourable: No)",
+      "population": "España",
+      "weight_column": "w1",
+      "status": "available",
+      "value_percent": 72.72111065286009,
+      "improvement_percent": 27.27888934713991,
+      "favorable_responses": 724,
+      "valid_responses": 996,
+      "non_substantive_responses": 10
+    },
+    {
+      "indicator_id": "es_worker_consultation",
+      "source_id": "osh_pulse_2025",
+      "dimension": {
+        "id": "confianza_canales",
+        "label": "Confianza en los canales de comunicación"
+      },
+      "question": "E1_3. Is consultation of workers about stressful aspects of work available in your workplace? (favourable: Yes)",
+      "population": "España",
+      "weight_column": "w1",
+      "status": "available",
+      "value_percent": 35.06806774566414,
+      "improvement_percent": 64.93193225433586,
+      "favorable_responses": 345,
+      "valid_responses": 978,
+      "non_substantive_responses": 28
+    },
+    {
+      "indicator_id": "es_comfortable_speaking_to_manager",
+      "source_id": "osh_pulse_2025",
+      "dimension": {
+        "id": "confianza_canales",
+        "label": "Confianza en los canales de comunicación"
+      },
+      "question": "E2_2. I would feel comfortable speaking to my manager or supervisor about my mental health (favourable: strongly agree or agree)",
+      "population": "España",
+      "weight_column": "w1",
+      "status": "available",
+      "value_percent": 66.16140027536916,
+      "improvement_percent": 33.83859972463084,
+      "favorable_responses": 628,
+      "valid_responses": 944,
+      "non_substantive_responses": 62
+    },
+    {
+      "indicator_id": "es_no_career_penalty_fear",
+      "source_id": "osh_pulse_2025",
+      "dimension": {
+        "id": "confianza_canales",
+        "label": "Confianza en los canales de comunicación"
+      },
+      "question": "E2_1. Disclosing a mental health condition would have a negative impact on my career (favourable: disagree or strongly disagree)",
+      "population": "España",
+      "weight_column": "w1",
+      "status": "available",
+      "value_percent": 44.13284732979837,
+      "improvement_percent": 55.86715267020163,
+      "favorable_responses": 424,
+      "valid_responses": 979,
+      "non_substantive_responses": 27
+    },
+    {
+      "indicator_id": "eu27_no_time_pressure",
+      "source_id": "osh_pulse_2025",
+      "dimension": {
+        "id": "viabilidad",
+        "label": "Viabilidad: condiciones de trabajo para actuar con integridad"
+      },
+      "question": "B1_1. Would you say that at work you are exposed to: severe time pressure or overload of work? (favourable: No)",
+      "population": "UE-27",
+      "weight_column": "w116",
+      "status": "available",
+      "value_percent": 55.30157782560694,
+      "improvement_percent": 44.69842217439306,
+      "favorable_responses": 14268,
+      "valid_responses": 25522,
+      "non_substantive_responses": 151
+    },
+    {
+      "indicator_id": "eu27_no_harassment",
+      "source_id": "osh_pulse_2025",
+      "dimension": {
+        "id": "indicios_incumplimiento",
+        "label": "Indicios de posible incumplimiento"
+      },
+      "question": "B1_3. Would you say that at work you are exposed to: harassment or bullying? (favourable: No)",
+      "population": "UE-27",
+      "weight_column": "w116",
+      "status": "available",
+      "value_percent": 91.51167015893043,
+      "improvement_percent": 8.488329841069572,
+      "favorable_responses": 23670,
+      "valid_responses": 25561,
+      "non_substantive_responses": 112
+    },
+    {
+      "indicator_id": "eu27_no_third_party_violence",
+      "source_id": "osh_pulse_2025",
+      "dimension": {
+        "id": "indicios_incumplimiento",
+        "label": "Indicios de posible incumplimiento"
+      },
+      "question": "B1_2. Would you say that at work you are exposed to: violence or verbal abuse from customers, patients, pupils, etc.? (favourable: No)",
+      "population": "UE-27",
+      "weight_column": "w116",
+      "status": "available",
+      "value_percent": 83.61423205412918,
+      "improvement_percent": 16.385767945870825,
+      "favorable_responses": 21669,
+      "valid_responses": 25615,
+      "non_substantive_responses": 58
+    },
+    {
+      "indicator_id": "eu27_good_communication",
+      "source_id": "osh_pulse_2025",
+      "dimension": {
+        "id": "confianza_canales",
+        "label": "Confianza en los canales de comunicación"
+      },
+      "question": "B1_4. Would you say that at work you are exposed to: poor communication or cooperation within the organisation? (favourable: No)",
+      "population": "UE-27",
+      "weight_column": "w116",
+      "status": "available",
+      "value_percent": 71.06120434905073,
+      "improvement_percent": 28.938795650949274,
+      "favorable_responses": 18275,
+      "valid_responses": 25409,
+      "non_substantive_responses": 264
+    },
+    {
+      "indicator_id": "eu27_worker_consultation",
+      "source_id": "osh_pulse_2025",
+      "dimension": {
+        "id": "confianza_canales",
+        "label": "Confianza en los canales de comunicación"
+      },
+      "question": "E1_3. Is consultation of workers about stressful aspects of work available in your workplace? (favourable: Yes)",
+      "population": "UE-27",
+      "weight_column": "w116",
+      "status": "available",
+      "value_percent": 45.76211406611727,
+      "improvement_percent": 54.23788593388273,
+      "favorable_responses": 11460,
+      "valid_responses": 25118,
+      "non_substantive_responses": 555
+    },
+    {
+      "indicator_id": "eu27_comfortable_speaking_to_manager",
+      "source_id": "osh_pulse_2025",
+      "dimension": {
+        "id": "confianza_canales",
+        "label": "Confianza en los canales de comunicación"
+      },
+      "question": "E2_2. I would feel comfortable speaking to my manager or supervisor about my mental health (favourable: strongly agree or agree)",
+      "population": "UE-27",
+      "weight_column": "w116",
+      "status": "available",
+      "value_percent": 60.86063397194811,
+      "improvement_percent": 39.13936602805189,
+      "favorable_responses": 16527,
+      "valid_responses": 24627,
+      "non_substantive_responses": 1046
+    },
+    {
+      "indicator_id": "eu27_no_career_penalty_fear",
+      "source_id": "osh_pulse_2025",
+      "dimension": {
+        "id": "confianza_canales",
+        "label": "Confianza en los canales de comunicación"
+      },
+      "question": "E2_1. Disclosing a mental health condition would have a negative impact on my career (favourable: disagree or strongly disagree)",
+      "population": "UE-27",
+      "weight_column": "w116",
+      "status": "available",
+      "value_percent": 50.87296155518008,
+      "improvement_percent": 49.12703844481992,
+      "favorable_responses": 13111,
+      "valid_responses": 24834,
+      "non_substantive_responses": 839
+    }
+  ]
+}

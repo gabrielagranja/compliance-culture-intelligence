@@ -1,0 +1,93 @@
+{
+  "model": "harassment-v1",
+  "run_id": "harassment-v1-57409af6cf1a",
+  "data_reference": "osh_pulse_2025@3e9ebe78908654bb-0ae118965256d6fa-t2",
+  "task": "Clasificación de la exposición declarada a acoso o intimidación (asalariados, OSH Pulse 2025).",
+  "intended_use": "Identificar, de forma agregada, qué condiciones de trabajo y de organización se asocian a la exposición declarada a acoso o intimidación, como apoyo a la revisión profesional.",
+  "excluded_uses": [
+    "Puntuar, clasificar o señalar a personas.",
+    "Fundamentar decisiones disciplinarias o sobre el empleo de nadie.",
+    "Aplicarse a datos de empleados reales en el MVP (queda para un piloto con garantías).",
+    "Interpretar las asociaciones como causas."
+  ],
+  "selected_model": "Random forest",
+  "metrics": {
+    "pr_auc": 0.25498788646083914,
+    "pr_auc_ci95": [
+      0.20769164416402253,
+      0.31046737622193443
+    ],
+    "roc_auc": 0.7663414512199557,
+    "prevalence": 0.07493685096828516,
+    "baseline_pr_auc": 0.07493685096828516,
+    "n": 3563,
+    "positives": 267
+  },
+  "spain": {
+    "pr_auc": 0.284170101017376,
+    "roc_auc": 0.6269571136827774,
+    "prevalence": 0.10317460317460317,
+    "n": 126,
+    "positives": 13
+  },
+  "associated_factors": [
+    {
+      "factor": "Violencia o abuso de terceros",
+      "importance": 0.15067312688799325
+    },
+    {
+      "factor": "Comunicación o cooperación deficiente",
+      "importance": 0.04963715309424407
+    },
+    {
+      "factor": "Falta de autonomía",
+      "importance": 0.04184309260388437
+    },
+    {
+      "factor": "Falta de reconocimiento",
+      "importance": 0.04131381264046036
+    },
+    {
+      "factor": "Presión de tiempo o sobrecarga",
+      "importance": 0.018342037550628333
+    },
+    {
+      "factor": "Tecnología digital: más carga de trabajo",
+      "importance": 0.0058008108050508714
+    },
+    {
+      "factor": "Cómodo/a hablando con mi responsable (acuerdo)",
+      "importance": 0.005799154510669568
+    },
+    {
+      "factor": "Asignación automática de tareas",
+      "importance": 0.0037815808353915403
+    },
+    {
+      "factor": "Tecnología digital: tareas triviales",
+      "importance": 0.0030673404873256204
+    },
+    {
+      "factor": "Valoración por terceros vía digital",
+      "importance": 0.0028122629137098064
+    }
+  ],
+  "fairness": {
+    "d2": {
+      "recall_gap": 0.0688601645123384,
+      "calibration_gap": 0.007250505529106721,
+      "flagged": false
+    },
+    "d1r1": {
+      "recall_gap": 0.08054711246200608,
+      "calibration_gap": 0.011592752324802669,
+      "flagged": false
+    }
+  },
+  "limitations": [
+    "Encuesta transversal y autodeclarada: las asociaciones no son causas y la variable objetivo y las variables de entrada comparten método (sesgo de método común).",
+    "El modelo describe a la muestra de asalariados de la encuesta (sin ponderar), no a una organización concreta.",
+    "Los modelos con pesos de clase equilibrados sobreestiman la probabilidad: el valor absoluto no es un riesgo individual y la calibración se muestra solo como diagnóstico."
+  ],
+  "source_citation": "Flash Eurobarometer OSH Pulse 2025, GESIS ZA9142, versión 2.0.0, DOI 10.4232/1.14869."
+}

@@ -130,6 +130,17 @@ uv run cci train --config models/harassment-v1.yaml --manifest sources/osh_pulse
 
 Los artefactos (informe, ficha del modelo, métricas, salida agregada para el panel y modelo serializado) se escriben en `data/models/<ejecución>/`, fuera del control de versiones. El modelo solo sirve para identificar condiciones asociadas en agregado: no puntúa ni señala a personas.
 
+**6. Panel de fuentes públicas.** Reúne para el frontend los indicadores agregados de Malasia y OSH Pulse y el resumen del modelo:
+
+```bash
+uv run cci export-panel
+```
+
+- **Salida versionada:** [`shared/panel/public-indicators.json`](shared/panel/public-indicators.json), con la ficha de cada fuente (cita, licencia, participación y limitaciones) y sus indicadores, y [`shared/panel/model.json`](shared/panel/model.json), con métricas, factores asociados, equidad, limitaciones y usos excluidos.
+- **Solo datos agregados:** sin microdatos, identificadores ni predicciones individuales.
+- **Sin cifras desactualizadas:** solo usa informes generados con el manifiesto y la versión de transformación actuales de cada fuente, y un modelo entrenado con esa misma versión de OSH Pulse. Si falta alguno, no escribe nada. Una prueba comprueba que la exportación versionada corresponde a los manifiestos actuales: si cambia un manifiesto, hay que repetir `cci indicator`, `cci train` y `cci export-panel`.
+- **En la interfaz:** la vista «Fuentes de datos» muestra los indicadores de Malasia por dimensión, con fortalezas y oportunidades de mejora, la comparación de España con la UE-27 y los factores del modelo.
+
 ### Indicadores del Pulse (datos simulados)
 
 El cuestionario Pulse v2 de Ethical Strategists tiene una única definición versionada, que comparten Python y el frontend: [`shared/pulse/questionnaire-v2.json`](shared/pulse/questionnaire-v2.json). El texto original está en [docs/pulse/cuestionario-v2.md](docs/pulse/cuestionario-v2.md). Para generar las respuestas simuladas del MVP y la salida agregada del panel:

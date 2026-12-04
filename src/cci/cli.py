@@ -9,6 +9,7 @@
     cci ask "<question>" [--policies policies] [--threshold N]
     cci assistant-eval [--cases evaluation/policy-assistant/cases.yaml] [--threshold N]
     cci serve [--port 8787] [--generator extractive|ollama|claude|openai]
+    cci export-panel [--out shared/panel]
 
 ``load`` stores an immutable raw copy and prints its load record.
 ``validate`` exits with 0 when validation passes and 1 when it is blocking.
@@ -137,6 +138,19 @@ def _train(args: argparse.Namespace) -> int:
     print(f"Selected model: {result.selected} (threshold {result.threshold:.3f})")
     print(f"Test PR-AUC {test['pr_auc']:.3f} vs baseline {test['baseline_pr_auc']:.3f}; ROC-AUC {test['roc_auc']:.3f}")
     print(f"Report: {result.directory / 'report.md'}")
+    return 0
+
+
+def _export_panel(args: argparse.Namespace) -> int:
+    from cci.panel import PanelError, export_panel
+
+    try:
+        paths = export_panel(args.out, args.data_root / "public" / "aggregated", args.sources, args.data_root / "models")
+    except PanelError as exc:
+        print(f"Panel not exported: {exc}")
+        return 1
+    for path in paths:
+        print(f"Exported for the frontend: {path}")
     return 0
 
 
@@ -290,6 +304,14 @@ def main(argv: list[str] | None = None) -> int:
     train.add_argument("--out", type=Path, help="Model runs root (default: data/models)")
     train.add_argument("--encoding", default="utf-8")
     train.set_defaults(handler=_train)
+
+    from cci.panel import PANEL_DIR, SOURCES_DIR
+
+    export = commands.add_parser("export-panel", help="Export aggregated public indicators and the model summary for the frontend.")
+    export.add_argument("--data-root", type=Path, default=DEFAULT_DATA_ROOT)
+    export.add_argument("--sources", type=Path, default=SOURCES_DIR)
+    export.add_argument("--out", type=Path, default=PANEL_DIR)
+    export.set_defaults(handler=_export_panel)
 
     args = parser.parse_args(argv)
     return args.handler(args)

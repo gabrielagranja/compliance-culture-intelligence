@@ -1,4 +1,5 @@
 import Assistant from "./Assistant";
+import PublicIndicators from "./PublicIndicators";
 import Results from "./Results";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { answerValues, areas, DONT_KNOW, questionnaire } from "./pulseData";
@@ -26,7 +27,7 @@ const descriptions: Record<View, string> = {
   resultados:
     "Compara las dimensiones y abre cada indicador para conocer su base de cálculo.",
   fuentes:
-    "Consulta la procedencia y el alcance de las encuestas que orientan el proyecto.",
+    "Consulta los indicadores agregados de las encuestas públicas, su procedencia y su alcance, y los factores del modelo.",
   asistente:
     "Explora cómo se documenta una respuesta y qué ocurre cuando falta evidencia.",
 };
@@ -118,24 +119,7 @@ export default function App() {
           </section>
         )}
         {view === "resultados" && <Results />}
-        {view === "fuentes" && (
-          <section>
-            <h2>Cada fuente, en su contexto</h2>
-            <p className="eyebrow">01 / Cultura ética</p>
-            <h3>Malasia</h3>
-            <p>
-              Base de indicadores de cultura ética. Sus participantes no
-              representan a la plantilla de una empresa española.
-            </p>
-            <hr />
-            <p className="eyebrow">02 / Contexto laboral español</p>
-            <h3>OSH Pulse 2025</h3>
-            <p>
-              Contexto de condiciones de trabajo en España. El ETL incorpora
-              indicadores ponderados; su integración visual está pendiente.
-            </p>
-          </section>
-        )}
+        {view === "fuentes" && <PublicIndicators />}
         {view === "asistente" && <Assistant />}
       </main>
       <footer className="site-footer">
