@@ -281,6 +281,15 @@ class ExtractiveGenerator:
         return Draft(abstain=False, answer=quote, citations=((best.id, quote),))
 
 
+MIN_QUOTE_LENGTH = 20
+
+
+def _comparable_quote(quote: str) -> str:
+    """Ignore surrounding quotation marks, repeated spaces and a final full stop; nothing else."""
+    text = " ".join(quote.split()).strip().strip("\"'«»“”").strip()
+    return text[:-1] if text.endswith(".") else text
+
+
 def verify_citations(draft: Draft, evidence: Sequence[Section]) -> bool:
     """Each citation must point to a section used as evidence and quote it literally."""
     if not draft.citations:
@@ -288,9 +297,10 @@ def verify_citations(draft: Draft, evidence: Sequence[Section]) -> bool:
     by_id = {section.id: section for section in evidence}
     for section_id, quote in draft.citations:
         section = by_id.get(section_id)
-        if section is None or not quote.strip():
+        comparable = _comparable_quote(quote)
+        if section is None or len(comparable) < MIN_QUOTE_LENGTH:
             return False
-        if " ".join(quote.split()) not in section.text:
+        if comparable not in section.text:
             return False
     return True
 
@@ -313,9 +323,14 @@ class Assistant:
     trace: list[dict[str, Any]] = field(default_factory=list)
 
     @classmethod
-    def default(cls, directory: Path = DEFAULT_POLICIES_DIR, threshold: float = DEFAULT_THRESHOLD) -> Assistant:
+    def default(
+        cls,
+        directory: Path = DEFAULT_POLICIES_DIR,
+        threshold: float = DEFAULT_THRESHOLD,
+        generator: Generator | None = None,
+    ) -> Assistant:
         corpus = load_corpus(directory)
-        return cls(corpus, BM25Retriever(corpus), ExtractiveGenerator(), threshold)
+        return cls(corpus, BM25Retriever(corpus), generator or ExtractiveGenerator(), threshold)
 
     def _abstain(self, reason: str, category: str, referral: str | None = None) -> dict[str, Any]:
         reply: dict[str, Any] = {"status": "abstained", "reason": reason, "category": category,

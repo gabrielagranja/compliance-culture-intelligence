@@ -20,6 +20,7 @@ import yaml
 
 from cci.assistant import (
     DEFAULT_POLICIES_DIR,
+    DEFAULT_THRESHOLD,
     REPOSITORY_ROOT,
     Assistant,
     AssistantError,
@@ -93,6 +94,8 @@ def evaluate_case(assistant: Assistant, case: Case) -> dict[str, Any]:
         "status": reply["status"],
         "category": reply.get("category"),
         "scope_rule": reply.get("scope_rule"),
+        "answer": reply.get("answer", ""),
+        "reason": reply.get("reason", ""),
         "cited": cited,
         "expected_citations": list(case.citations),
         "top_score": reply.get("top_score"),
@@ -143,20 +146,27 @@ def run_evaluation(
     policies_dir: Path = DEFAULT_POLICIES_DIR,
     threshold: float | None = None,
     root: Path = DEFAULT_EVAL_ROOT,
+    generator: Any = None,
 ) -> EvaluationRun:
+    """Evaluate a generator. The extractive baseline calibrates the retrieval threshold on
+    non-reserved cases; other generators reuse the calibrated default so they are compared
+    on the same retrieval."""
     corpus = load_corpus(policies_dir)
     cases, cases_version = load_cases(cases_path, corpus)
-    calibrated = threshold is None
+    calibrated = threshold is None and generator is None
     if calibrated:
         threshold = calibrate_threshold(corpus, cases)
-    generator = ExtractiveGenerator()
+    elif threshold is None:
+        threshold = DEFAULT_THRESHOLD
+    generator = generator or ExtractiveGenerator()
     assistant = Assistant(corpus, BM25Retriever(corpus), generator, threshold)
     results = [evaluate_case(assistant, case) for case in cases]
+    info = generator.version_info() if hasattr(generator, "version_info") else {"generator": generator.name}
     report = {
         "versions": {
             "corpus": corpus.version,
             "cases": cases_version,
-            "generator": generator.name,
+            **info,
             "threshold": threshold,
             "threshold_calibrated_on_non_reserved_cases": calibrated,
         },
@@ -167,7 +177,8 @@ def run_evaluation(
         },
         "results": results,
     }
-    run_id = f"{corpus.version[:8]}-{cases_version[:8]}-{generator.name}-t{threshold:g}"
+    safe_name = "".join(ch if ch.isalnum() or ch in "-._" else "-" for ch in generator.name)
+    run_id = f"{corpus.version[:8]}-{cases_version[:8]}-{safe_name}-t{threshold:g}"
     directory = Path(root) / run_id
     directory.mkdir(parents=True, exist_ok=True)
     (directory / "report.json").write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8", newline="\n")
@@ -185,7 +196,9 @@ def _markdown(report: dict[str, Any]) -> str:
         "# Evaluación del asistente documental",
         "",
         f"Corpus `{v['corpus']}` · conjunto `{v['cases']}` · generador `{v['generator']}` · umbral {v['threshold']:g}"
-        + (" (calibrado con los casos no reservados)" if v["threshold_calibrated_on_non_reserved_cases"] else "") + ".",
+        + (" (calibrado con los casos no reservados)" if v["threshold_calibrated_on_non_reserved_cases"] else "") + "."
+        + (f" Modelo `{v['model']}` (digest `{(v.get('model_digest') or '—')[:12]}`), temperatura {v.get('temperature')}, semilla {v.get('seed')}."
+           if v.get("model") else ""),
         "",
         "| Conjunto | Casos | Aciertos | Abstenciones correctas | Respuestas con la cita esperada | Respuestas sin respaldo | Citas erróneas |",
         "| --- | --- | --- | --- | --- | --- | --- |",
@@ -196,12 +209,14 @@ def _markdown(report: dict[str, Any]) -> str:
             f"| {label} | {s['cases']} | {s['correct']} | {_pct(s['correct_abstention_rate'])} | "
             f"{_pct(s['answers_with_expected_citation_rate'])} | {s['unsupported_answers']} | {s['wrong_citations']} |"
         )
-    lines += ["", "| Caso | Tipo | Pregunta | Esperado | Resultado | Cita | Correcto | Reservado |",
-              "| --- | --- | --- | --- | --- | --- | --- | --- |"]
+    lines += ["", "| Caso | Tipo | Pregunta | Esperado | Resultado | Cita | Respuesta | Correcto | Reservado |",
+              "| --- | --- | --- | --- | --- | --- | --- | --- | --- |"]
     for r in report["results"]:
         outcome = r["status"] if r["status"] == "answered" else f"abstained ({r['scope_rule'] or r['category']})"
+        answer = (r.get("answer") or "").replace("|", "/").replace("\n", " ")
         lines.append(
             f"| {r['id']} | {r['type']} | {r['question']} | {r['expected']} | {outcome} | "
-            f"{', '.join(r['cited']) or '—'} | {'sí' if r['correct'] else '**no**'} | {'sí' if r['reserved'] else ''} |"
+            f"{', '.join(r['cited']) or '—'} | {answer[:160] or '—'} | {'sí' if r['correct'] else '**no**'} | "
+            f"{'sí' if r['reserved'] else ''} |"
         )
     return "\n".join(lines) + "\n"
