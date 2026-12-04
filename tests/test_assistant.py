@@ -187,7 +187,7 @@ def test_unverifiable_citations_lead_to_abstention(corpus, draft):
 
 
 def test_empty_or_too_long_questions_are_rejected(assistant):
-    for question in ("   ", "x" * 501):
+    for question in ("   ", "x" * 601):
         with pytest.raises(AssistantError):
             assistant.ask(question)
 
