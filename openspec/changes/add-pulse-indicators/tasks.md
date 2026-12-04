@@ -29,7 +29,7 @@
 
 ## Seguimiento del flujo
 
-- Decidir la retirada del prototipo estático de `frontend/` (`pulse.js`), que conserva el borrador anterior; la aplicación React ya usa la definición compartida.
+- Prototipo estático de `frontend/` (`pulse.js`) retirado: la aplicación React usa la definición compartida y es la única interfaz.
 - Las reglas de «No lo sé» y del indicador por dimensión siguen pendientes de confirmación del cliente; se aplican por configuración.
 - Si la prueba previa con 5 o 6 personas cambia algún texto, se crea una nueva versión del JSON con la misma estructura.
 - Archivar el cambio cuando se cumplan los requisitos de revisión del proyecto.

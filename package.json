@@ -7,8 +7,7 @@
   "scripts": {
     "lint": "openspec validate --changes --strict",
     "test": "node --test test/environment.test.js",
-    "check": "npm run lint && npm test",
-    "test:frontend": "node --test frontend/*.test.js"
+    "check": "npm run lint && npm test"
   },
   "devDependencies": {
     "@fission-ai/openspec": "2.2.0"

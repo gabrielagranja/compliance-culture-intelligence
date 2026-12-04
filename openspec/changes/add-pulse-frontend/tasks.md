@@ -7,3 +7,7 @@
 - [x] 5. Centralizar tokens y conservar el logo original con trazabilidad.
 - [x] 6. Ejecutar OpenSpec estricto, pruebas de frontend y regresión Python; revisar diff y estado de Git.
 - [ ] 7. Completar la revisión visual a 320/768/1024/1440 px, zoom 200 %, teclado y lector de pantalla; registrar evidencia y limitaciones.
+
+## Seguimiento
+
+- El prototipo estático se retiró el 4 de diciembre de 2026 y la aplicación React lo sustituye. La revisión visual y de accesibilidad pendiente se hará sobre la aplicación React (cambio `add-react-experience`).
