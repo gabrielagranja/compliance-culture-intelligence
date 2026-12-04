@@ -23,6 +23,18 @@ export type SourceSheet = {
   data_reference?: string;
   participation?: Participation;
   limitations?: string[];
+  analysis?: {
+    sample: Record<string, number>;
+    reliability: { set: string; cronbach_alpha: number }[];
+    position_gap: {
+      dimension: string;
+      owner_managers_percent: number;
+      accountants_percent: number;
+      difference_points: number;
+    }[];
+    straight_lining: number;
+    acquiescence: { item: string; mean: number; rest_of_block_mean: number; spearman_min: number; spearman_max: number }[];
+  };
   validation?: {
     rows_received: number;
     rows_valid: number;

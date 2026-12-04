@@ -87,6 +87,27 @@ def _failed_validation(source_id: str, data_root: Path, sources_dir: Path) -> tu
     return None
 
 
+def _analysis(source_id: str, reference: str, data_root: Path) -> dict[str, Any] | None:
+    """Aggregated findings of ``cci eda`` for the same data version, if it was run (Malaysia only)."""
+    version = reference.split("@", 1)[1]
+    path = data_root / "eda" / source_id / version / "summary.json"
+    if source_id != "malaysia_sme_ethics" or not path.exists():
+        return None
+    summary = json.loads(path.read_text(encoding="utf-8"))
+    prefix = "Dimensión · "
+    return {
+        "sample": summary["sample"]["position"],
+        "reliability": [{"set": name.removeprefix(prefix), "cronbach_alpha": alpha}
+                        for name, alpha in summary["cronbach_alpha"].items() if name.startswith(prefix)],
+        "position_gap": [{"dimension": name, "owner_managers_percent": managers, "accountants_percent": accountants,
+                          "difference_points": difference}
+                         for name, (managers, accountants, difference) in summary["position_comparison"].items()],
+        "straight_lining": summary["data_quality"]["straight_lining"],
+        "acquiescence": [{"item": item, "mean": mean, "rest_of_block_mean": rest, "spearman_min": low, "spearman_max": high}
+                         for item, (mean, rest, low, high) in summary["data_quality"]["reverse_items"].items()],
+    }
+
+
 def _source(source_id: str, data_root: Path, sources_dir: Path) -> tuple[dict[str, Any], list[dict[str, Any]]]:
     evaluation = load_evaluation(sources_dir / source_id / "evaluation.yaml")
     license_assessment = evaluation.criteria.get("license")
@@ -110,13 +131,18 @@ def _source(source_id: str, data_root: Path, sources_dir: Path) -> tuple[dict[st
         manifest = yaml.safe_load((sources_dir / source_id / "manifest.yaml").read_text(encoding="utf-8"))
         position = {item["id"]: index for index, item in enumerate(manifest.get("indicators") or [])}
         reports.sort(key=lambda r: position.get(r["indicator"]["indicator_id"], len(position)))
-        return {
+        reference = first["data_version"]["reference"]
+        sheet = {
             **sheet,
             "status": "available",
-            "data_reference": first["data_version"]["reference"],
+            "data_reference": reference,
             "participation": {key: participation.get(key) for key in PARTICIPATION_FIELDS},
             "limitations": limitations,
-        }, [{key: r["indicator"].get(key) for key in INDICATOR_FIELDS} for r in reports]
+        }
+        analysis = _analysis(source_id, reference, data_root)
+        if analysis:
+            sheet["analysis"] = analysis
+        return sheet, [{key: r["indicator"].get(key) for key in INDICATOR_FIELDS} for r in reports]
 
     failed = _failed_validation(source_id, data_root, sources_dir)
     if failed:

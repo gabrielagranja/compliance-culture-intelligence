@@ -169,3 +169,59 @@ def test_committed_indicators_use_the_agreed_vocabulary(committed):
     indicators, _ = committed
     assert "riesgo" not in json.dumps(indicators, ensure_ascii=False).lower()
     assert indicators["vocabulary"] == {"strength": "fortaleza", "improvement": "oportunidad de mejora"}
+
+
+# --- EDA findings and the client's three questions -------------------------------------------------------
+
+
+def _eda_summary(data_root, version):
+    directory = data_root / "eda" / "malaysia_sme_ethics" / version
+    directory.mkdir(parents=True)
+    (directory / "summary.json").write_text(json.dumps({
+        "sample": {"position": {"Owner-manager": 3, "Accountant": 2}},
+        "cronbach_alpha": {"Bloque B · sistemas formales": 0.9, "Dimensión · Confianza": 0.86},
+        "position_comparison": {"Confianza": [62.0, 50.0, 12.0]},
+        "data_quality": {"straight_lining": 1, "reverse_items": {"F2": [5.0, 5.7, 0.05, 0.3]}},
+    }), encoding="utf-8")
+
+
+def test_eda_findings_of_the_same_data_version_are_exported(workspace):
+    sha = sha256_file(workspace["sources_dir"] / "malaysia_sme_ethics" / "manifest.yaml")
+    _eda_summary(workspace["data_root"], _version(sha))
+    sheet = build_public_indicators(**workspace)["sources"][0]
+    analysis = sheet["analysis"]
+    assert analysis["reliability"] == [{"set": "Confianza", "cronbach_alpha": 0.86}], "dimensions only, not blocks"
+    assert analysis["position_gap"][0]["difference_points"] == 12.0
+    assert analysis["acquiescence"][0]["item"] == "F2" and analysis["straight_lining"] == 1
+
+
+def test_eda_of_another_data_version_is_not_exported(workspace):
+    _eda_summary(workspace["data_root"], "otra-version")
+    assert "analysis" not in build_public_indicators(**workspace)["sources"][0]
+
+
+def test_committed_export_includes_the_malaysia_analysis(committed):
+    indicators, _ = committed
+    malaysia = indicators["sources"][0]
+    assert {"reliability", "position_gap", "acquiescence"} <= set(malaysia["analysis"])
+    assert all(row["cronbach_alpha"] >= 0.7 for row in malaysia["analysis"]["reliability"])
+
+
+def test_client_questions_reference_existing_dimensions_questions_and_factors(committed):
+    indicators, model = committed
+    questions = json.loads((PANEL / "client-questions.json").read_text(encoding="utf-8"))
+    pulse = json.loads((ROOT / "shared" / "pulse" / "questionnaire-v2.json").read_text(encoding="utf-8"))
+    pulse_dimensions = {d["id"] for d in pulse["dimensions"]}
+    pulse_questions = {q["id"] for q in pulse["questions"]}
+    public_dimensions = {i["dimension"]["id"] for i in indicators["indicators"]}
+    factors = {f["factor"] for f in model["associated_factors"]}
+
+    assert [q["number"] for q in questions["questions"]] == [1, 2, 3]
+    assigned = [d for q in questions["questions"] for d in q["pulse_dimensions"]]
+    assert sorted(assigned) == sorted(pulse_dimensions), "each Pulse dimension answers exactly one question"
+    assert {d for q in questions["questions"] for d in q["public_dimensions"]} == public_dimensions
+    for link in questions["model_links"]:
+        assert link["factor"] in factors
+        assert set(link["pulse_questions"]) <= pulse_questions
+    assert set(questions["model_factors_without_pulse_question"]) <= factors
+    assert "pendiente de validar" in questions["status"]

@@ -1,5 +1,6 @@
 import Assistant from "./Assistant";
 import DotPrompt from "./DotPrompt";
+import Home from "./Home";
 import PublicIndicators from "./PublicIndicators";
 import Results from "./Results";
 import { useEffect, useRef, useState, type FormEvent } from "react";
@@ -14,23 +15,23 @@ const views = [
 ] as const;
 type View = (typeof views)[number];
 const labels = [
-  "Resumen",
+  "Inicio",
   "Responder el Pulse",
   "Resultados",
-  "Fuentes de datos",
+  "Referencias y modelo",
   "Asistente documental",
 ];
 const descriptions: Record<View, string> = {
   resumen:
-    "Elige un recorrido para explorar la cultura ética de una organización ficticia.",
+    "Cultura ética y de cumplimiento: qué percibe la plantilla y dónde conviene mirar primero.",
   pulse:
-    "Reflexiona sobre situaciones cotidianas de trabajo. Puedes revisar tus respuestas antes de terminar.",
+    "La vista de la persona empleada: doce preguntas sobre situaciones cotidianas de trabajo. Puedes revisar tus respuestas antes de terminar.",
   resultados:
-    "Compara las dimensiones y abre cada indicador para conocer su base de cálculo.",
+    "La vista de Compliance: las tres preguntas, qué revisar primero y el detalle de cada dimensión, con respuestas simuladas.",
   fuentes:
-    "Consulta los indicadores agregados de las encuestas públicas, su procedencia y su alcance, y los factores del modelo.",
+    "Encuestas públicas para comparar, lo que revela su análisis y el modelo que ayuda a priorizar.",
   asistente:
-    "Explora cómo se documenta una respuesta y qué ocurre cuando falta evidencia.",
+    "Consulta las políticas con citas literales y observa qué ocurre cuando falta evidencia.",
 };
 const valid = (value: string | undefined) => answerValues.includes(value ?? "");
 function route(): View {
@@ -97,36 +98,7 @@ export default function App() {
         <section hidden={view !== "pulse"}>
           <Pulse />
         </section>
-        {view === "resumen" && (
-          <section className="overview">
-            <p className="eyebrow">De la escucha a la acción</p>
-            <h2>¿Cómo se vive la ética en el trabajo?</h2>
-            <p>
-              Explora las doce preguntas del Pulse de Ethical Strategists,
-              organizadas en las ocho dimensiones de Kaptein. Versión{" "}
-              {questionnaire.version}, pendiente de la prueba previa con
-              personas reales.
-            </p>
-            <DotPrompt pose="original" title="Observa, pregunta, contrasta, actúa.">
-              <p>
-                ¿Qué estaríamos incentivando si aceptamos una excepción «solo
-                esta vez»? El Pulse no busca respuestas correctas: ayuda a ver
-                dónde los valores declarados y las decisiones diarias se
-                encuentran, y dónde no.
-              </p>
-            </DotPrompt>
-            <a className="button" href="#pulse">
-              Probar el Pulse
-            </a>
-            <a className="secondary-link" href="#resultados">
-              Explorar resultados →
-            </a>
-            <p>
-              La demostración no envía ni conserva tus respuestas al finalizar o
-              recargar.
-            </p>
-          </section>
-        )}
+        {view === "resumen" && <Home />}
         {view === "resultados" && <Results />}
         {view === "fuentes" && <PublicIndicators />}
         {view === "asistente" && <Assistant />}
@@ -138,7 +110,7 @@ export default function App() {
         </div>
         <div className="footer-links">
           <a href="#resumen">Inicio</a>
-          <a href="#fuentes">Fuentes de datos</a>
+          <a href="#fuentes">Referencias y modelo</a>
         </div>
       </footer>
     </>

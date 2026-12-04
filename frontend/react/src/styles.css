@@ -451,7 +451,7 @@ h2,
   }
 }
 
-/* Public indicators panel (Fuentes de datos). */
+/* Public indicators panel (Referencias y modelo). */
 .public-indicators h4 {
   margin: 1.4rem 0 0.4rem;
 }
@@ -595,4 +595,141 @@ h2,
   .dot-prompt {
     flex-direction: column;
   }
+}
+
+/* Home and the client's three questions. */
+.home > section {
+  margin-bottom: 2.5rem;
+}
+.lead {
+  font-size: 1.1rem;
+  max-width: 760px;
+}
+.question-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+  gap: 1rem;
+  margin: 1rem 0;
+}
+.question-card {
+  background: var(--white);
+  border: 1px solid var(--border);
+  border-top: 3px solid var(--green);
+  border-radius: var(--radius);
+  padding: 1rem 1.2rem;
+}
+.question-card h3,
+.question-card h4 {
+  margin: 0.2rem 0 0.6rem;
+}
+.question-card ul {
+  padding-left: 1.1rem;
+  margin: 0.3rem 0 0.8rem;
+}
+.question-number,
+.card-label {
+  margin: 0;
+  font-size: 0.8rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--green-text);
+}
+.card-label {
+  color: var(--secondary);
+  margin-top: 0.6rem;
+}
+.fine-print {
+  font-size: 0.85rem;
+  color: var(--secondary);
+}
+.steps {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  gap: 1rem;
+  padding: 0;
+  list-style: none;
+  counter-reset: step;
+}
+.steps li {
+  counter-increment: step;
+  border-left: 3px solid var(--navy);
+  padding: 0.2rem 0 0.2rem 1rem;
+}
+.steps h3::before {
+  content: counter(step) ". ";
+  color: var(--green-text);
+}
+.steps h3 {
+  margin: 0 0 0.4rem;
+  font-size: 1.05rem;
+}
+.offers {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+  gap: 1rem 2rem;
+  padding: 0;
+  list-style: none;
+}
+.offers h3 {
+  margin: 0.4rem 0;
+  font-size: 1.05rem;
+}
+.tag {
+  display: inline-block;
+  margin-left: 0.4rem;
+  padding: 0.05rem 0.5rem;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  background: #eaf3e2;
+  color: var(--green-text);
+  vertical-align: middle;
+}
+.offers .tag {
+  margin-left: 0;
+}
+.tag-pilot {
+  background: var(--info-bg);
+  color: var(--info-text);
+}
+.scope {
+  background: var(--white);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 1rem 1.5rem;
+}
+
+/* Results: the three questions and priorities. */
+.dimension-list {
+  list-style: none;
+  padding: 0 !important;
+}
+.dimension-list li {
+  margin: 0.5rem 0;
+}
+.dimension-list li > span {
+  display: block;
+}
+.priorities {
+  border-left: 3px solid var(--navy);
+  background: var(--white);
+  padding: 0.8rem 1.2rem;
+  margin: 1.5rem 0;
+  border-radius: 0 var(--radius) var(--radius) 0;
+}
+.priorities ol {
+  padding-left: 1.2rem;
+}
+.priorities li {
+  margin: 0.6rem 0;
+}
+.model-link {
+  display: block;
+  margin: 0.2rem 0 0;
+  color: var(--info-text);
+  font-size: 0.9rem;
+}
+.analysis {
+  margin-top: 2rem;
 }
