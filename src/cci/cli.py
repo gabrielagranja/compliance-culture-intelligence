@@ -145,7 +145,7 @@ def _export_panel(args: argparse.Namespace) -> int:
     from cci.panel import PanelError, export_panel
 
     try:
-        paths = export_panel(args.out, args.data_root / "public" / "aggregated", args.sources, args.data_root / "models")
+        paths = export_panel(args.out, args.data_root, args.sources)
     except PanelError as exc:
         print(f"Panel not exported: {exc}")
         return 1

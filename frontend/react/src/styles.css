@@ -544,3 +544,12 @@ h2,
 .metrics dd small {
   font-size: 0.8rem;
 }
+.status-note {
+  border-left: 3px solid var(--warning-text);
+  background: var(--warning-bg);
+  padding: 0.6rem 1rem;
+  margin: 1rem 0;
+}
+.status-note p {
+  margin: 0.3rem 0;
+}

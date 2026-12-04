@@ -139,7 +139,33 @@ uv run cci export-panel
 - **Salida versionada:** [`shared/panel/public-indicators.json`](shared/panel/public-indicators.json), con la ficha de cada fuente (cita, licencia, participación y limitaciones) y sus indicadores, y [`shared/panel/model.json`](shared/panel/model.json), con métricas, factores asociados, equidad, limitaciones y usos excluidos.
 - **Solo datos agregados:** sin microdatos, identificadores ni predicciones individuales.
 - **Sin cifras desactualizadas:** solo usa informes generados con el manifiesto y la versión de transformación actuales de cada fuente, y un modelo entrenado con esa misma versión de OSH Pulse. Si falta alguno, no escribe nada. Una prueba comprueba que la exportación versionada corresponde a los manifiestos actuales: si cambia un manifiesto, hay que repetir `cci indicator`, `cci train` y `cci export-panel`.
-- **En la interfaz:** la vista «Fuentes de datos» muestra los indicadores de Malasia por dimensión, con fortalezas y oportunidades de mejora, la comparación de España con la UE-27 y los factores del modelo.
+- **Estado de cada fuente:** `available` (indicadores, participación y limitaciones), `not_approved` (la evaluación actual no la aprueba: no se muestra ningún indicador) o `validation_failed` (resumen de la validación, con las filas y las columnas ausentes, sin datos por registro). La participación se exporta con su estado: si la fuente no ofrece un denominador válido, se muestran las respuestas válidas y el aviso de que la tasa no se puede calcular.
+- **En la interfaz:** la vista «Fuentes de datos» muestra los indicadores de Malasia por dimensión, con fortalezas y oportunidades de mejora, la comparación de España con la UE-27, los factores del modelo y, cuando corresponde, el motivo por el que una fuente no muestra indicadores.
+
+### Reproducir los datos del panel desde cero
+
+Con los dos archivos públicos en `raw/` (fuera de Git), esta secuencia regenera todo lo que muestra el panel. Se ha comprobado desde una carpeta de datos vacía: la exportación sale idéntica a la versionada y tarda unos tres minutos.
+
+| Fuente | Dónde se descarga | Archivo en `raw/` |
+| --- | --- | --- |
+| Malasia | [Mendeley Data, DOI 10.17632/xrhfp865fh.1](https://data.mendeley.com/datasets/xrhfp865fh/1) (CC BY 4.0) | `dataset ethical culture and financial reporting quality.csv` |
+| OSH Pulse 2025 | [GESIS ZA9142, versión 2.0.0, DOI 10.4232/1.14869](https://doi.org/10.4232/1.14869), desde el navegador (la web bloquea el acceso automatizado) | `ZA9142_v2-0-0.sav` |
+
+```bash
+uv run cci indicator --manifest sources/malaysia_sme_ethics/manifest.yaml --data "raw/dataset ethical culture and financial reporting quality.csv" --evaluation sources/malaysia_sme_ethics/evaluation.yaml
+uv run cci indicator --manifest sources/osh_pulse_2025/manifest.yaml --data raw/ZA9142_v2-0-0.sav --evaluation sources/osh_pulse_2025/evaluation.yaml
+uv run cci train --config models/harassment-v1.yaml --manifest sources/osh_pulse_2025/manifest.yaml --data raw/ZA9142_v2-0-0.sav --evaluation sources/osh_pulse_2025/evaluation.yaml
+uv run cci export-panel
+git diff --stat shared/panel/   # sin cambios si los datos y los manifiestos no han cambiado
+```
+
+`cci indicator` incluye la carga y la validación, así que no hace falta ejecutar antes `cci load` ni `cci validate`. Para probar sin tocar `data/`, añade `--data-root <carpeta>` a los cuatro comandos (y `--out <carpeta>/models` a `cci train`, y `--out <carpeta>` a `cci export-panel`).
+
+Si un paso falla, el mensaje indica el motivo:
+
+- **Fuente no aprobada:** revisa `sources/<fuente>/evaluation.yaml`.
+- **Validación bloqueante:** revisa `data/public/validated/<fuente>/<versión>/validation.json`, que tiene el formato descrito en el paso 2.
+- **Informes o modelo desactualizados:** si la exportación lo indica, repite el comando que nombra.
 
 ### Indicadores del Pulse (datos simulados)
 

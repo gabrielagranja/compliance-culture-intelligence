@@ -1,10 +1,13 @@
+import type { ReactNode } from "react";
 import {
-  available,
   byDimension,
-  model,
-  panel,
-  source,
+  isAvailable,
+  model as exportedModel,
+  ofSource,
+  panel as exportedPanel,
   spainVsEurope,
+  type ModelSummary,
+  type PanelData,
   type PublicIndicator,
   type SourceSheet,
 } from "./panelData";
@@ -14,12 +17,14 @@ const OSH = "osh_pulse_2025";
 
 const pct = (n: number) => n.toLocaleString("es-ES", { maximumFractionDigits: 1 }) + " %";
 const dec = (n: number) => n.toLocaleString("es-ES", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const int = (n: number) => n.toLocaleString("es-ES");
 const points = (n: number) =>
   (n > 0 ? "+" : n < 0 ? "−" : "") +
   Math.abs(n).toLocaleString("es-ES", { maximumFractionDigits: 1 }) +
   " p.p.";
 // The OSH question carries the favourable criterion in brackets; the table shows it once, below.
 const plain = (question: string) => question.replace(/\s*\(favourable:[^)]*\)\s*$/, "");
+const NO_VALID = "Sin respuestas válidas";
 
 function Bar({ value }: { value: number }) {
   return (
@@ -29,24 +34,75 @@ function Bar({ value }: { value: number }) {
   );
 }
 
+function Citation({ sheet }: { sheet: SourceSheet }) {
+  return (
+    <p>
+      <strong>Fuente</strong>: {sheet.name} · {sheet.access_reference} · Licencia {sheet.license} · Consultada el{" "}
+      {sheet.consulted_on}.
+    </p>
+  );
+}
+
+function ParticipationNote({ sheet }: { sheet: SourceSheet }) {
+  const p = sheet.participation;
+  if (!p) return null;
+  return p.status === "calculated" ? (
+    <p>
+      <strong>Participación</strong>: {p.message}
+    </p>
+  ) : (
+    <p className="status-note">
+      <strong>Participación</strong>: {int(p.valid)} respuestas válidas. La tasa de participación no se puede
+      calcular: la fuente no ofrece un denominador válido.
+    </p>
+  );
+}
+
 function SourceFacts({ sheet }: { sheet: SourceSheet }) {
   return (
-    <details>
-      <summary>Ficha de la fuente, participación y limitaciones</summary>
-      <p>
-        <strong>Fuente</strong>: {sheet.name} · {sheet.access_reference} · Licencia {sheet.license} ·
-        Consultada el {sheet.consulted_on}.
-      </p>
-      <p>
-        <strong>Participación</strong>: {sheet.participation}
-      </p>
-      <ul>
-        {sheet.limitations.map((l) => (
-          <li key={l}>{l}</li>
-        ))}
-      </ul>
-      <p className="trace">Versión de datos: {sheet.data_reference}</p>
-    </details>
+    <>
+      <ParticipationNote sheet={sheet} />
+      <details>
+        <summary>Ficha de la fuente y limitaciones</summary>
+        <Citation sheet={sheet} />
+        <ul>
+          {sheet.limitations?.map((l) => (
+            <li key={l}>{l}</li>
+          ))}
+        </ul>
+        <p className="trace">Versión de datos: {sheet.data_reference}</p>
+      </details>
+    </>
+  );
+}
+
+/** Explains why a source shows no indicators: not approved or failed validation. */
+export function SourceUnavailable({ sheet }: { sheet: SourceSheet }) {
+  const v = sheet.validation;
+  return (
+    <div className="status-note" role="status">
+      {sheet.status === "not_approved" ? (
+        <p>
+          <strong>Fuente no aprobada</strong> (estado de la evaluación: {sheet.evaluation_status}). Sus datos no se
+          usan para calcular indicadores hasta que se documenten y cumplan los cinco criterios de evaluación.
+        </p>
+      ) : (
+        <>
+          <p>
+            <strong>La validación de los datos ha fallado</strong>: no se calcula ningún indicador hasta corregir el
+            archivo o documentar una regla para los valores inválidos.
+          </p>
+          {v && (
+            <p>
+              {int(v.rows_received)} filas recibidas · {int(v.rows_valid)} válidas · {int(v.rows_invalid)} con valores
+              inválidos
+              {v.missing_columns.length > 0 && ` · Columnas obligatorias ausentes: ${v.missing_columns.join(", ")}`}
+            </p>
+          )}
+        </>
+      )}
+      <Citation sheet={sheet} />
+    </div>
   );
 }
 
@@ -65,30 +121,27 @@ function Ranked({ title, items, value }: { title: string; items: PublicIndicator
   );
 }
 
-function Malaysia() {
-  const sheet = source(MALAYSIA);
-  const items = available(MALAYSIA);
-  if (!sheet || !items.length) return <p role="status">No hay indicadores disponibles de esta fuente.</p>;
-  const sorted = [...items].sort((a, b) => b.value_percent! - a.value_percent!);
+function Malaysia({ sheet, indicators }: { sheet: SourceSheet; indicators: PublicIndicator[] }) {
+  const sorted = indicators.filter(isAvailable).sort((a, b) => b.value_percent! - a.value_percent!);
   return (
     <>
-      <p className="eyebrow">01 / Cultura ética</p>
-      <h3>Pymes de Malasia: percepción de propietarios-gerentes y contables</h3>
       <p>
-        Base de los indicadores de cultura ética: {items.length} ítems de los bloques B, C y D en tres dimensiones.
-        Cada indicador es el porcentaje de respuestas 4 o 5 (de acuerdo) sobre las respuestas válidas. Sus
-        participantes no representan a la plantilla de una empresa española.
+        Base de los indicadores de cultura ética: {indicators.length} ítems de los bloques B, C y D en tres
+        dimensiones. Cada indicador es el porcentaje de respuestas 4 o 5 (de acuerdo) sobre las respuestas válidas.
+        Sus participantes no representan a la plantilla de una empresa española.
       </p>
       <SourceFacts sheet={sheet} />
-      <div className="two-columns">
-        <Ranked title="Fortalezas más marcadas" items={sorted.slice(0, 3)} value={(i) => i.value_percent!} />
-        <Ranked
-          title="Principales oportunidades de mejora"
-          items={sorted.slice(-3).reverse()}
-          value={(i) => i.improvement_percent!}
-        />
-      </div>
-      {byDimension(items).map((d) => (
+      {sorted.length >= 6 && (
+        <div className="two-columns">
+          <Ranked title="Fortalezas más marcadas" items={sorted.slice(0, 3)} value={(i) => i.value_percent!} />
+          <Ranked
+            title="Principales oportunidades de mejora"
+            items={sorted.slice(-3).reverse()}
+            value={(i) => i.improvement_percent!}
+          />
+        </div>
+      )}
+      {byDimension(indicators).map((d) => (
         <details key={d.id}>
           <summary>
             {d.label} · {d.items.length} indicadores
@@ -97,9 +150,15 @@ function Malaysia() {
             <p key={i.indicator_id} className="indicator">
               <span lang="en">{i.question}</span>
               <br />
-              <Bar value={i.value_percent!} />
-              Fortaleza {pct(i.value_percent!)} · oportunidad de mejora {pct(i.improvement_percent!)} ·{" "}
-              {i.favorable_responses} de {i.valid_responses} respuestas válidas
+              {isAvailable(i) ? (
+                <>
+                  <Bar value={i.value_percent!} />
+                  Fortaleza {pct(i.value_percent!)} · oportunidad de mejora {pct(i.improvement_percent!)} ·{" "}
+                  {i.favorable_responses} de {i.valid_responses} respuestas válidas
+                </>
+              ) : (
+                NO_VALID
+              )}
             </p>
           ))}
         </details>
@@ -108,14 +167,21 @@ function Malaysia() {
   );
 }
 
-function Osh() {
-  const sheet = source(OSH);
-  const pairs = spainVsEurope(available(OSH));
-  if (!sheet || !pairs.length) return <p role="status">No hay indicadores disponibles de esta fuente.</p>;
+function Cell({ i }: { i: PublicIndicator }) {
+  return isAvailable(i) ? (
+    <td>
+      {pct(i.value_percent!)}
+      <small>{int(i.valid_responses)} resp.</small>
+    </td>
+  ) : (
+    <td>{NO_VALID}</td>
+  );
+}
+
+function Osh({ sheet, indicators }: { sheet: SourceSheet; indicators: PublicIndicator[] }) {
+  const pairs = spainVsEurope(indicators);
   return (
     <>
-      <p className="eyebrow">02 / Contexto laboral español</p>
-      <h3>OSH Pulse 2025: España frente a la UE-27</h3>
       <p>
         Contexto de condiciones de trabajo de la población ocupada, no de una organización. Porcentajes ponderados de
         respuestas favorables; «No sabe» queda fuera de la base.
@@ -139,15 +205,9 @@ function Osh() {
                   <span lang="en">{plain(es.question)}</span>
                   <small>{es.dimension.label}</small>
                 </th>
-                <td>
-                  {pct(es.value_percent!)}
-                  <small>{es.valid_responses} resp.</small>
-                </td>
-                <td>
-                  {pct(eu.value_percent!)}
-                  <small>{eu.valid_responses} resp.</small>
-                </td>
-                <td>{points(es.value_percent! - eu.value_percent!)}</td>
+                <Cell i={es} />
+                <Cell i={eu} />
+                <td>{isAvailable(es) && isAvailable(eu) ? points(es.value_percent! - eu.value_percent!) : "—"}</td>
               </tr>
             ))}
           </tbody>
@@ -161,7 +221,39 @@ function Osh() {
   );
 }
 
-function Model() {
+function Source({
+  data,
+  id,
+  eyebrow,
+  title,
+  children,
+}: {
+  data: PanelData;
+  id: string;
+  eyebrow: string;
+  title: string;
+  children: (sheet: SourceSheet, indicators: PublicIndicator[]) => ReactNode;
+}) {
+  const sheet = data.sources.find((s) => s.source_id === id);
+  const indicators = ofSource(data, id);
+  return (
+    <>
+      <p className="eyebrow">{eyebrow}</p>
+      <h3>{title}</h3>
+      {!sheet ? (
+        <p role="status">Esta fuente no forma parte de la exportación del panel.</p>
+      ) : sheet.status !== "available" ? (
+        <SourceUnavailable sheet={sheet} />
+      ) : !indicators.length ? (
+        <p role="status">La fuente no declara indicadores.</p>
+      ) : (
+        children(sheet, indicators)
+      )}
+    </>
+  );
+}
+
+function Model({ model }: { model: ModelSummary }) {
   const m = model.metrics;
   const top = model.associated_factors.slice(0, 6);
   const max = Math.max(...top.map((f) => f.importance));
@@ -192,7 +284,7 @@ function Model() {
         <div>
           <dt>Casos de prueba</dt>
           <dd>
-            {m.n.toLocaleString("es-ES")} <small>({m.positives} con exposición declarada)</small>
+            {int(m.n)} <small>({m.positives} con exposición declarada)</small>
           </dd>
         </div>
       </dl>
@@ -214,7 +306,10 @@ function Model() {
         ))}
       </ol>
       <p>
-        Equidad: {flagged ? "hay diferencias entre grupos por encima del margen fijado." : "las diferencias de sensibilidad y calibración entre grupos de sexo y edad quedan dentro del margen fijado."}
+        Equidad:{" "}
+        {flagged
+          ? "hay diferencias entre grupos por encima del margen fijado."
+          : "las diferencias de sensibilidad y calibración entre grupos de sexo y edad quedan dentro del margen fijado."}
       </p>
       <details>
         <summary>Limitaciones y usos excluidos</summary>
@@ -239,16 +334,26 @@ function Model() {
   );
 }
 
-export default function PublicIndicators() {
+export default function PublicIndicators({
+  data = exportedPanel,
+  model = exportedModel,
+}: {
+  data?: PanelData;
+  model?: ModelSummary;
+}) {
   return (
     <section className="public-indicators">
       <h2>Cada fuente, en su contexto</h2>
-      <p>{panel.note}</p>
-      <Malaysia />
+      <p>{data.note}</p>
+      <Source data={data} id={MALAYSIA} eyebrow="01 / Cultura ética" title="Pymes de Malasia: percepción de propietarios-gerentes y contables">
+        {(sheet, indicators) => <Malaysia sheet={sheet} indicators={indicators} />}
+      </Source>
       <hr />
-      <Osh />
+      <Source data={data} id={OSH} eyebrow="02 / Contexto laboral español" title="OSH Pulse 2025: España frente a la UE-27">
+        {(sheet, indicators) => <Osh sheet={sheet} indicators={indicators} />}
+      </Source>
       <hr />
-      <Model />
+      <Model model={model} />
     </section>
   );
 }
