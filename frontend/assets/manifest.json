@@ -7,6 +7,24 @@
       "height": 415,
       "source": "PNG conservado sin cambios del frontend existente; preview Ethical Strategists v0.2 aportado por la usuaria",
       "status": "Referencia de trabajo; arte final pendiente"
+    },
+    {
+      "path": "dot/dot-original.png",
+      "sha256": "41000fbd6015e52cdefba4f01ff579db04d746969ec1520d3423afd3ea00b2cd",
+      "width": 620,
+      "height": 605,
+      "source": "Imagen «Dot original tridimensional» incrustada en Ethical_Strategists_UI_preview_v0.2.html (blueprint v0.2 aportado por la usuaria), bytes sin cambios",
+      "status": "Render original de Dot como referencia de interfaz (blueprint §9); fondo crema sin transparencia; arte final RGBA pendiente",
+      "allowed_use": "Bienvenida e inicio del Pulse, a 96 px o más; nunca en resultados, casos sensibles, acoso, denuncias ni como asistente"
+    },
+    {
+      "path": "dot/dot-acompana.png",
+      "sha256": "6cbf11fae1d55ce86836217a69368d4087d181c52cbd95589b707617340b860c",
+      "width": 275,
+      "height": 230,
+      "source": "Imagen «Dot acompaña» incrustada en Ethical_Strategists_UI_preview_v0.2.html (blueprint v0.2 aportado por la usuaria), bytes sin cambios",
+      "status": "Render original de Dot como referencia de interfaz (blueprint §9); fondo crema sin transparencia; arte final RGBA pendiente",
+      "allowed_use": "Bienvenida e inicio del Pulse, a 96 px o más; nunca en resultados, casos sensibles, acoso, denuncias ni como asistente"
     }
   ]
 }
