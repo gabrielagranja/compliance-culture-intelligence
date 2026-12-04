@@ -27,7 +27,7 @@
 
 ## 5. Modelo de lenguaje
 
-- [ ] 5.1 Implementar el adaptador del proveedor elegido, con credencial leída del entorno, temperatura cero y registro del identificador exacto del modelo; verificar con pruebas sin red que la falta de credencial produce un error que nombra la variable de entorno y que la respuesta del proveedor se convierte a la salida estructurada.
+- [x] 5.1 Implementar el adaptador del proveedor elegido, con credencial leída del entorno, temperatura cero y registro del identificador exacto del modelo; verificar con pruebas sin red que la falta de credencial produce un error que nombra la variable de entorno y que la respuesta del proveedor se convierte a la salida estructurada.
 - [ ] 5.2 Ejecutar la evaluación con el modelo y compararla con la línea base extractiva; verificar que el informe incluye ambas ejecuciones y que no hay respuestas mostradas con citas no verificadas.
 
 ## 6. Integración y revisión

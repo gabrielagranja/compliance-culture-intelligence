@@ -139,12 +139,28 @@ def _train(args: argparse.Namespace) -> int:
     return 0
 
 
+def _generator(args: argparse.Namespace):
+    """None for the extractive baseline; a checked local model otherwise."""
+    if args.generator == "extractive":
+        return None
+    if args.generator == "claude":
+        from cci.llm_claude import ClaudeGenerator as Generator
+    elif args.generator == "openai":
+        from cci.llm_openai import OpenAIGenerator as Generator
+    else:
+        from cci.llm import OllamaGenerator as Generator
+    generator = Generator(model=args.model)
+    generator.check()
+    return generator
+
+
 def _ask(args: argparse.Namespace) -> int:
     from cci.assistant import Assistant, AssistantError
+    from cci.llm import OllamaError
 
     try:
-        reply = Assistant.default(args.policies, args.threshold).ask(args.question)
-    except AssistantError as exc:
+        reply = Assistant.default(args.policies, args.threshold, _generator(args)).ask(args.question)
+    except (AssistantError, OllamaError) as exc:
         print(f"Question not processed: {exc}")
         return 1
     print(json.dumps(reply, ensure_ascii=False, indent=2))
@@ -153,8 +169,14 @@ def _ask(args: argparse.Namespace) -> int:
 
 def _assistant_eval(args: argparse.Namespace) -> int:
     from cci.assistant_eval import run_evaluation
+    from cci.llm import OllamaError
 
-    run = run_evaluation(args.cases, args.policies, args.threshold, args.out)
+    try:
+        generator = _generator(args)
+    except OllamaError as exc:
+        print(f"Evaluation not run: {exc}")
+        return 1
+    run = run_evaluation(args.cases, args.policies, args.threshold, args.out, generator)
     summary, versions = run.report["summary"], run.report["versions"]
     print(f"Threshold {versions['threshold']:g} ({'calibrated' if versions['threshold_calibrated_on_non_reserved_cases'] else 'given'})")
     for name in ("all", "calibration", "reserved"):
@@ -214,6 +236,8 @@ def main(argv: list[str] | None = None) -> int:
     ask.add_argument("question")
     ask.add_argument("--policies", type=Path, default=DEFAULT_POLICIES_DIR)
     ask.add_argument("--threshold", type=float, default=DEFAULT_THRESHOLD)
+    ask.add_argument("--generator", choices=["extractive", "ollama", "claude", "openai"], default="extractive")
+    ask.add_argument("--model", help="Model id (defaults: CCI_OLLAMA_MODEL, CCI_CLAUDE_MODEL or CCI_OPENAI_MODEL)")
     ask.set_defaults(handler=_ask)
 
     assistant_eval = commands.add_parser("assistant-eval", help="Evaluate the documentary assistant.")
@@ -221,6 +245,8 @@ def main(argv: list[str] | None = None) -> int:
     assistant_eval.add_argument("--policies", type=Path, default=DEFAULT_POLICIES_DIR)
     assistant_eval.add_argument("--threshold", type=float, help="Fixed threshold (default: calibrate on non-reserved cases)")
     assistant_eval.add_argument("--out", type=Path, default=DEFAULT_EVAL_ROOT)
+    assistant_eval.add_argument("--generator", choices=["extractive", "ollama", "claude", "openai"], default="extractive")
+    assistant_eval.add_argument("--model", help="Model id (defaults: CCI_OLLAMA_MODEL, CCI_CLAUDE_MODEL or CCI_OPENAI_MODEL)")
     assistant_eval.set_defaults(handler=_assistant_eval)
 
     train = commands.add_parser("train", help="Train and evaluate the harassment factor model.")

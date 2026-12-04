@@ -154,7 +154,13 @@ uv run cci assistant-eval
 
 - **Flujo de cada pregunta:** control de alcance, búsqueda BM25 por sección, umbral de evidencia, generación y verificación de citas.
 - **Fuera de alcance:** asesoramiento jurídico, juicios de conformidad, casos individuales, medidas disciplinarias y denuncias. En esos casos se abstiene sin consultar el generador y remite al canal interno cuando procede.
-- **Modo extractivo:** responde con la frase más relevante de la política, sin modelo de lenguaje y sin credenciales. Es la línea base; el adaptador del modelo queda pendiente de elegir proveedor.
+- **Modo extractivo** (por defecto): responde con la frase más relevante de la política, sin modelo de lenguaje y sin credenciales. Es la línea base.
+- **Con modelo de lenguaje:** `--generator claude`, `--generator openai` u `--generator ollama`. El modelo elige las frases que respaldan la respuesta por su número, y la cita literal sale del corpus y se verifica igual que en el modo extractivo. Configuración por variables de entorno, nunca en el repositorio:
+  - **Claude:** `ANTHROPIC_API_KEY` y, opcionalmente, `CCI_CLAUDE_MODEL` (por defecto `claude-opus-5-5`).
+  - **GPT:** `OPENAI_API_KEY` y `CCI_OPENAI_MODEL` (obligatorio).
+  - **Ollama (local):** `CCI_OLLAMA_MODEL` (por defecto `qwen2.5:3b-instruct`) y `CCI_OLLAMA_URL`.
+
+  Ejemplo: `uv run cci assistant-eval --generator claude` compara el modelo con la línea base usando las mismas 18 consultas.
 - **Contrato de salida:** coincide con el del frontend (`{status, answer, citations: [{section, quote}]}` o `{status: "abstained", reason}`).
 - **Evaluación:** `evaluation/policy-assistant/cases.yaml` tiene 18 consultas de tres tipos. El umbral se calibra con los casos no reservados y los reservados se informan aparte. El resumen para la revisión con el cliente está en [docs/assistant/evaluacion-extractiva-v1.md](docs/assistant/evaluacion-extractiva-v1.md).
 

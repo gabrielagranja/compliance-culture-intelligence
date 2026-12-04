@@ -198,7 +198,7 @@ FORBIDDEN_MODULES = {"cci.ingest", "cci.indicators", "cci.pulse", "cci.transform
                      "cci.model", "cci.eda", "cci.report", "cci.origin", "pandas"}
 
 
-@pytest.mark.parametrize("module", ["assistant.py", "assistant_eval.py"])
+@pytest.mark.parametrize("module", ["assistant.py", "assistant_eval.py", "llm.py", "llm_claude.py", "llm_openai.py"])
 def test_assistant_does_not_reach_survey_data(module):
     source = (ROOT / "src" / "cci" / module).read_text(encoding="utf-8")
     imported = set()

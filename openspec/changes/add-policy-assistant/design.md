@@ -50,6 +50,8 @@ El generador recibirá solo las secciones recuperadas y devolverá una estructur
 
 **Alternativa considerada:** respuesta en texto libre con referencias entre corchetes. Se descarta porque obliga a interpretar el texto y no permite exigir el fragmento literal que hace comprobable la cita.
 
+**Ajuste tras probar un modelo local (4 de diciembre de 2026).** Con `qwen2.5:3b-instruct`, pedir al modelo que copiara el fragmento produjo respuestas contradictorias (marcaba abstención y a la vez devolvía la cita correcta) y abstenciones injustificadas. Por eso los generadores con modelo de lenguaje reciben las frases de las secciones recuperadas **numeradas** (`[S1]`, `[S2]`…) y devuelven los números de las frases que respaldan la respuesta. El fragmento literal se toma del corpus a partir de ese número, y la verificación posterior sigue comprobando que pertenece a una sección recuperada; un número inexistente provoca una abstención por evidencia no verificable. La verificación tolera solo diferencias de formato (comillas alrededor, espacios repetidos o el punto final) y exige un fragmento de al menos 20 caracteres.
+
 ### 5. Generador intercambiable y modo extractivo
 
 Habrá dos implementaciones de la misma interfaz de generación:
@@ -60,6 +62,14 @@ Habrá dos implementaciones de la misma interfaz de generación:
 Las pruebas automáticas usarán solo el modo extractivo o generadores simulados.
 
 **Alternativa considerada:** fijar ya un proveedor y probar contra su API. Se descarta porque el proveedor depende de decisiones pendientes y porque las pruebas necesitarían secretos.
+
+**Proveedores implementados (decisión de Gabriela Granja, 4 de diciembre de 2026).** Los tres comparten instrucciones, esquema de salida y verificación, de modo que la evaluación los compara en igualdad de condiciones:
+
+- **Claude** (`cci.llm_claude`, SDK `anthropic`): modelo `claude-opus-5-5` por defecto (`CCI_CLAUDE_MODEL`), salida estructurada con esquema JSON, esfuerzo `low` y respaldo del servidor ante rechazos (`fallbacks: "default"`). Credencial: `ANTHROPIC_API_KEY`.
+- **GPT** (`cci.llm_openai`, SDK `openai`, API Responses): salida estructurada estricta. El modelo se indica obligatoriamente con `CCI_OPENAI_MODEL`. Credencial: `OPENAI_API_KEY`.
+- **Ollama** (`cci.llm`): modelo local (`CCI_OLLAMA_MODEL`, por defecto `qwen2.5:3b-instruct`), temperatura 0 y semilla fija. Nada sale del equipo, por lo que es la alternativa prevista para un piloto con preguntas de empleados reales.
+
+Las APIs externas solo reciben la pregunta y frases de políticas ficticias. Antes de evaluar, cada adaptador comprueba con una llamada sin coste de tokens que la credencial y el modelo existen, y si falla nombra la variable de entorno que hay que corregir.
 
 ### 6. Evaluación declarada en YAML e informe por ejecución
 
@@ -86,5 +96,5 @@ No hay datos ni despliegues previos. La adopción será: incorporar el corpus de
 
 ## Preguntas abiertas
 
-- ¿Qué proveedor y modelo de lenguaje se usarán? Depende de la confirmación de Factoría F5 sobre el uso de modelos propios y del presupuesto disponible. No cambia el flujo: solo determina qué adaptador se implementa.
+- ~~¿Qué proveedor y modelo de lenguaje se usarán?~~ Resuelta: Claude, GPT y un modelo local con Ollama, comparados con la línea base extractiva (ver decisión 5).
 - ¿Qué políticas concretas formarán el corpus y qué canal de consultas o denuncias citan? Se acordará con Ethical Strategists. Mientras tanto se puede trabajar con borradores ficticios que cumplan el formato.
