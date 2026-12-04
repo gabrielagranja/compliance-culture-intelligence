@@ -450,3 +450,97 @@ h2,
     width: 100%;
   }
 }
+
+/* Public indicators panel (Fuentes de datos). */
+.public-indicators h4 {
+  margin: 1.4rem 0 0.4rem;
+}
+.public-indicators small {
+  display: block;
+  color: var(--secondary);
+  font-weight: normal;
+}
+.public-indicators li small,
+.public-indicators dd small {
+  display: inline;
+}
+.public-indicators .trace {
+  font-size: 0.85rem;
+  overflow-wrap: anywhere;
+}
+.bar {
+  display: block;
+  height: 0.5rem;
+  max-width: 20rem;
+  margin: 0.35rem 0;
+  border-radius: var(--radius);
+  background: var(--neutral-bg);
+  overflow: hidden;
+}
+.bar > span {
+  display: block;
+  height: 100%;
+  background: var(--green);
+}
+.two-columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+  gap: 0 2rem;
+}
+.ranked {
+  padding-left: 1.2rem;
+}
+.ranked li {
+  margin: 0.5rem 0;
+}
+.table-scroll {
+  overflow-x: auto;
+}
+.public-indicators table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 1rem 0;
+}
+.public-indicators caption {
+  text-align: left;
+  font-weight: bold;
+  padding-bottom: 0.5rem;
+}
+.public-indicators th,
+.public-indicators td {
+  border-top: 1px solid var(--border);
+  padding: 0.6rem 0.5rem;
+  text-align: left;
+  vertical-align: top;
+}
+.public-indicators td {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.public-indicators tbody th {
+  font-weight: normal;
+  min-width: 14rem;
+}
+.metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+  gap: 1rem;
+  margin: 1rem 0;
+}
+.metrics div {
+  border-top: 3px solid var(--green);
+  padding-top: 0.5rem;
+}
+.metrics dt {
+  color: var(--secondary);
+  font-size: 0.9rem;
+}
+.metrics dd {
+  margin: 0;
+  font-size: 1.4rem;
+  font-weight: 620;
+  font-variant-numeric: tabular-nums;
+}
+.metrics dd small {
+  font-size: 0.8rem;
+}
