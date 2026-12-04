@@ -12,8 +12,16 @@
       "consulted_on": "2026-12-03",
       "license": "CC BY 4.0 según la ficha de Mendeley Data. Atribución: Zainal, S. F., Hashim, H. A., Mohamad, N. R., Salleh, Z. y Mohamad Ariff, A. (2023), Universiti Malaysia Terengganu; financiación del Ministry of Higher Education (FRGS/1/2020/SS01/UMT/02/3).",
       "evaluation_status": "approved",
-      "participation": "546 cuestionarios enviados; 218 respondidos (39.9 %) y 181 válidos (33.2 % de cuestionarios enviados).",
+      "status": "available",
       "data_reference": "malaysia_sme_ethics@bf2b3d4d1f74ead5-bec2627ad6b13fb7-t2",
+      "participation": {
+        "status": "calculated",
+        "message": "546 cuestionarios enviados; 218 respondidos (39.9 %) y 181 válidos (33.2 % de cuestionarios enviados).",
+        "valid": 181,
+        "denominator": 546,
+        "rate_percent": 39.92673992673993,
+        "valid_rate_percent": 33.150183150183146
+      },
       "limitations": [
         "Percepción declarada por propietarios-gerentes (130) y contables (51) de pymes malasias; no refleja la percepción de la plantilla.",
         "Muestra de 181 respuestas utilizables recogidas entre noviembre de 2022 y febrero de 2023, con método de muestreo no documentado; no es representativa de las pymes malasias ni permite diagnosticar la cultura de una organización concreta.",
@@ -31,8 +39,16 @@
       "consulted_on": "2026-12-03",
       "license": "Ficha de GESIS del estudio ZA9142, consultada por Gabriela Granja en el navegador el 3 de diciembre de 2026: \"Availability: 0 - Data and documents are released for everybody.\"",
       "evaluation_status": "approved",
-      "participation": "La tasa de participación no se puede calcular: la fuente no ofrece un denominador válido. Respuestas válidas: 28204.",
+      "status": "available",
       "data_reference": "osh_pulse_2025@3e9ebe78908654bb-0ae118965256d6fa-t2",
+      "participation": {
+        "status": "not_calculable",
+        "message": "La tasa de participación no se puede calcular: la fuente no ofrece un denominador válido. Respuestas válidas: 28204.",
+        "valid": 28204,
+        "denominator": null,
+        "rate_percent": null,
+        "valid_rate_percent": null
+      },
       "limitations": [
         "Percepción declarada por personas ocupadas (asalariadas y autónomas) de 16 años o más en encuesta telefónica de marzo-abril de 2025; describe a la población ocupada del país, no a una organización concreta.",
         "Indicadores ponderados con los pesos de post-estratificación de la encuesta; los conteos que acompañan al porcentaje no están ponderados.",

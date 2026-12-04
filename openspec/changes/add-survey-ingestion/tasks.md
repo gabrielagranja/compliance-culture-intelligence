@@ -12,7 +12,7 @@
 - [x] 2.2 Implementar la carga reproducible que conserve una copia bruta inmutable y el manifiesto asociado, y que produzca conteos de filas recibidas; verificar que dos ejecuciones con la misma entrada conservan la misma referencia de fuente y resultado de carga.
 - [x] 2.3 Implementar la validación de columnas obligatorias y tipos, rangos o conjuntos permitidos; verificar con pruebas que las columnas ausentes generan un error bloqueante identificable y que no se genera ningún indicador.
 - [x] 2.4 Implementar el tratamiento de valores inválidos según reglas documentadas, con conteos y localización de errores; verificar que los valores sin regla de corrección bloquean el cálculo y que los registros excluidos no se cuentan como respuestas válidas.
-- [ ] 2.5 Documentar el comando o notebook de ingesta, el contrato y el formato del resultado de validación; verificar que una persona puede repetir la carga local siguiendo la documentación.
+- [x] 2.5 Documentar el comando o notebook de ingesta, el contrato y el formato del resultado de validación; verificar que una persona puede repetir la carga local siguiendo la documentación.
 
 ## 3. Transformación e indicadores
 
@@ -24,11 +24,13 @@
 
 ## 4. Integración y revisión del MVP
 
-- [ ] 4.1 Conectar el resumen validado del indicador con la primera vista o contrato de salida del dashboard; verificar los estados de indicador disponible, dataset no aprobado, validación fallida y tasa de participación no calculable.
-- [ ] 4.2 Ejecutar una prueba de aceptación de extremo a extremo desde el manifiesto y dataset público hasta el resultado agregado; verificar los escenarios de la especificación, incluida la separación de Pulse.
-- [ ] 4.3 Ejecutar la validación de OpenSpec y la suite de pruebas del flujo; verificar que los artefactos de datos, metadatos, documentación y resultados quedan consistentes antes de solicitar revisión.
+- [x] 4.1 Conectar el resumen validado del indicador con la primera vista o contrato de salida del dashboard; verificar los estados de indicador disponible, dataset no aprobado, validación fallida y tasa de participación no calculable.
+- [x] 4.2 Ejecutar una prueba de aceptación de extremo a extremo desde el manifiesto y dataset público hasta el resultado agregado; verificar los escenarios de la especificación, incluida la separación de Pulse.
+- [x] 4.3 Ejecutar la validación de OpenSpec y la suite de pruebas del flujo; verificar que los artefactos de datos, metadatos, documentación y resultados quedan consistentes antes de solicitar revisión.
 
 ## Seguimiento del flujo
 
 - Tras la revisión del plan, aplicar las tareas solo con una solicitud explícita de implementación.
-- Mantener pendiente la selección final del dataset hasta completar la evaluación de los cinco criterios.
+- Fuentes seleccionadas tras evaluar los cinco criterios: Malasia (base de indicadores) y OSH Pulse 2025 (contexto español y modelo), ambas aprobadas en `sources/<fuente>/evaluation.yaml`.
+- Verificación del 4 de diciembre de 2026: OpenSpec estricto, 243 pruebas de Python (incluida la aceptación de extremo a extremo de `tests/test_acceptance.py`) y 14 del frontend. La secuencia documentada en el README, ejecutada desde una carpeta de datos vacía, reproduce `shared/panel/` sin diferencias.
+- Cambio listo para archivar tras la revisión de la PR.

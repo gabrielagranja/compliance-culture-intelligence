@@ -2,9 +2,15 @@
 import { test, expect, afterEach } from "vitest";
 import { render, screen, cleanup, within } from "@testing-library/react";
 import PublicIndicators from "./PublicIndicators";
-import { available, panel, spainVsEurope } from "./panelData";
+import { isAvailable, ofSource, panel, spainVsEurope, type PanelData, type SourceSheet } from "./panelData";
 
 afterEach(cleanup);
+
+const withSource = (id: string, change: Partial<SourceSheet>, keepIndicators = false): PanelData => ({
+  ...panel,
+  sources: panel.sources.map((s) => (s.source_id === id ? { ...s, ...change } : s)),
+  indicators: keepIndicators ? panel.indicators : panel.indicators.filter((i) => i.source_id !== id),
+});
 
 test("muestra las tres fuentes con su ficha y sin vocabulario de riesgo", () => {
   const { container } = render(<PublicIndicators />);
@@ -18,19 +24,52 @@ test("muestra las tres fuentes con su ficha y sin vocabulario de riesgo", () => 
   expect(text).not.toMatch(/\briesgos?\b(?! individual)/);
 });
 
+test("indicador disponible: valor, respuestas válidas y denominador de participación", () => {
+  render(<PublicIndicators />);
+  const malaysia = ofSource(panel, "malaysia_sme_ethics");
+  expect(malaysia.length).toBe(24);
+  expect(screen.getAllByText(/respuestas válidas$/).length).toBe(malaysia.length);
+  expect(screen.getByText(/546 cuestionarios enviados; 218 respondidos/)).toBeTruthy();
+});
+
+test("tasa de participación no calculable: respuestas válidas y aviso explícito", () => {
+  render(<PublicIndicators />);
+  expect(screen.getByText(/28\.204 respuestas válidas\. La tasa de participación no se puede calcular/)).toBeTruthy();
+});
+
 test("compara España y la UE-27 por pares de la misma pregunta", () => {
-  const pairs = spainVsEurope(available("osh_pulse_2025"));
+  const pairs = spainVsEurope(ofSource(panel, "osh_pulse_2025"));
   expect(pairs.length).toBe(7);
   render(<PublicIndicators />);
   const rows = within(screen.getByRole("table")).getAllByRole("row");
   expect(rows.length).toBe(pairs.length + 1);
 });
 
-test("cada indicador de Malasia aparece con su base de cálculo", () => {
-  render(<PublicIndicators />);
-  const malaysia = panel.indicators.filter((i) => i.source_id === "malaysia_sme_ethics");
-  expect(malaysia.length).toBe(24);
-  expect(screen.getAllByText(/respuestas válidas$/).length).toBe(malaysia.length);
+test("fuente no aprobada: sin indicadores y con el motivo", () => {
+  render(<PublicIndicators data={withSource("malaysia_sme_ethics", { status: "not_approved", evaluation_status: "candidate" })} />);
+  expect(screen.getByText("Fuente no aprobada")).toBeTruthy();
+  expect(screen.queryByText("Fortalezas más marcadas")).toBeNull();
+  expect(screen.getByRole("table")).toBeTruthy();
+});
+
+test("validación fallida: resumen de la validación en lugar de indicadores", () => {
+  const validation = { rows_received: 3, rows_valid: 0, rows_invalid: 3, rows_excluded_by_rule: 0, missing_columns: ["e2_2"] };
+  render(<PublicIndicators data={withSource("osh_pulse_2025", { status: "validation_failed", validation })} />);
+  expect(screen.getByText("La validación de los datos ha fallado")).toBeTruthy();
+  expect(screen.getByText(/Columnas obligatorias ausentes: e2_2/)).toBeTruthy();
+  expect(screen.queryByRole("table")).toBeNull();
+});
+
+test("indicador sin respuestas válidas se muestra sin valor", () => {
+  const data: PanelData = {
+    ...panel,
+    indicators: panel.indicators.map((i) =>
+      i.indicator_id === "es_no_harassment" ? { ...i, status: "no_valid_responses", value_percent: null } : i,
+    ),
+  };
+  expect(data.indicators.filter(isAvailable).length).toBe(panel.indicators.length - 1);
+  render(<PublicIndicators data={data} />);
+  expect(within(screen.getByRole("table")).getByText("Sin respuestas válidas")).toBeTruthy();
 });
 
 test("el modelo muestra la referencia sin modelo y los usos excluidos", () => {

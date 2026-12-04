@@ -3,15 +3,39 @@
 import indicatorsJson from "../../../shared/panel/public-indicators.json";
 import modelJson from "../../../shared/panel/model.json";
 
+export type Participation = {
+  status: "calculated" | "not_calculable";
+  message: string;
+  valid: number;
+  denominator: number | null;
+  rate_percent: number | null;
+  valid_rate_percent: number | null;
+};
+
 export type SourceSheet = {
   source_id: string;
   name: string;
   access_reference: string;
   consulted_on: string;
   license: string;
-  participation: string;
-  data_reference: string;
-  limitations: string[];
+  evaluation_status: string;
+  status: "available" | "not_approved" | "validation_failed";
+  data_reference?: string;
+  participation?: Participation;
+  limitations?: string[];
+  validation?: {
+    rows_received: number;
+    rows_valid: number;
+    rows_invalid: number;
+    rows_excluded_by_rule: number;
+    missing_columns: string[];
+  };
+};
+
+export type PanelData = {
+  note: string;
+  sources: SourceSheet[];
+  indicators: PublicIndicator[];
 };
 
 export type PublicIndicator = {
@@ -50,20 +74,13 @@ export type ModelSummary = {
   source_citation: string;
 };
 
-export const panel = indicatorsJson as unknown as {
-  note: string;
-  sources: SourceSheet[];
-  indicators: PublicIndicator[];
-};
+export const panel = indicatorsJson as unknown as PanelData;
 
 export const model = modelJson as unknown as ModelSummary;
 
-export const source = (id: string) => panel.sources.find((s) => s.source_id === id);
+export const isAvailable = (i: PublicIndicator) => i.status === "available" && typeof i.value_percent === "number";
 
-export const available = (sourceId: string) =>
-  panel.indicators.filter(
-    (i) => i.source_id === sourceId && i.status === "available" && typeof i.value_percent === "number",
-  );
+export const ofSource = (data: PanelData, sourceId: string) => data.indicators.filter((i) => i.source_id === sourceId);
 
 export function byDimension(indicators: PublicIndicator[]) {
   const groups = new Map<string, { label: string; items: PublicIndicator[] }>();
@@ -75,7 +92,7 @@ export function byDimension(indicators: PublicIndicator[]) {
   return [...groups.entries()].map(([id, g]) => ({ id, ...g }));
 }
 
-/** Pairs Spain (`es_*`) and EU-27 (`eu27_*`) indicators measuring the same question. */
+/** Pairs Spain (`es_*`) and EU-27 (`eu27_*`) indicators measuring the same question; either may lack valid responses. */
 export function spainVsEurope(indicators: PublicIndicator[]) {
   const eu = new Map(
     indicators.filter((i) => i.indicator_id.startsWith("eu27_")).map((i) => [i.indicator_id.slice(5), i]),
