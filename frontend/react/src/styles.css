@@ -553,3 +553,46 @@ h2,
 .status-note p {
   margin: 0.3rem 0;
 }
+
+/* Dot pedagogical prompt (blueprint v0.2, DotPrompt): separate avatar, one idea, dismissible. */
+.dot-prompt {
+  display: flex;
+  gap: 1rem;
+  align-items: flex-start;
+  margin: 1.5rem 0;
+  padding: 1rem;
+  background: var(--white);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  max-width: 760px;
+}
+.dot-prompt img {
+  flex: none;
+  width: 112px;
+  height: 112px;
+  object-fit: contain;
+  border-radius: var(--radius);
+  background: #fefaf4; /* matches the render's own cream background */
+}
+.dot-prompt p {
+  margin: 0 0 0.4rem;
+}
+.dot-prompt .dot-title {
+  font-weight: 600;
+  color: var(--green-text);
+}
+.text-button {
+  background: none;
+  color: var(--navy);
+  padding: 0.5rem 0;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.text-button:hover {
+  color: var(--hover);
+}
+@media (max-width: 480px) {
+  .dot-prompt {
+    flex-direction: column;
+  }
+}

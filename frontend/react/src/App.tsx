@@ -1,4 +1,5 @@
 import Assistant from "./Assistant";
+import DotPrompt from "./DotPrompt";
 import PublicIndicators from "./PublicIndicators";
 import Results from "./Results";
 import { useEffect, useRef, useState, type FormEvent } from "react";
@@ -106,6 +107,14 @@ export default function App() {
               {questionnaire.version}, pendiente de la prueba previa con
               personas reales.
             </p>
+            <DotPrompt pose="original" title="Observa, pregunta, contrasta, actúa.">
+              <p>
+                ¿Qué estaríamos incentivando si aceptamos una excepción «solo
+                esta vez»? El Pulse no busca respuestas correctas: ayuda a ver
+                dónde los valores declarados y las decisiones diarias se
+                encuentran, y dónde no.
+              </p>
+            </DotPrompt>
             <a className="button" href="#pulse">
               Probar el Pulse
             </a>
@@ -216,6 +225,13 @@ export function Pulse() {
               Solo prueba local: sin envío ni almacenamiento. No introduzcas
               nombres ni información real.
             </p>
+            <DotPrompt pose="acompana" title="Antes de responder">
+              <p>
+                Piensa en situaciones concretas de tu día a día, no en lo que
+                debería pasar. Si una pregunta no se aplica a tu trabajo, «
+                {questionnaire.dontKnowLabel}» también es una respuesta válida.
+              </p>
+            </DotPrompt>
             <label htmlFor="area">Área ficticia</label>
             <select
               id="area"
