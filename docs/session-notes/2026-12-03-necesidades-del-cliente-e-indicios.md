@@ -47,3 +47,7 @@ La asignación de cada ítem a una pregunta es una propuesta de trabajo pendient
 - **Proyecto:** ETL de OSH Pulse con indicadores ponderados para España.
 - **Proyecto:** abrir el cambio OpenSpec del cuestionario Pulse con los tres bloques y las garantías anteriores.
 - **Ethical Strategists:** validar la asignación de ítems a cada pregunta y la versión del modelo de Kaptein.
+
+## Resolución posterior
+
+*Nota del 6-12-2026:* la decisión 3 fue sustituida por la decisión 1 del [acta de alertas, participación y Pulse](2026-12-03-alertas-participacion-y-pulse.md). El caso real sigue fuera del MVP; los requisitos de consultoría con datos sintéticos están en el [acta del 6-12-2026](2026-12-06-requisitos-mvp-y-decisiones.md).

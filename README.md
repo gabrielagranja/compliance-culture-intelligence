@@ -12,15 +12,19 @@ La primera versión persigue dos resultados: un panel con indicadores agregados 
 
 ## Estado actual
 
-**Fase: preparación de datos y definición del MVP.** La gobernanza, el entorno de verificación y una propuesta de ingesta ya están disponibles en la rama `dev`. Las funcionalidades de la aplicación todavía están pendientes de implementación.
+**Fase: MVP del ciclo de consultoría.** Las capacidades del prototipo están implementadas y verificadas. Ethical Strategists ha ampliado el MVP al ciclo completo de su consultoría con datos sintéticos; esa parte está especificada y pendiente de implementación por incrementos ([requisitos del MVP](docs/product/requisitos-mvp.md)).
 
-| Área | Estado | Evidencia |
-| --- | --- | --- |
-| Gobernanza y entorno | Base creada y verificaciones automatizadas configuradas. La gobernanza sigue en revisión. | [Gobernanza](https://github.com/gabrielagranja/compliance-culture-intelligence/blob/dev/docs/governance.md) · [Issue #1](https://github.com/gabrielagranja/compliance-culture-intelligence/issues/1) y [#2](https://github.com/gabrielagranja/compliance-culture-intelligence/issues/2) cerrados. |
-| Selección de datos | Ethical Strategists orientó la selección el 3 de diciembre de 2026. La encuesta de cultura ética en pymes de Malasia está evaluada y aprobada como base de los indicadores ([evaluación y manifiesto](sources/)). OSH Pulse 2025 está aprobada como contexto para España y la UE-27, con ETL, contrato e indicadores ponderados (GESIS, disponibilidad 0: datos para todo el mundo). | [Acta de trabajo](https://github.com/gabrielagranja/compliance-culture-intelligence/blob/dev/docs/session-notes/2026-12-02-datasets-y-acceso-gesis.md) · [Issue #3](https://github.com/gabrielagranja/compliance-culture-intelligence/issues/3) abierto. |
-| Ingesta y análisis | Implementadas en Python la evaluación de fuentes candidatas, la estructura de almacenamiento por origen, la carga reproducible, la validación del contrato de entrada con reglas documentadas de exclusión, el cálculo del primer indicador favorable con participación independiente y separación de Pulse, y la capa validada con informes trazables por indicador. Calculados los 24 indicadores por ítem de la fuente de Malasia. Está pendiente el análisis exploratorio. | [Propuesta de ingesta](https://github.com/gabrielagranja/compliance-culture-intelligence/blob/dev/openspec/changes/add-survey-ingestion/proposal.md). |
-| Panel y asistente | [Interfaz React](frontend/README.md) con Pulse local, panel del Pulse simulado, indicadores públicos de Malasia y OSH Pulse, factores del modelo y asistente documental con su API local. Pendiente la revisión visual y de accesibilidad en navegador real. | [Issue #4](https://github.com/gabrielagranja/compliance-culture-intelligence/issues/4) abierto. |
-| Modelo y evaluación | Pendientes de definir la tarea, los datos adecuados y las métricas. La necesidad de un modelo propio debe confirmarse con la rúbrica académica. | [Gobernanza](https://github.com/gabrielagranja/compliance-culture-intelligence/blob/dev/docs/governance.md) · [Issue #5](https://github.com/gabrielagranja/compliance-culture-intelligence/issues/5) abierto. |
+| Área | Implementado y verificado | Parcial | Previsto o pendiente |
+| --- | --- | --- | --- |
+| Datos públicos (ETL) | Malasia y OSH Pulse 2025 aprobadas; carga inmutable, contrato, capa validada y 38 indicadores trazables (24 de Malasia y 14 ponderados de OSH) | — | Comprobar el hash del archivo evaluado (`add-source-integrity-check`) |
+| Análisis exploratorio | `cci eda` para las dos fuentes | Solo el EDA de Malasia llega al panel | — |
+| Modelo | Clasificador de acoso: PR-AUC 0,255 frente a una línea base de 0,075 | Probabilidades no calibradas (Brier peor que la referencia); España con muestra insuficiente ([evaluación](docs/model/harassment-v1-evaluacion.md)) | Aviso de calibración y subgrupos (`improve-model-evaluation-reporting`) |
+| Pulse | Cuestionario v2, indicadores, participación, mínimo de 5 y supresión complementaria con un solo grupo pequeño | — | Supresión con varios grupos, recuentos de comentarios y alerta de áreas de menos de 10 (`harden-privacy-controls`) |
+| Asistente documental | Modo extractivo con citas verificadas y abstención; API local; 16 de 18 casos (reservados 3 de 5) | Ollama evaluado; el texto generado no se verifica | Copilot con Claude o GPT y verificación de afirmaciones; **no está validado** |
+| Interfaz React | Inicio, Pulse local, resultados del Pulse simulado, referencias y modelo, asistente | Algunas afirmaciones de Inicio exceden lo verificado | Revisión en navegador real; rediseño SaaS ([identidad visual](docs/design/identidad-visual.md)) |
+| Ciclo de consultoría | — | — | Base sintética multiempresa, campañas, segmentación, hallazgos con revisión humana, portal e informe (`add-consultancy-mvp`) |
+
+Decisiones abiertas: [gobernanza](docs/governance.md#decisiones-pendientes). Arquitectura: [ADR](docs/adr/README.md).
 
 ## Alcance del MVP
 
@@ -28,31 +32,34 @@ La primera versión persigue dos resultados: un panel con indicadores agregados 
 - **Panel:** mostrar distribuciones e indicadores agregados con fuente, población, denominador y limitaciones.
 - **Asistente documental:** consultar de dos a cinco políticas de ejemplo mediante recuperación documental, con citas y abstención cuando falte evidencia.
 - **Bienvenida y Pulse:** mostrar un recorrido de demostración con un perfil ficticio y preguntas diferenciadas de percepción y aprendizaje.
-- **Clasificación temática:** valorar una línea base si existen datos etiquetados reutilizables y se confirma su encaje con los requisitos académicos.
+- **Modelo:** clasificador de factores asociados al acoso con OSH Pulse 2025, usado solo en agregado.
+- **Ciclo de consultoría (ampliación del 6-12-2026):** cartera de empresas, campañas Pulse sintéticas con evolución y segmentación protegida, hallazgos con revisión humana, portal corporativo, informe aprobado y Compliance Intelligence Copilot.
 
-El proyecto se limita a un prototipo académico. Los datos públicos y los registros ficticios conservarán su origen identificable y se mantendrán separados en los cálculos. El propósito, el público, las responsabilidades y los límites están recogidos en [la gobernanza del proyecto](https://github.com/gabrielagranja/compliance-culture-intelligence/blob/dev/docs/governance.md).
+El proyecto se limita a un prototipo académico con datos públicos y sintéticos; no trata datos de empleados reales. Los tres dominios de datos (públicos, sintéticos y privados de clientes) conservan su origen y no se combinan en los cálculos ([ADR 0002](docs/adr/0002-dominios-de-datos.md)). El propósito, el público, las responsabilidades y los límites están recogidos en [la gobernanza del proyecto](https://github.com/gabrielagranja/compliance-culture-intelligence/blob/dev/docs/governance.md).
 
-## Datos en evaluación
+## Datos
 
-| Fuente | Aportación | Estado y limitación principal |
+| Fuente | Aportación | Estado |
 | --- | --- | --- |
-| [Cultura ética en pymes de Malasia](https://data.mendeley.com/datasets/xrhfp865fh/1) | 181 respuestas de gerentes-propietarios y contables sobre sistemas éticos, liderazgo y calidad de la información financiera. | Candidata presentada al cliente. CSV y cuestionario disponibles bajo CC BY 4.0; pendiente verificar la correspondencia completa entre preguntas y columnas. |
-| [Comunicación laboral en Rumanía](https://zenodo.org/records/23503832) | 286 respuestas sobre comunicación, ambiente laboral, satisfacción y desempeño declarado. | Fuente complementaria disponible bajo CC BY 4.0; muestra de conveniencia. |
-| [OSH Pulse 2025](https://search.gesis.org/research_data/ZA9142?doi=10.4232/1.14869) | Encuesta europea sobre condiciones de trabajo y riesgos psicosociales, con cobertura de España. | Microdatos pendientes de acceso en GESIS. Un CSV agregado del barómetro está disponible como referencia por país. |
+| [Cultura ética en pymes de Malasia](https://data.mendeley.com/datasets/xrhfp865fh/1) | 181 respuestas válidas de gerentes-propietarios y contables sobre sistemas éticos y liderazgo | Aprobada (CC BY 4.0); base de los indicadores. F2, G5 e I4 se excluyen por probable sesgo de aquiescencia |
+| [OSH Pulse 2025](https://doi.org/10.4232/1.14869) | Encuesta europea sobre condiciones de trabajo y riesgos psicosociales | Aprobada (GESIS ZA9142 v2.0.0, disponibilidad 0); contexto ponderado para España y la UE-27 y datos del modelo |
+| [Comunicación laboral en Rumanía](https://zenodo.org/records/23503832) | 286 respuestas sobre comunicación y ambiente laboral | No evaluada; fuera del MVP |
+| Empresa 1 y Empresa 2 (sintéticas) | Campañas Pulse de demostración | Especificadas (`synthetic-pilot-data`); solo verifican la plataforma |
 
-Estas muestras describen a sus respectivas poblaciones y no permiten por sí solas diagnosticar la cultura de Ethical Strategists. La selección final requiere revisar relevancia, acceso, licencia, diccionario y calidad de los datos.
+Las muestras públicas describen a sus poblaciones y no permiten diagnosticar la cultura de una empresa concreta.
 
 ## Hoja de ruta
 
-| Etapa | Trabajo previsto | Resultado para revisar | Estado |
-| --- | --- | --- | --- |
-| 1. Base del proyecto | Establecer gobernanza, entorno reproducible y comprobaciones. | Documentación, entorno y CI en `dev`. | Completada como base inicial. |
-| 2. Selección de datos | Recoger la valoración del cliente, revisar las fuentes y documentar sus condiciones y variables. | Dataset seleccionado y evidencia de procedencia. | En curso · [#3](https://github.com/gabrielagranja/compliance-culture-intelligence/issues/3). |
-| 3. Ingesta y EDA | Implementar la carga validada, explorar distribuciones y definir un primer indicador con su denominador. | Análisis reproducible y primer resultado agregado. | Pendiente · [tareas de ingesta](https://github.com/gabrielagranja/compliance-culture-intelligence/blob/dev/openspec/changes/add-survey-ingestion/tasks.md). |
-| 4. Construcción del MVP | Integrar el indicador, políticas de ejemplo y asistente con citas. Definir la tarea y la línea base de modelo si corresponde. | Primera versión ejecutable para demostración. | Pendiente · [#4](https://github.com/gabrielagranja/compliance-culture-intelligence/issues/4). |
-| 5. Evaluación y validación | Comprobar trazabilidad, revisar al menos diez consultas del asistente y contrastar la utilidad con el cliente y la rúbrica académica. | Resultados de evaluación y ajustes priorizados. | Pendiente · [#5](https://github.com/gabrielagranja/compliance-culture-intelligence/issues/5). |
+| Etapa | Estado |
+| --- | --- |
+| 1. Base del proyecto (gobernanza, entorno, CI) | Completada |
+| 2. Selección de datos | Completada (Malasia y OSH Pulse aprobadas) |
+| 3. Ingesta, EDA, indicadores y modelo | Completada; mejoras de integridad y calibración especificadas |
+| 4. Prototipo (Pulse, panel, asistente, interfaz React) | Completado; revisión en navegador real pendiente |
+| 5. MVP del ciclo de consultoría | Especificado; implementación por incrementos ([tareas](openspec/changes/add-consultancy-mvp/tasks.md)) |
+| 6. Evaluación y validación con el cliente y la rúbrica | Pendiente |
 
-La hoja de ruta expresa el orden de trabajo previsto. Las decisiones sobre fuente, indicadores, modelo y políticas de ejemplo se actualizarán con la evidencia y la valoración del cliente.
+Microsoft Foundry y Azure son roadmap posterior al MVP ([ADR 0003](docs/adr/0003-ejecucion-incremental-sin-congelacion.md)).
 
 ## Cómo revisar el proyecto
 
@@ -63,12 +70,17 @@ Para revisar la base técnica desde un clon con acceso al repositorio:
 ```bash
 git switch dev
 npm ci
-npm run check
+npm run check                                  # OpenSpec en modo estricto y prueba del entorno
 uv sync --locked
-uv run pytest
+uv run pytest                                  # backend: ETL, modelo, Pulse, asistente y API
+npm ci --prefix frontend/react
+npm test --prefix frontend/react               # pruebas de la interfaz
+npm run build --prefix frontend/react          # TypeScript y compilación
 ```
 
-`npm run check` necesita Node.js `22.20.0` o posterior y ejecuta la validación estricta de OpenSpec y una prueba mínima del entorno. `uv run pytest` necesita Python `3.11` o posterior y [uv](https://docs.astral.sh/uv/), e instala las dependencias fijadas en `uv.lock` antes de ejecutar las pruebas del código de ingesta con datos sintéticos. Ninguna de las dos comprobaciones requiere credenciales de IA ni descargar microdatos.
+Las tres verificaciones (OpenSpec, backend y frontend) son obligatorias antes de abrir una pull request. `openspec validate` solo comprueba el formato de las especificaciones; el cumplimiento lo demuestran las pruebas.
+
+`npm run check` necesita Node.js `22.20.0` o posterior y ejecuta la validación estricta de OpenSpec y una prueba mínima del entorno. `uv run pytest` necesita Python `3.11` o posterior y [uv](https://docs.astral.sh/uv/), e instala las dependencias fijadas en `uv.lock` antes de ejecutar las pruebas del backend con datos sintéticos. Ninguna de las tres comprobaciones requiere credenciales de IA ni descargar microdatos.
 
 ### Cargar y validar un dataset local
 
@@ -217,7 +229,8 @@ Las pull requests hacia `dev` ejecutan las mismas comprobaciones en GitHub Actio
 
 - [Gobernanza: propósito, alcance y responsabilidades](https://github.com/gabrielagranja/compliance-culture-intelligence/blob/dev/docs/governance.md).
 - [Actas y decisiones de trabajo](https://github.com/gabrielagranja/compliance-culture-intelligence/tree/dev/docs/session-notes).
-- [Propuesta, especificación y tareas de ingesta](https://github.com/gabrielagranja/compliance-culture-intelligence/tree/dev/openspec/changes/add-survey-ingestion).
+- [Requisitos del MVP y trazabilidad](docs/product/requisitos-mvp.md) · [Decisiones de arquitectura](docs/adr/README.md) · [Identidad visual](docs/design/identidad-visual.md) · [Evaluación del modelo](docs/model/harassment-v1-evaluacion.md).
+- Especificaciones vigentes en [`openspec/specs/`](openspec/specs/) y cambios en curso en [`openspec/changes/`](openspec/changes/).
 - [Issues del proyecto](https://github.com/gabrielagranja/compliance-culture-intelligence/issues).
 - [Flujo de contribución](https://github.com/gabrielagranja/compliance-culture-intelligence/blob/dev/AGENTS.md).
 

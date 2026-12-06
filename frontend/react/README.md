@@ -2,7 +2,7 @@
 
 Desde la raíz: `npm ci --prefix frontend/react` y `npm run dev --prefix frontend/react`.
 
-`npm run build --prefix frontend/react` verifica TypeScript y genera dist. `npm test --prefix frontend/react` ejecuta la regresión del recorrido Pulse.
+`npm run build --prefix frontend/react` verifica TypeScript y genera dist. `npm test --prefix frontend/react` ejecuta las pruebas de la interfaz (Pulse, resultados, referencias, asistente y Dot).
 
 Es la única interfaz del proyecto: sustituye al prototipo estático, ya retirado. Consulta docs/frontend/react-stages-1-3.md para contratos, límites de seguridad y decisiones abiertas.
 

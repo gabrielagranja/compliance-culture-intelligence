@@ -41,3 +41,7 @@ Esta valoración fija la orientación de los datos. Según el flujo de `add-surv
 - **Gabriela:** guardar en la carpeta local `raw/`, fuera del repositorio, el CSV y el cuestionario de Malasia, y los microdatos de OSH Pulse cuando estén disponibles.
 - **Proyecto:** evaluar la fuente de Malasia y redactar su manifiesto (tareas 1.2 y 1.3 de `add-survey-ingestion`), y después calcular los primeros indicadores con `cci indicator`.
 - **Proyecto:** actualizar el estado de OSH Pulse cuando se reciban los microdatos.
+
+## Resolución posterior
+
+*Nota del 6-12-2026:* las verificaciones pendientes de Malasia y OSH Pulse quedaron resueltas en las evaluaciones aprobadas de `sources/` (incluida la reproducción del 49,05 % de España con pesos). La correspondencia con el modelo de Kaptein sigue pendiente.

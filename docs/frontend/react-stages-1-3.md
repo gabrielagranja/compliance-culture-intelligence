@@ -1,5 +1,13 @@
 # React: contrato de las etapas 1–3
 
+> **Estado a 6-12-2026.** Este documento registra el contrato de las etapas 1–3 y se conserva como histórico. Desde entonces:
+>
+> - el prototipo estático se retiró (`9c80eed`);
+> - Resultados y Asistente están implementados;
+> - existe la API local del asistente (`uv run cci serve`), servida a través del proxy de Vite.
+>
+> Los requisitos vigentes están en `openspec/changes/add-react-experience`; la evolución hacia una arquitectura con API, en [ADR 0006](../adr/0006-evolucion-incremental-del-frontend.md); el diseño, en [identidad visual](../design/identidad-visual.md). Las reglas de seguridad por capas de abajo siguen vigentes.
+
 Base remota: dev 5c3ae7295c88c844bc2fa7ca8a28f41f1f881186. Migración gradual: el prototipo anterior permanece disponible; React se ejecuta en frontend/react.
 
 ## Decisión técnica

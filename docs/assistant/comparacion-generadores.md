@@ -21,4 +21,4 @@ Las columnas de Claude y GPT se completarán cuando haya credenciales configurad
 
 ## Diseño que lo hace posible
 
-Con un modelo de 3.000 millones de parámetros, pedirle que copiara la cita produjo contradicciones y abstenciones injustificadas. Los generadores reciben ahora las frases numeradas y eligen las que respaldan la respuesta. La cita literal sale del corpus y se verifica igual que en el modo extractivo (ver `openspec/changes/add-policy-assistant/design.md`, decisiones 4 y 5).
+Con un modelo de 3.000 millones de parámetros, pedirle que copiara la cita produjo contradicciones y abstenciones injustificadas. Los generadores reciben ahora las frases numeradas y eligen las que respaldan la respuesta. La cita literal sale del corpus y se verifica igual que en el modo extractivo (ver `openspec/changes/archive/2026-12-06-add-policy-assistant/design.md`, decisiones 4 y 5).
