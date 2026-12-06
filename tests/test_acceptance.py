@@ -11,6 +11,7 @@ import pytest
 
 from cci.cli import main
 from cci.evaluation import CRITERIA, CandidateEvaluation, CriterionAssessment, save_evaluation
+from cci.ingest import sha256_file
 from cci.origin import ORIGIN_COLUMN
 from cci.panel import build_public_indicators
 from cci.pulse import run_pulse
@@ -59,12 +60,13 @@ class Workspace:
         source.mkdir(parents=True)
         self.manifest = source / "manifest.yaml"
         self.manifest.write_text(MANIFEST + (DENOMINATOR if denominator else ""), encoding="utf-8")
-        self.evaluation = source / "evaluation.yaml"
-        criteria = {name: CriterionAssessment(met=True, evidence=f"{name} ok") for name in CRITERIA}
-        evaluation = CandidateEvaluation(SOURCE, "Synthetic survey", "https://example.org/data", "2026-12-04", criteria)
-        save_evaluation(evaluation.approve("All five criteria documented.") if approved else evaluation, self.evaluation)
         self.data = root / "survey.csv"
         self.data.write_text(csv, encoding="utf-8")
+        self.evaluation = source / "evaluation.yaml"
+        criteria = {name: CriterionAssessment(met=True, evidence=f"{name} ok") for name in CRITERIA}
+        evaluation = CandidateEvaluation(SOURCE, "Synthetic survey", "https://example.org/data", "2026-12-04", criteria,
+                                         approved_file_sha256=sha256_file(self.data))
+        save_evaluation(evaluation.approve("All five criteria documented.") if approved else evaluation, self.evaluation)
 
     def indicator(self):
         return main(["indicator", "--manifest", str(self.manifest), "--data", str(self.data),

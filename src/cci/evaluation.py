@@ -27,6 +27,10 @@ class EvaluationError(ValueError):
     """Raised when an evaluation is malformed or a decision is not allowed."""
 
 
+class IntegrityError(EvaluationError):
+    """Raised when a file is not the one the evaluation reviewed (``add-source-integrity-check``)."""
+
+
 class Status(StrEnum):
     CANDIDATE = "candidate"
     APPROVED = "approved"
@@ -55,8 +59,13 @@ class CandidateEvaluation:
     criteria: Mapping[str, CriterionAssessment] = field(default_factory=dict)
     status: Status = Status.CANDIDATE
     decision_notes: str = ""
+    # SHA-256 of the exact file that was reviewed. Required to load an approved source.
+    approved_file_sha256: str = ""
 
     def __post_init__(self) -> None:
+        digest = self.approved_file_sha256
+        if digest and (len(digest) != 64 or any(c not in "0123456789abcdef" for c in digest)):
+            raise EvaluationError(f"'{self.source_id}': approved_file_sha256 must be 64 lowercase hex characters.")
         unknown = sorted(set(self.criteria) - set(CRITERIA))
         if unknown:
             raise EvaluationError(f"Unknown criteria: {', '.join(unknown)}")
@@ -96,6 +105,21 @@ class CandidateEvaluation:
     def usable_for_indicators(self) -> bool:
         return self.status is Status.APPROVED and self.can_be_approved()
 
+    def verify_file(self, sha256: str) -> None:
+        """Fail unless ``sha256`` is the reviewed file; an approved source must declare it."""
+        if not self.approved_file_sha256:
+            if self.status is Status.APPROVED:
+                raise IntegrityError(
+                    f"'{self.source_id}' is approved but its evaluation does not declare approved_file_sha256: "
+                    "the integrity evidence is missing."
+                )
+            return
+        if sha256 != self.approved_file_sha256:
+            raise IntegrityError(
+                f"'{self.source_id}': the file is not the one evaluated. "
+                f"Expected SHA-256 {self.approved_file_sha256}, got {sha256}."
+            )
+
     def approve(self, notes: str = "") -> CandidateEvaluation:
         if not self.can_be_approved():
             raise EvaluationError(
@@ -122,6 +146,7 @@ class CandidateEvaluation:
             "consulted_on": self.consulted_on,
             "status": self.status.value,
             "decision_notes": self.decision_notes,
+            "approved_file_sha256": self.approved_file_sha256,
             "criteria": {
                 name: {
                     "met": assessment.met,
@@ -159,6 +184,7 @@ class CandidateEvaluation:
             criteria=criteria,
             status=status,
             decision_notes=str(data.get("decision_notes") or ""),
+            approved_file_sha256=str(data.get("approved_file_sha256") or "").strip().lower(),
         )
 
 

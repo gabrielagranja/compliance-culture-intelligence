@@ -89,8 +89,10 @@ Los microdatos se guardan fuera del control de versiones, en `raw/` o en `data/`
 **1. Carga reproducible.** Guarda en `data/public/raw/<fuente>/<hash>/` una copia de solo lectura del CSV y del manifiesto, junto con un registro de carga que incluye la referencia, el hash SHA-256 y las filas recibidas:
 
 ```bash
-uv run cci load --manifest <manifiesto.yaml> --data raw/<archivo>.csv
+uv run cci load --manifest <manifiesto.yaml> --data raw/<archivo>.csv --evaluation <evaluación.yaml>
 ```
+
+**Integridad:** el archivo debe ser el que revisó la evaluación (`approved_file_sha256`). `cci load`, `cci indicator` y `cci train` comprueban el SHA-256 antes de escribir en `data/`; si no coincide, terminan con código 1, muestran los dos hashes y no escriben nada. Una fuente aprobada sin ese campo tampoco se carga.
 
 Cargar el mismo archivo con el mismo manifiesto produce la misma referencia (`<fuente>@<hash>`) y el mismo registro. Si una copia guardada se modifica, la siguiente carga falla.
 

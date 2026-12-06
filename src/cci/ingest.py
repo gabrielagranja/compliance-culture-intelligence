@@ -25,6 +25,7 @@ from pathlib import Path
 from typing import Any
 
 from cci.contract import load_contract
+from cci.evaluation import CandidateEvaluation, IntegrityError
 from cci.storage import DataLayout, PublicStage
 from cci.validation import read_raw_table
 
@@ -108,12 +109,22 @@ def load_raw(
     manifest_path: Path,
     layout: DataLayout | None = None,
     encoding: str = "utf-8",
+    evaluation: CandidateEvaluation | None = None,
 ) -> LoadResult:
-    layout = (layout or DataLayout()).ensure()
+    """Store an immutable raw copy. With an evaluation, the file must be the one it reviewed.
+
+    The integrity check runs before anything is written to ``data/``.
+    """
     data_path, manifest_path = Path(data_path), Path(manifest_path)
     contract = load_contract(manifest_path)
-
     raw_sha = sha256_file(data_path)
+    if evaluation is not None:
+        if evaluation.source_id != contract.source_id:
+            raise IntegrityError(
+                f"The evaluation is for '{evaluation.source_id}' but the manifest describes '{contract.source_id}'."
+            )
+        evaluation.verify_file(raw_sha)
+    layout = (layout or DataLayout()).ensure()
     manifest_sha = sha256_file(manifest_path)
     load_dir = layout.public_stage_dir(PublicStage.RAW, contract.source_id) / raw_sha[:_SHORT]
     raw_copy = load_dir / data_path.name

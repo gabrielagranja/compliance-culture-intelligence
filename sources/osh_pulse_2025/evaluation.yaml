@@ -9,6 +9,8 @@ decision_notes: >-
   diciembre de 2026, tras documentar la categoría de acceso de GESIS. No se combina
   con otras fuentes en un mismo cálculo. La aprobación queda registrada en la pull
   request que incorpora esta evaluación.
+# SHA-256 of the reviewed file; loading any other file fails (add-source-integrity-check).
+approved_file_sha256: 3e9ebe78908654bb9703f072a71572e3f42410f319f0a1b23366c844e6460644
 criteria:
   relevance:
     met: true

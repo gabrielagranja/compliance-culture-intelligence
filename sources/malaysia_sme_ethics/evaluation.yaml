@@ -11,6 +11,8 @@ decision_notes: >-
   financiera (F-K), incluidas F2, G5 e I4, queda fuera de los indicadores por
   decisión de Ethical Strategists del 3 de diciembre de 2026. La aprobación queda
   registrada en la pull request que incorpora esta evaluación.
+# SHA-256 of the reviewed file; loading any other file fails (add-source-integrity-check).
+approved_file_sha256: bf2b3d4d1f74ead549056bcd0eb78e4e838e99c707bb47acad229ebde30167cd
 criteria:
   relevance:
     met: true

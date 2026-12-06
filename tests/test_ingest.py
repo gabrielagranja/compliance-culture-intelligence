@@ -5,6 +5,17 @@ import stat
 import pytest
 
 from cci.cli import main
+from pathlib import Path
+
+from cci.evaluation import (
+    CRITERIA,
+    CandidateEvaluation,
+    CriterionAssessment,
+    EvaluationError,
+    IntegrityError,
+    load_evaluation,
+    save_evaluation,
+)
 from cci.ingest import IngestError, load_raw, sha256_file
 from cci.storage import DataLayout
 
@@ -91,9 +102,72 @@ def test_tampered_raw_copy_is_detected(inputs):
         load_raw(data, manifest, layout)
 
 
-def test_cli_load_prints_the_record(inputs, capsys):
+def _approved(path, digest, source="synthetic_survey"):
+    criteria = {name: CriterionAssessment(met=True, evidence=f"{name} ok") for name in CRITERIA}
+    evaluation = CandidateEvaluation(source, "Synthetic survey", "https://example.org", "2026-12-06", criteria,
+                                     approved_file_sha256=digest).approve("ok")
+    save_evaluation(evaluation, path)
+    return path
+
+
+def _load_args(data, manifest, layout, evaluation):
+    return ["load", "--manifest", str(manifest), "--data", str(data), "--evaluation", str(evaluation),
+            "--data-root", str(layout.root)]
+
+
+def test_cli_load_prints_the_record(inputs, capsys, tmp_path):
     data, manifest, layout = inputs
-    assert main(["load", "--manifest", str(manifest), "--data", str(data), "--data-root", str(layout.root)]) == 0
+    evaluation = _approved(tmp_path / "evaluation.yaml", sha256_file(data))
+    assert main(_load_args(data, manifest, layout, evaluation)) == 0
     output = capsys.readouterr().out
     assert '"rows_received": 3' in output
     assert "synthetic_survey@" in output
+    assert f"Integrity: SHA-256 {sha256_file(data)} matches the evaluated file." in output
+
+
+def test_cli_load_refuses_a_different_file(inputs, capsys, tmp_path):
+    """Spec: exit code 1, both hashes shown, nothing written."""
+    data, manifest, layout = inputs
+    expected = "0" * 64
+    evaluation = _approved(tmp_path / "evaluation.yaml", expected)
+    assert main(_load_args(data, manifest, layout, evaluation)) == 1
+    output = capsys.readouterr().out
+    assert expected in output and sha256_file(data) in output
+    assert not Path(layout.root).exists() or not any(Path(layout.root).rglob("*.*"))
+
+
+def test_cli_load_refuses_an_approved_evaluation_without_hash(inputs, capsys, tmp_path):
+    data, manifest, layout = inputs
+    evaluation = _approved(tmp_path / "evaluation.yaml", "")
+    assert main(_load_args(data, manifest, layout, evaluation)) == 1
+    assert "integrity evidence is missing" in capsys.readouterr().out
+
+
+def test_cli_indicator_refuses_a_different_file(inputs, capsys, tmp_path):
+    data, manifest, layout = inputs
+    evaluation = _approved(tmp_path / "evaluation.yaml", "f" * 64)
+    args = ["indicator", "--manifest", str(manifest), "--data", str(data), "--evaluation", str(evaluation),
+            "--data-root", str(layout.root)]
+    assert main(args) == 1
+    assert "not the one evaluated" in capsys.readouterr().out
+    assert not Path(layout.root).exists() or not any(Path(layout.root).rglob("*.json"))
+
+
+def test_evaluation_for_another_source_is_refused(inputs, tmp_path):
+    data, manifest, layout = inputs
+    evaluation = load_evaluation(_approved(tmp_path / "evaluation.yaml", sha256_file(data), source="other"))
+    with pytest.raises(IntegrityError, match="other"):
+        load_raw(data, manifest, layout, evaluation=evaluation)
+
+
+def test_malformed_hash_is_rejected():
+    with pytest.raises(EvaluationError, match="64 lowercase hex"):
+        CandidateEvaluation("s", "n", "a", "c", approved_file_sha256="abc")
+
+
+@pytest.mark.parametrize("source", ["malaysia_sme_ethics", "osh_pulse_2025"])
+def test_approved_sources_declare_the_evaluated_hash(source):
+    evaluation = load_evaluation(Path(__file__).resolve().parents[1] / "sources" / source / "evaluation.yaml")
+    assert evaluation.status.value == "approved" and len(evaluation.approved_file_sha256) == 64
+    criteria_text = " ".join(c.evidence for c in evaluation.criteria.values())
+    assert evaluation.approved_file_sha256 in criteria_text, "same value as the documented evidence"

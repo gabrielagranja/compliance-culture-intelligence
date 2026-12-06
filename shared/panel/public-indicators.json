@@ -13,7 +13,7 @@
       "license": "CC BY 4.0 según la ficha de Mendeley Data. Atribución: Zainal, S. F., Hashim, H. A., Mohamad, N. R., Salleh, Z. y Mohamad Ariff, A. (2023), Universiti Malaysia Terengganu; financiación del Ministry of Higher Education (FRGS/1/2020/SS01/UMT/02/3).",
       "evaluation_status": "approved",
       "status": "available",
-      "data_reference": "malaysia_sme_ethics@bf2b3d4d1f74ead5-bec2627ad6b13fb7-t2",
+      "data_reference": "malaysia_sme_ethics@bf2b3d4d1f74ead5-b701585122fac887-t2",
       "participation": {
         "status": "calculated",
         "message": "546 cuestionarios enviados; 218 respondidos (39.9 %) y 181 válidos (33.2 % de cuestionarios enviados).",
@@ -24,7 +24,7 @@
       },
       "limitations": [
         "Percepción declarada por propietarios-gerentes (130) y contables (51) de pymes malasias; no refleja la percepción de la plantilla.",
-        "Muestra de 181 respuestas utilizables recogidas entre noviembre de 2022 y febrero de 2023, con método de muestreo no documentado; no es representativa de las pymes malasias ni permite diagnosticar la cultura de una organización concreta.",
+        "Muestra de 181 respuestas utilizables recogidas entre noviembre de 2022 y febrero de 2023 mediante muestreo por conveniencia (Zainal et al., 2024, sección 2.3); no es representativa de las pymes malasias ni permite diagnosticar la cultura de una organización concreta.",
         "Cuestionario en inglés aplicado en Malasia; ítems específicos del contexto local excluidos por indicación de Ethical Strategists (B8, C4, D5 y bloque de religiosidad).",
         "Fuente: Zainal et al. (2023), Mendeley Data, DOI 10.17632/xrhfp865fh.1, licencia CC BY 4.0.",
         "Evaluación de la fuente (relevance): Mide percepción declarada de propietarios-gerentes y contables, no de la plantilla. B8, C4 y D5 (meditación, silencio, contemplación y autosacrificio) y el bloque E (religiosidad) son específicos del contexto malasio y se excluyen por indicación del cliente.",
