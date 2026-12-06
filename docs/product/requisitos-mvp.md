@@ -69,5 +69,5 @@ Registro de los requisitos de Ethical Strategists para el MVP del ciclo de consu
 | H24 | Recuentos de comentarios bajo el mínimo | `privacy-controls` | Especificado | Sí |
 | H25 | Vulnerabilidades de herramientas de desarrollo | `docs/development-dependency-review.md` actualizado | Documentado | No |
 | H26 | Riesgo de plazo | ADR 0003, incrementos en `add-consultancy-mvp` | Seguimiento | Sí |
-| H27 | Prueba intermitente `test_server[415]` en Windows (`ConnectionAborted`, 1 de cada 3 ejecuciones aisladas) | Hipótesis sin confirmar: el servidor responde 413/415 sin leer el cuerpo. Confirmar con una prueba específica antes de corregir | En investigación | Sí |
+| H27 | Prueba intermitente `test_server[415]` en Windows (`ConnectionAborted`, 1 de cada 3 ejecuciones aisladas) | Confirmado con un diagnóstico de 300 peticiones: sin leer el cuerpo, 23 fallos (415) y 75 (cuerpo de 64 KiB); leyéndolo, 0. El servidor descarta el cuerpo rechazado hasta 64 KiB y cierra la conexión si es mayor; prueba de regresión repetida | Corregido; pendiente de integrar | Sí |
 | P01–P06 | Deuda técnica menor (CLI, duplicación, EDA desactualizado, escrituras no atómicas, reglas de alcance, auditoría Python) | Después de la entrega | Registrado | No |

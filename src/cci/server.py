@@ -34,6 +34,10 @@ from cci.assistant import Assistant, AssistantError
 API_PATH = "/api/policy-assistant"
 HEALTH_PATH = "/api/health"
 MAX_BODY_BYTES = 4096
+# A rejected body is read and discarded up to this size before replying: closing a
+# socket with unread data makes Windows reset the connection, and the client then
+# loses the error response. Larger bodies are not read; the connection is closed.
+MAX_DISCARD_BYTES = 64 * 1024
 PUBLIC_FIELDS = ("status", "answer", "citations", "reason", "category", "referral", "generator", "corpus_version")
 
 
@@ -63,6 +67,16 @@ def make_handler(assistant: Assistant, log_stream=None) -> type[BaseHTTPRequestH
         def _error(self, status: HTTPStatus, message: str) -> None:
             self._send(status, {"error": message})
 
+        def _discard_body(self) -> None:
+            try:
+                length = int(self.headers.get("Content-Length", "0"))
+            except ValueError:
+                length = -1
+            if 0 <= length <= MAX_DISCARD_BYTES:
+                self.rfile.read(length)
+            else:
+                self.close_connection = True
+
         # --- logging: never the body, never the query string --------------------------------
         def log_message(self, format: str, *args: Any) -> None:  # noqa: A002 (stdlib signature)
             return
@@ -88,6 +102,7 @@ def make_handler(assistant: Assistant, log_stream=None) -> type[BaseHTTPRequestH
                 return
             content_type = self.headers.get("Content-Type", "").split(";")[0].strip().lower()
             if content_type != "application/json":
+                self._discard_body()
                 self._error(HTTPStatus.UNSUPPORTED_MEDIA_TYPE, "El cuerpo debe ser JSON (Content-Type: application/json).")
                 return
             try:
@@ -95,6 +110,7 @@ def make_handler(assistant: Assistant, log_stream=None) -> type[BaseHTTPRequestH
             except ValueError:
                 length = -1
             if length < 0 or length > MAX_BODY_BYTES:
+                self._discard_body()
                 self._error(HTTPStatus.REQUEST_ENTITY_TOO_LARGE, f"El cuerpo no puede superar {MAX_BODY_BYTES} bytes.")
                 return
             try:
