@@ -54,7 +54,8 @@ export function questionText(id: string): string {
 export type QuestionResult = {
   id: string;
   dimension: string;
-  status: "published" | "insufficient";
+  status: "published" | "insufficient" | "protected";
+  reason?: "supresion_complementaria";
   strength_percent?: number;
   improvement_percent?: number;
   valid?: number;
@@ -88,7 +89,15 @@ export type GroupResult = {
 
 export const aggregated = aggregatedJson as unknown as {
   questionnaire_version: string;
-  config: { dont_know: string; dimension_method: string; minimum_group_size: number };
+  config: { dont_know: string; dimension_method: string };
+  /** Privacy rules decided in the backend (cci.privacy); the interface never fixes them. */
+  privacy: {
+    minimum_publication: number;
+    minimum_publication_status: string;
+    small_area_alert: number;
+    allowed_crossings: string[][];
+  };
+  alerts: { area: string; type: "agrupacion_recomendada"; below: number }[];
   origin: string;
   company: Omit<GroupResult, "id" | "label">;
   areas: GroupResult[];

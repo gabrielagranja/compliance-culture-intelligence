@@ -99,7 +99,7 @@ def _eda(args: argparse.Namespace) -> int:
 def _pulse(args: argparse.Namespace) -> int:
     from cci.pulse import DimensionMethod, DontKnowMode, PulseConfig, run_pulse
 
-    config = PulseConfig(DontKnowMode(args.dont_know), DimensionMethod(args.dimension_method), args.minimum)
+    config = PulseConfig(DontKnowMode(args.dont_know), DimensionMethod(args.dimension_method))
     run = run_pulse(seed=args.seed, config=config, layout=DataLayout(args.data_root))
     company = run.output["company"]
     print(f"Simulated Pulse responses: {run.extra['responses']} ({run.output['questionnaire_version']})")
@@ -261,7 +261,6 @@ def main(argv: list[str] | None = None) -> int:
     pulse.add_argument("--seed", type=int, default=20261203)
     pulse.add_argument("--dont-know", default="separate_over_received", choices=["separate_over_received", "hidden"])
     pulse.add_argument("--dimension-method", default="pooled", choices=["pooled", "mean_of_questions"])
-    pulse.add_argument("--minimum", type=int, default=5)
     pulse.add_argument("--data-root", type=Path, default=DEFAULT_DATA_ROOT)
     pulse.add_argument("--export", type=Path, help="Also write the aggregated output here (e.g. shared/pulse/demo-aggregated.json)")
     pulse.set_defaults(handler=_pulse)
