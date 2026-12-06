@@ -231,3 +231,6 @@ __marimo__/
 
 frontend/react/node_modules/
 frontend/react/dist/
+
+# Client brand material: provisionally confidential (docs/design/autorizacion-activos-marca.md)
+blueprint/
