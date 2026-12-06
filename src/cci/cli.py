@@ -223,6 +223,40 @@ def _serve(args: argparse.Namespace) -> int:
     return 0
 
 
+def _pilot_database(args: argparse.Namespace) -> Path:
+    from cci.pilot import default_database_path, load_scenario
+
+    if args.db:
+        return Path(args.db)
+    scenario = load_scenario(args.scenario)
+    return default_database_path(DataLayout(args.data_root), scenario["version"], args.seed or scenario["seed"])
+
+
+def _pilot(args: argparse.Namespace) -> int:
+    from cci.pilot import generate
+
+    result = generate(_pilot_database(args), args.scenario, args.seed)
+    print(f"Synthetic pilot database: {result.path}")
+    print(f"Scenario {result.scenario_version} · seed {result.seed} · {result.generator_version} · sha256 {result.digest[:12]}")
+    return 0
+
+
+def _api(args: argparse.Namespace) -> int:
+    import uvicorn
+
+    from cci.api import API_PREFIX, create_app
+    from cci.pilot import PilotError
+
+    try:
+        app = create_app(_pilot_database(args))
+    except PilotError as exc:
+        print(f"API not started: {exc}")
+        return 1
+    print(f"Consultancy API (demo identity, synthetic data) on http://{args.host}:{args.port}{API_PREFIX}")
+    uvicorn.run(app, host=args.host, port=args.port, log_level="warning")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="cci")
     commands = parser.add_subparsers(dest="command", required=True)
@@ -293,6 +327,22 @@ def main(argv: list[str] | None = None) -> int:
     serve.add_argument("--generator", choices=["extractive", "ollama", "claude", "openai"], default="extractive")
     serve.add_argument("--model", help="Model id (defaults: CCI_OLLAMA_MODEL, CCI_CLAUDE_MODEL or CCI_OPENAI_MODEL)")
     serve.set_defaults(handler=_serve)
+
+    from cci.pilot import SCENARIO_PATH
+
+    for name, handler, text in (
+        ("pilot", _pilot, "Generate the synthetic consultancy pilot database (SQLite)."),
+        ("api", _api, "Serve the consultancy API over the pilot database (demo identity)."),
+    ):
+        command = commands.add_parser(name, help=text)
+        command.add_argument("--scenario", type=Path, default=SCENARIO_PATH)
+        command.add_argument("--seed", type=int, help="Default: the scenario seed")
+        command.add_argument("--data-root", type=Path, default=DEFAULT_DATA_ROOT)
+        command.add_argument("--db", type=Path, help="Database file (default: under data/pulse_simulated/pilot)")
+        if name == "api":
+            command.add_argument("--host", default="127.0.0.1")
+            command.add_argument("--port", type=int, default=8788)
+        command.set_defaults(handler=handler)
 
     train = commands.add_parser("train", help="Train and evaluate the harassment factor model.")
     train.add_argument("--config", type=Path, required=True)
