@@ -136,11 +136,12 @@ Los artefactos (informe, ficha del modelo, métricas, salida agregada para el pa
 uv run cci export-panel
 ```
 
-- **Salida versionada:** [`shared/panel/public-indicators.json`](shared/panel/public-indicators.json), con la ficha de cada fuente (cita, licencia, participación y limitaciones) y sus indicadores, y [`shared/panel/model.json`](shared/panel/model.json), con métricas, factores asociados, equidad, limitaciones y usos excluidos.
+- **Salida versionada:** [`shared/panel/public-indicators.json`](shared/panel/public-indicators.json), con la ficha de cada fuente (cita, licencia, participación y limitaciones), sus indicadores y, para Malasia, los hallazgos del EDA de la misma versión de datos (fiabilidad, brecha entre gerentes y contables y sesgo de aquiescencia), y [`shared/panel/model.json`](shared/panel/model.json), con métricas, factores asociados, equidad, limitaciones y usos excluidos.
 - **Solo datos agregados:** sin microdatos, identificadores ni predicciones individuales.
-- **Sin cifras desactualizadas:** solo usa informes generados con el manifiesto y la versión de transformación actuales de cada fuente, y un modelo entrenado con esa misma versión de OSH Pulse. Si falta alguno, no escribe nada. Una prueba comprueba que la exportación versionada corresponde a los manifiestos actuales: si cambia un manifiesto, hay que repetir `cci indicator`, `cci train` y `cci export-panel`.
+- **Sin cifras desactualizadas:** solo usa informes generados con el manifiesto y la versión de transformación actuales de cada fuente, y un modelo entrenado con esa misma versión de OSH Pulse. Si falta alguno, no escribe nada. Una prueba comprueba que la exportación versionada corresponde a los manifiestos actuales: si cambia un manifiesto, hay que repetir `cci indicator`, `cci eda` (Malasia), `cci train` y `cci export-panel`.
 - **Estado de cada fuente:** `available` (indicadores, participación y limitaciones), `not_approved` (la evaluación actual no la aprueba: no se muestra ningún indicador) o `validation_failed` (resumen de la validación, con las filas y las columnas ausentes, sin datos por registro). La participación se exporta con su estado: si la fuente no ofrece un denominador válido, se muestran las respuestas válidas y el aviso de que la tasa no se puede calcular.
-- **En la interfaz:** la vista «Fuentes de datos» muestra los indicadores de Malasia por dimensión, con fortalezas y oportunidades de mejora, la comparación de España con la UE-27, los factores del modelo y, cuando corresponde, el motivo por el que una fuente no muestra indicadores.
+- **Las tres preguntas del cliente:** [`shared/panel/client-questions.json`](shared/panel/client-questions.json) define qué dimensiones del Pulse, qué indicadores públicos y qué factores del modelo responden a cada pregunta de Ethical Strategists (indicios, confianza en los canales y coherencia con los valores). Es una propuesta pendiente de validar con el cliente; una prueba comprueba que cada referencia existe y que cada dimensión del Pulse responde a una sola pregunta.
+- **En la interfaz:** el inicio explica el producto con las tres preguntas. Resultados las muestra para la empresa de demostración y ordena qué revisar primero, señalando las dimensiones que el modelo asocia al acoso. «Referencias y modelo» muestra los indicadores públicos por pregunta, los hallazgos del análisis, los factores del modelo y cuáles mide el Pulse y, cuando corresponde, el motivo por el que una fuente no muestra indicadores.
 
 ### Reproducir los datos del panel desde cero
 
@@ -154,12 +155,13 @@ Con los dos archivos públicos en `raw/` (fuera de Git), esta secuencia regenera
 ```bash
 uv run cci indicator --manifest sources/malaysia_sme_ethics/manifest.yaml --data "raw/dataset ethical culture and financial reporting quality.csv" --evaluation sources/malaysia_sme_ethics/evaluation.yaml
 uv run cci indicator --manifest sources/osh_pulse_2025/manifest.yaml --data raw/ZA9142_v2-0-0.sav --evaluation sources/osh_pulse_2025/evaluation.yaml
+uv run cci eda --manifest sources/malaysia_sme_ethics/manifest.yaml --data "raw/dataset ethical culture and financial reporting quality.csv"
 uv run cci train --config models/harassment-v1.yaml --manifest sources/osh_pulse_2025/manifest.yaml --data raw/ZA9142_v2-0-0.sav --evaluation sources/osh_pulse_2025/evaluation.yaml
 uv run cci export-panel
 git diff --stat shared/panel/   # sin cambios si los datos y los manifiestos no han cambiado
 ```
 
-`cci indicator` incluye la carga y la validación, así que no hace falta ejecutar antes `cci load` ni `cci validate`. Para probar sin tocar `data/`, añade `--data-root <carpeta>` a los cuatro comandos (y `--out <carpeta>/models` a `cci train`, y `--out <carpeta>` a `cci export-panel`).
+`cci indicator` incluye la carga y la validación, así que no hace falta ejecutar antes `cci load` ni `cci validate`. Para probar sin tocar `data/`, añade `--data-root <carpeta>` a los cinco comandos (y `--out <carpeta>/eda` a `cci eda`, `--out <carpeta>/models` a `cci train` y `--out <carpeta>` a `cci export-panel`).
 
 Si un paso falla, el mensaje indica el motivo:
 

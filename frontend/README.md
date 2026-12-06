@@ -1,6 +1,6 @@
 # Interfaz de Compliance Culture Intelligence
 
-La interfaz es la aplicación React de [`react/`](react/README.md): resumen, Pulse de prueba, resultados del Pulse simulado, fuentes de datos con los indicadores públicos y el modelo, y asistente documental.
+La interfaz es la aplicación React de [`react/`](react/README.md), organizada en torno a las tres preguntas de Ethical Strategists: inicio, Pulse de prueba, resultados del Pulse simulado con prioridades, referencias públicas y modelo, y asistente documental. La demo anterior de «cartera de empresas» (`Portfolio.tsx`), con cifras escritas en el código y un mínimo de 10 respuestas distinto del de 5 que aplica el cálculo, se ha retirado; el flujo de entrega de la consultoría queda para el piloto.
 
 ```bash
 npm ci --prefix frontend/react
@@ -20,7 +20,7 @@ npm run dev --prefix frontend/react
 Según el blueprint (§7 DotPrompt, §9 y §12), Dot es un facilitador pedagógico: aporta una idea por intervención, no bloquea nada y se puede ocultar. Aparece a 112 px, por encima del mínimo de 96 px.
 
 - **Dónde aparece:** en la bienvenida (método «Observa, pregunta, contrasta, actúa») y en el primer paso del Pulse (recordatorio de que «No lo sé» también es una respuesta válida).
-- **Dónde no aparece:** en las preguntas del Pulse, en Resultados, en Fuentes de datos (el modelo trata el acoso), en el asistente documental (deriva denuncias al canal, y Dot no puede presentarse como asistente conversacional) ni para celebrar que se ha terminado el Pulse. Las pruebas de `DotPrompt.test.tsx` lo comprueban.
+- **Dónde no aparece:** en las preguntas del Pulse, en Resultados, en Referencias y modelo (el modelo trata el acoso), en el asistente documental (deriva denuncias al canal, y Dot no puede presentarse como asistente conversacional) ni para celebrar que se ha terminado el Pulse. Las pruebas de `DotPrompt.test.tsx` lo comprueban.
 
 El prototipo estático anterior (`index.html`, `app.js`, `pulse.js`, `pulse-ui.js`) se ha retirado: conservaba el borrador del cuestionario con escala 1–5 y la aplicación React lo sustituye por completo, leyendo la definición compartida de [`shared/pulse/`](../shared/pulse/). Se puede consultar en el historial de Git.
 

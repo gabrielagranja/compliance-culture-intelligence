@@ -3,8 +3,10 @@ import {
   aggregated,
   dimensionLabel,
   questionText,
+  type DimensionResult,
   type GroupResult,
 } from "./pulseData";
+import { clientQuestions, modelFactorsForPulseDimension, questionForPulseDimension } from "./clientQuestions";
 
 const pct = (n: number) =>
   n.toLocaleString("es-ES", { maximumFractionDigits: 1 }) + " %";
@@ -26,13 +28,89 @@ const groups: GroupResult[] = [
   ...aggregated.areas,
 ];
 
+const published = (d: DimensionResult) => d.status === "published" && typeof d.strength_percent === "number";
+
+function QuestionSummary({ group, isArea }: { group: GroupResult; isArea: boolean }) {
+  return (
+    <div className="question-results">
+      <h3>Las tres preguntas</h3>
+      <div className="question-cards">
+        {clientQuestions.map((q) => (
+          <article key={q.id} className="question-card">
+            <p className="question-number">Pregunta {q.number}</p>
+            <h4>{q.title}</h4>
+            <ul className="dimension-list">
+              {q.pulse_dimensions.map((id) => {
+                const d = group.dimensions?.find((x) => x.id === id);
+                return (
+                  <li key={id}>
+                    <span>{dimensionLabel(id)}</span>
+                    {d && published(d) ? (
+                      <>
+                        <span className="bar" aria-hidden="true">
+                          <span style={{ width: `${d.strength_percent}%` }} />
+                        </span>
+                        <span>
+                          Fortaleza {pct(d.strength_percent!)}
+                          {isArea && typeof d.difference_points === "number" && ` · ${points(d.difference_points)} frente a la empresa`}
+                        </span>
+                      </>
+                    ) : (
+                      <span>Base insuficiente</span>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          </article>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function Priorities({ group }: { group: GroupResult }) {
+  const ranked = (group.dimensions ?? [])
+    .filter((d) => published(d) && typeof d.improvement_percent === "number")
+    .sort((a, b) => b.improvement_percent! - a.improvement_percent!)
+    .slice(0, 3);
+  if (!ranked.length) return null;
+  return (
+    <div className="priorities">
+      <h3>Para revisar primero</h3>
+      <p>
+        Las tres dimensiones con mayor oportunidad de mejora. Cuando sus preguntas miden una condición que el modelo
+        asocia a la exposición al acoso, se indica: son señales para la revisión profesional, no conclusiones.
+      </p>
+      <ol>
+        {ranked.map((d) => {
+          const question = questionForPulseDimension(d.id);
+          const links = modelFactorsForPulseDimension(d.id);
+          return (
+            <li key={d.id}>
+              <strong>{dimensionLabel(d.id)}</strong>: oportunidad de mejora {pct(d.improvement_percent!)}
+              {question && ` · Pregunta ${question.number} del cliente`}
+              {links.map((link) => (
+                <p key={link.factor} className="model-link">
+                  Respaldado por el modelo: «{link.factor}» se asocia al acoso ({link.pulse_questions.join(", ")}:{" "}
+                  {link.reading.charAt(0).toLowerCase() + link.reading.slice(1, -1)}).
+                </p>
+              ))}
+            </li>
+          );
+        })}
+      </ol>
+    </div>
+  );
+}
+
 export default function Results() {
   const [id, select] = useState("all");
   const group = groups.find((g) => g.id === id);
   const isArea = id !== "all";
   return (
     <section>
-      <h2>Indicadores de cultura ética</h2>
+      <h2>Resultados de la empresa de demostración</h2>
       <p>
         Fuente: Pulse {aggregated.questionnaire_version} con respuestas
         simuladas · Áreas y plantilla ficticias · Sin periodo real. Las
@@ -73,6 +151,9 @@ export default function Results() {
             Estos dos criterios están pendientes de confirmación del cliente.
             {isArea && " Cada área se compara con la empresa, sin rankings."}
           </p>
+          <QuestionSummary group={group} isArea={isArea} />
+          <Priorities group={group} />
+          <h3>Detalle por dimensión y pregunta</h3>
           {group.dimensions?.map((d) => (
             <details key={d.id}>
               <summary>

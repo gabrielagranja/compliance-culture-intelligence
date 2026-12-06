@@ -6,6 +6,9 @@ import { isAvailable, ofSource, panel, spainVsEurope, type PanelData, type Sourc
 
 afterEach(cleanup);
 
+const OSH_TABLE = /Respuestas favorables por indicador/;
+const oshTable = () => screen.getByRole("table", { name: OSH_TABLE });
+
 const withSource = (id: string, change: Partial<SourceSheet>, keepIndicators = false): PanelData => ({
   ...panel,
   sources: panel.sources.map((s) => (s.source_id === id ? { ...s, ...change } : s)),
@@ -41,7 +44,7 @@ test("compara España y la UE-27 por pares de la misma pregunta", () => {
   const pairs = spainVsEurope(ofSource(panel, "osh_pulse_2025"));
   expect(pairs.length).toBe(7);
   render(<PublicIndicators />);
-  const rows = within(screen.getByRole("table")).getAllByRole("row");
+  const rows = within(oshTable()).getAllByRole("row");
   expect(rows.length).toBe(pairs.length + 1);
 });
 
@@ -49,7 +52,7 @@ test("fuente no aprobada: sin indicadores y con el motivo", () => {
   render(<PublicIndicators data={withSource("malaysia_sme_ethics", { status: "not_approved", evaluation_status: "candidate" })} />);
   expect(screen.getByText("Fuente no aprobada")).toBeTruthy();
   expect(screen.queryByText("Fortalezas más marcadas")).toBeNull();
-  expect(screen.getByRole("table")).toBeTruthy();
+  expect(oshTable()).toBeTruthy();
 });
 
 test("validación fallida: resumen de la validación en lugar de indicadores", () => {
@@ -57,7 +60,7 @@ test("validación fallida: resumen de la validación en lugar de indicadores", (
   render(<PublicIndicators data={withSource("osh_pulse_2025", { status: "validation_failed", validation })} />);
   expect(screen.getByText("La validación de los datos ha fallado")).toBeTruthy();
   expect(screen.getByText(/Columnas obligatorias ausentes: e2_2/)).toBeTruthy();
-  expect(screen.queryByRole("table")).toBeNull();
+  expect(screen.queryByRole("table", { name: OSH_TABLE })).toBeNull();
 });
 
 test("indicador sin respuestas válidas se muestra sin valor", () => {
@@ -69,7 +72,7 @@ test("indicador sin respuestas válidas se muestra sin valor", () => {
   };
   expect(data.indicators.filter(isAvailable).length).toBe(panel.indicators.length - 1);
   render(<PublicIndicators data={data} />);
-  expect(within(screen.getByRole("table")).getByText("Sin respuestas válidas")).toBeTruthy();
+  expect(within(oshTable()).getByText("Sin respuestas válidas")).toBeTruthy();
 });
 
 test("el modelo muestra la referencia sin modelo y los usos excluidos", () => {

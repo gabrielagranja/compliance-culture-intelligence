@@ -1,0 +1,55 @@
+{
+  "version": "2026-12-04",
+  "status": "Propuesta de trabajo pendiente de validar con Ethical Strategists",
+  "origin": "Necesidades críticas planteadas por Ethical Strategists (docs/session-notes/2026-12-03-necesidades-del-cliente-e-indicios.md)",
+  "questions": [
+    {
+      "id": "indicios",
+      "number": 1,
+      "title": "¿Hay indicios de posibles incumplimientos?",
+      "meaning": "Señales agregadas que el profesional de Compliance revisa y prioriza. No son conclusiones de incumplimiento ni juicios de conformidad.",
+      "pulse_dimensions": ["viabilidad", "sancionabilidad"],
+      "public_dimensions": ["indicios_incumplimiento", "viabilidad"],
+      "uses_model": true,
+      "gap": "Los datos públicos describen poblaciones, no a la empresa: los indicios de una organización concreta solo los dará el Pulse del piloto."
+    },
+    {
+      "id": "canales",
+      "number": 2,
+      "title": "¿Confían las personas en los canales para comunicar?",
+      "meaning": "Si las personas saben a quién acudir y se sienten seguras para plantear una preocupación a su responsable, a la Dirección o a Compliance.",
+      "pulse_dimensions": ["apoyo", "transparencia", "capacidad_discusion"],
+      "public_dimensions": ["confianza_canales"],
+      "uses_model": false,
+      "gap": "Ninguna fuente pública pregunta por el canal ético ni por la confianza en Compliance: solo lo medirá el Pulse del piloto."
+    },
+    {
+      "id": "coherencia",
+      "number": 3,
+      "title": "¿Actúa la empresa de forma coherente con sus valores?",
+      "meaning": "Si la plantilla percibe que la Dirección y los mandos actúan como piden actuar y que las expectativas son claras.",
+      "pulse_dimensions": ["claridad", "congruencia_direccion", "congruencia_mando"],
+      "public_dimensions": ["coherencia_valores", "marco_etico"],
+      "uses_model": false,
+      "gap": "La fuente de Malasia refleja la visión de propietarios-gerentes y contables, no la de la plantilla."
+    }
+  ],
+  "model_links": [
+    {
+      "factor": "Presión de tiempo o sobrecarga",
+      "pulse_questions": ["P05", "P06"],
+      "reading": "Objetivos alcanzables siguiendo las normas y tiempo y medios para hacer bien el trabajo."
+    },
+    {
+      "factor": "Comunicación o cooperación deficiente",
+      "pulse_questions": ["P09", "P10"],
+      "reading": "Hablar abiertamente de errores y dilemas y comodidad para plantear una preocupación."
+    },
+    {
+      "factor": "Falta de reconocimiento",
+      "pulse_questions": ["P12"],
+      "reading": "Reconocimiento de quien hace lo correcto, aunque le cueste."
+    }
+  ],
+  "model_factors_without_pulse_question": ["Violencia o abuso de terceros", "Falta de autonomía"]
+}

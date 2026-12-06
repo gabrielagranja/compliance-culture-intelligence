@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { factorsWithoutPulseQuestion, modelLinks, questionForPublicDimension } from "./clientQuestions";
 import {
   byDimension,
   isAvailable,
@@ -145,6 +146,7 @@ function Malaysia({ sheet, indicators }: { sheet: SourceSheet; indicators: Publi
         <details key={d.id}>
           <summary>
             {d.label} · {d.items.length} indicadores
+            <QuestionTag dimension={d.id} />
           </summary>
           {d.items.map((i) => (
             <p key={i.indicator_id} className="indicator">
@@ -163,8 +165,69 @@ function Malaysia({ sheet, indicators }: { sheet: SourceSheet; indicators: Publi
           ))}
         </details>
       ))}
+      {sheet.analysis && <Analysis analysis={sheet.analysis} />}
     </>
   );
+}
+
+const positionLabel: Record<string, string> = { "Owner-manager": "propietarios-gerentes", Accountant: "contables" };
+
+function Analysis({ analysis }: { analysis: NonNullable<SourceSheet["analysis"]> }) {
+  const gaps = analysis.position_gap;
+  const sample = Object.entries(analysis.sample)
+    .map(([k, n]) => `${n} ${positionLabel[k] ?? k}`)
+    .join(" y ");
+  return (
+    <div className="analysis">
+      <h4>Lo que revela el análisis exploratorio</h4>
+      <p>
+        <strong>La dirección ve la cultura ética mejor que quienes llevan las cuentas.</strong> En las tres dimensiones,
+        los propietarios-gerentes dan más respuestas favorables que los contables ({sample}). Es una brecha de
+        percepción conocida entre niveles: el Pulse del piloto permitirá comprobar si se repite entre la dirección y los
+        equipos.
+      </p>
+      <div className="table-scroll">
+        <table>
+          <caption>Respuestas favorables por puesto</caption>
+          <thead>
+            <tr>
+              <th scope="col">Dimensión</th>
+              <th scope="col">Gerentes</th>
+              <th scope="col">Contables</th>
+              <th scope="col">Diferencia</th>
+            </tr>
+          </thead>
+          <tbody>
+            {gaps.map((g) => (
+              <tr key={g.dimension}>
+                <th scope="row">{g.dimension}</th>
+                <td>{pct(g.owner_managers_percent)}</td>
+                <td>{pct(g.accountants_percent)}</td>
+                <td>{points(g.difference_points)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p>
+        <strong>Las escalas son fiables</strong>: alfa de Cronbach{" "}
+        {analysis.reliability.map((r) => dec(r.cronbach_alpha)).join(", ")} en las tres dimensiones (a partir de 0,70
+        se considera aceptable). Solo {analysis.straight_lining} personas respondieron igual a todos los ítems.
+      </p>
+      <p>
+        <strong>Sesgo de aquiescencia</strong>: las preguntas redactadas al revés (
+        {analysis.acquiescence.map((a) => a.item).join(", ")}) deberían contradecir al resto de su bloque, pero
+        reciben el mismo acuerdo (medias de {analysis.acquiescence.map((a) => dec(a.mean)).join(", ")} sobre 7) y se
+        correlacionan en positivo con él. Por eso no se usan como indicadores, y el Pulse pregunta por frecuencias y
+        situaciones concretas en lugar de pedir acuerdo.
+      </p>
+    </div>
+  );
+}
+
+function QuestionTag({ dimension }: { dimension: string }) {
+  const q = questionForPublicDimension(dimension);
+  return q ? <span className="tag">Pregunta {q.number}</span> : null;
 }
 
 function Cell({ i }: { i: PublicIndicator }) {
@@ -203,7 +266,9 @@ function Osh({ sheet, indicators }: { sheet: SourceSheet; indicators: PublicIndi
               <tr key={es.indicator_id}>
                 <th scope="row">
                   <span lang="en">{plain(es.question)}</span>
-                  <small>{es.dimension.label}</small>
+                  <small>
+                    {es.dimension.label} <QuestionTag dimension={es.dimension.id} />
+                  </small>
                 </th>
                 <Cell i={es} />
                 <Cell i={eu} />
@@ -293,17 +358,31 @@ function Model({ model }: { model: ModelSummary }) {
         ordenar factores en conjunto, no para valorar a nadie. En la submuestra española ({model.spain.n} casos,{" "}
         {model.spain.positives} con exposición) las cifras son orientativas.
       </p>
-      <h4>Factores más asociados (importancia por permutación)</h4>
+      <h4>Factores más asociados y cómo los mide el Pulse</h4>
+      <p>
+        Importancia por permutación: cuánto empeora el modelo si se desordena ese factor. Los factores que mide el Pulse
+        sirven para priorizar sus resultados (ver «Para revisar primero» en Resultados).
+      </p>
       <ol className="ranked">
-        {top.map((f) => (
-          <li key={f.factor}>
-            <Bar value={(f.importance / max) * 100} />
-            {f.factor}{" "}
-            <small>
-              (la PR-AUC baja {f.importance.toLocaleString("es-ES", { maximumFractionDigits: 3 })} al desordenarlo)
-            </small>
-          </li>
-        ))}
+        {top.map((f) => {
+          const link = modelLinks.find((l) => l.factor === f.factor);
+          return (
+            <li key={f.factor}>
+              <Bar value={(f.importance / max) * 100} />
+              {f.factor}{" "}
+              <small>
+                (la PR-AUC baja {f.importance.toLocaleString("es-ES", { maximumFractionDigits: 3 })} al desordenarlo)
+              </small>
+              <small className="model-link">
+                {link
+                  ? `Lo mide el Pulse: ${link.pulse_questions.join(", ")} (${link.reading.charAt(0).toLowerCase() + link.reading.slice(1, -1)}).`
+                  : factorsWithoutPulseQuestion.includes(f.factor)
+                    ? "El Pulse no lo pregunta: queda como referencia para el piloto."
+                    : "Variable de contexto; no se usa para priorizar el Pulse."}
+              </small>
+            </li>
+          );
+        })}
       </ol>
       <p>
         Equidad:{" "}
@@ -343,8 +422,11 @@ export default function PublicIndicators({
 }) {
   return (
     <section className="public-indicators">
-      <h2>Cada fuente, en su contexto</h2>
-      <p>{data.note}</p>
+      <h2>Referencias públicas y evidencia</h2>
+      <p>
+        {data.note} Sirven para comparar los resultados del Pulse y para decidir qué revisar primero. Las etiquetas
+        «Pregunta 1, 2 y 3» indican a qué pregunta de Ethical Strategists responde cada bloque.
+      </p>
       <Source data={data} id={MALAYSIA} eyebrow="01 / Cultura ética" title="Pymes de Malasia: percepción de propietarios-gerentes y contables">
         {(sheet, indicators) => <Malaysia sheet={sheet} indicators={indicators} />}
       </Source>
