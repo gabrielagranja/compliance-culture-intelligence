@@ -7,7 +7,7 @@
 | Elemento | Situación |
 | --- | --- |
 | Logotipo de Ethical Strategists | Se conserva. Arte final pendiente; autorización de publicación pendiente |
-| Dot | Se conserva como mascota. Su uso como identidad del Copilot está en exploración |
+| Dot | Se conserva como mascota de Ethical Strategists. El Copilot usa una identidad neutra hasta que se confirme la autorización de marca (decisión del 6-12-2026) |
 | Paleta corporativa | Se conserva (`frontend/tokens.css`) |
 | Resto del blueprint v0.2 (tipografía, composición, componentes, patrones de pantalla) | No vinculante; se puede rediseñar |
 

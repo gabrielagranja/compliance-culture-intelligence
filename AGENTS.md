@@ -34,4 +34,4 @@ Este archivo es la fuente única de instrucciones para agentes de IA. `CLAUDE.md
 
 ## Herramientas
 
-Las skills de OpenSpec viven en `.agents/skills/`, generadas por `openspec` (su versionado está pendiente de aprobación). No crees copias en otras carpetas de configuración.
+Las skills de OpenSpec viven versionadas en `.agents/skills/` y se regeneran con `openspec update`. No crees copias en otras carpetas de configuración ni versiones cachés, configuraciones personales o secretos.

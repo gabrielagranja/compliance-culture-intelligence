@@ -4,7 +4,7 @@ Cada incremento termina integrado, probado y demostrable. Requisitos previos: `h
 
 ## 1. Empresa 1 con una campaña, de extremo a extremo
 
-- [ ] 1.1 Aprobar el stack de backend (ADR 0005).
+- [x] 1.1 Aprobar el stack de backend (ADR 0005).
 - [ ] 1.2 Definir el esquema y el escenario versionado; ampliar el generador del Pulse a empresa y campaña; verificar determinismo, totales y ausencia de relación entre respuestas y usuarios.
 - [ ] 1.3 Crear la API con identidad de demo, roles y aislamiento; verificar la batería de aislamiento con la Empresa 2.
 - [ ] 1.4 Exponer los resultados de una campaña; verificar que coinciden con el cálculo actual.

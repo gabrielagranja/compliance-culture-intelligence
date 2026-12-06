@@ -12,7 +12,7 @@ El proyecto tiene un ETL de fuentes públicas, un modelo entrenado con OSH Pulse
 | Dominios de datos | Público, sintético del piloto y privado de clientes, separados por origen | ADR 0002 (aceptada) |
 | Ejecución | Incrementos verticales sin congelar el alcance; Foundry y Azure fuera del MVP | ADR 0003 (aceptada) |
 | Privacidad | Reglas centralizadas en el backend, umbrales sin cambios | ADR 0004 (aceptada) |
-| Stack de backend | Monolito modular con FastAPI, Pydantic, SQLAlchemy y SQLite migrable a PostgreSQL; Recharts en el frontend | ADR 0005 (**propuesta**) |
+| Stack de backend | Monolito modular con FastAPI, Pydantic, SQLAlchemy y SQLite migrable a PostgreSQL; Recharts en el frontend | ADR 0005 (aceptada; router mínimo y Alembic solo si hace falta) |
 | Frontend | Evolución incremental hacia una arquitectura respaldada por API | ADR 0006 (aceptada) |
 | Copilot | Extractivo como línea base y respaldo; generativo con evidencia verificable | ADR 0007 (aceptada) |
 | Identidad visual | Solo logotipo, Dot y paleta; el blueprint no es vinculante | ADR 0008 (aceptada) |
@@ -48,5 +48,4 @@ Datos públicos y modelo: ETL y panel actuales, sin cambios de arquitectura
 
 - Conjunto exacto de variables de segmentación (ratificación de Ethical Strategists).
 - Umbral definitivo de publicación (vigente: 5).
-- Stack de backend (ADR 0005).
 - Uso de Dot como identidad del Copilot frente a la restricción de uso vigente (`frontend/assets/manifest.json`).

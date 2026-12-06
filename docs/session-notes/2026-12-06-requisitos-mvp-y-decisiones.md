@@ -42,3 +42,16 @@ Se distinguen tres dominios de datos (públicos, sintéticos del piloto y privad
 - **Gabriela:**
   - aprobar el stack de backend (ADR 0005);
   - comprobar la PR #44 en GitHub.
+
+## Nota de resolución (6-12-2026, cierre de F1)
+
+Gabriela aprueba la consolidación F1 y decide:
+
+- ADR 0005 aceptado (FastAPI, Pydantic, SQLAlchemy, SQLite, Recharts, router mínimo y Alembic solo si hace falta), con dependencias introducidas de forma progresiva.
+- `blueprint/` se excluye en `.gitignore`; se versionan solo las skills compartidas de `.agents/skills/`.
+- Las versiones de Node y los nombres de jobs de CI no cambian hasta verificar compatibilidad y protección de ramas.
+- Dot sigue siendo la mascota de Ethical Strategists; el Copilot usa una identidad neutra hasta confirmar la autorización de marca.
+- Siguen pendientes de ratificación las variables demográficas, el umbral definitivo de publicación y la autorización de activos; no bloquean el desarrollo con datos sintéticos.
+- La prueba intermitente `test_server[415]` se registra (H27) y se investiga con una comprobación específica antes de corregirla.
+- La contradicción metodológica del manifiesto de Malasia se corrige con `add-source-integrity-check` y su regeneración.
+- Siguiente incremento: `harden-privacy-controls`.

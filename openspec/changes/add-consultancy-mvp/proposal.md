@@ -36,4 +36,4 @@ Fuera de alcance: Microsoft Foundry, Azure y la recogida de datos de empleados r
 
 ## Impact
 
-Nuevos módulos de backend (persistencia, privacidad, analítica, insights, API), dependencias pendientes de aprobación (ADR 0005), frontend con router y carga por API, y documentación. Los indicadores públicos estáticos y el cuestionario v2 se conservan.
+Nuevos módulos de backend (persistencia, privacidad, analítica, insights, API), dependencias aprobadas en el ADR 0005 e introducidas de forma progresiva, frontend con router y carga por API, y documentación. Los indicadores públicos estáticos y el cuestionario v2 se conservan.

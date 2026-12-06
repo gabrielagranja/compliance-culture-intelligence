@@ -54,7 +54,7 @@ Registro de los requisitos de Ethical Strategists para el MVP del ciclo de consu
 | H08 | Verificación y CI incompletos | README con las tres verificaciones; alineación de CI propuesta | Parcial (ver decisiones) | Sí |
 | H09 | PR #44 sin integrar | Estado remoto no verificable (repositorio privado, sin `gh` ni MCP) | Bloqueado | Sí |
 | H10 | Activos de marca en Git | `docs/design/autorizacion-activos-marca.md` | Pendiente de autorización | Sí |
-| H11 | `.agents/` sin seguimiento | Propuesta en `docs/design/autorizacion-activos-marca.md` y `AGENTS.md` | Pendiente de aprobación | No |
+| H11 | `.agents/` sin seguimiento | `.agents/skills/` versionado; `blueprint/` en `.gitignore` | Hecho | No |
 | H12 | Texto del LLM no verificado | `compliance-copilot`, ADR 0007 | Especificado | Sí |
 | H13 | Afirmación errónea sobre A10 | `docs/assistant/evaluacion-extractiva-v1.md` corregido | Hecho (F1) | Sí |
 | H14 | Temperatura 0 no aplicada en Claude ni OpenAI | Nota de cierre en el cambio archivado | Hecho (F1) | Sí |
@@ -64,9 +64,10 @@ Registro de los requisitos de Ethical Strategists para el MVP del ciclo de consu
 | H18 | Sin comprobación del hash evaluado | `add-source-integrity-check` | Especificado | Sí |
 | H20 | Indicadores públicos sin mínimo de grupo en el código | Decisión pendiente (no hay umbral aprobado para fuentes públicas) | Pendiente | No |
 | H21 | Participación de OSH con 28.204 respuestas junto a indicadores de España y la UE-27 | Corregir el texto en el panel | Pendiente (F3) | Sí |
-| H22 | API sin autenticación | `tenant-access-control`, ADR 0005 | Especificado | Sí |
+| H22 | API sin autenticación | `tenant-access-control`, ADR 0005 (aceptada) | Especificado | Sí |
 | H23 | Revisión en navegador real | `add-react-experience` tarea 2.4 | Pendiente (F3) | Sí |
 | H24 | Recuentos de comentarios bajo el mínimo | `privacy-controls` | Especificado | Sí |
 | H25 | Vulnerabilidades de herramientas de desarrollo | `docs/development-dependency-review.md` actualizado | Documentado | No |
 | H26 | Riesgo de plazo | ADR 0003, incrementos en `add-consultancy-mvp` | Seguimiento | Sí |
+| H27 | Prueba intermitente `test_server[415]` en Windows (`ConnectionAborted`, 1 de cada 3 ejecuciones aisladas) | Hipótesis sin confirmar: el servidor responde 413/415 sin leer el cuerpo. Confirmar con una prueba específica antes de corregir | En investigación | Sí |
 | P01–P06 | Deuda técnica menor (CLI, duplicación, EDA desactualizado, escrituras no atómicas, reglas de alcance, auditoría Python) | Después de la entrega | Registrado | No |
