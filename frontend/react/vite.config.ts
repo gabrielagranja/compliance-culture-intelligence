@@ -13,6 +13,8 @@ export default defineConfig({
       allow: ["../.."],
     },
     proxy: {
+      // Consultancy API (`uv run cci api`); listed first so it wins over /api.
+      "/api/v1": process.env.CCI_CONSULTANCY_API_TARGET ?? "http://127.0.0.1:8788",
       "/api": process.env.CCI_API_TARGET ?? "http://127.0.0.1:8787",
     },
   },

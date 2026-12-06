@@ -17,7 +17,7 @@
   - mantener el override de `cross-spawn`;
   - reevaluar cuando `skills` admita `tar` 8.
 - **Pendiente:** auditar las dependencias Python (no hay ningún auditor configurado).
-- **Dependencias añadidas con el [ADR 0005](adr/0005-stack-de-backend.md)** (6-12-2026, incremento 1 de `add-consultancy-mvp`), resueltas por `uv` para Python 3.11 y fijadas en `uv.lock`: `fastapi` 0.165.2 (con `starlette` 1.10.0 y `pydantic` 2.14.4, que ya llegaba por `anthropic`), `sqlalchemy` 2.1.10 y `uvicorn` 0.55.0; en desarrollo, `httpx` 0.29.0 para el cliente de pruebas. Sin auditor Python configurado, su revisión de advisories queda pendiente junto con el resto.
+- **Dependencias añadidas con el [ADR 0005](adr/0005-stack-de-backend.md)** (6-12-2026, incremento 1 de `add-consultancy-mvp`), resueltas por `uv` para Python 3.11 y fijadas en `uv.lock`: `fastapi` 0.165.2 (con `starlette` 1.10.0 y `pydantic` 2.14.4, que ya llegaba por `anthropic`), `sqlalchemy` 2.1.10 y `uvicorn` 0.55.0; en desarrollo, `httpx` 0.29.0 para el cliente de pruebas. En el frontend, `wouter` 3.13.0 (router mínimo, sin dependencias de ejecución adicionales; `peerDependencies` de React `>=16.8.0`); `npm audit --omit=dev` del frontend: 0 vulnerabilidades. Sin auditor Python configurado, su revisión de advisories queda pendiente junto con el resto.
 
 ## Resultado
 

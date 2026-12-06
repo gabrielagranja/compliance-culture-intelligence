@@ -1,0 +1,74 @@
+// @vitest-environment jsdom
+// Consultancy view loaded from the API (add-consultancy-mvp 1.5), with fixtures instead of the real dataset.
+import React from "react";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { cleanup, render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import App from "./App";
+import results from "./fixtures/campaign-results.json";
+
+const users = [
+  { id: "consultora", label: "Consultora de prueba", role: "consultor" },
+  { id: "empleado", label: "Persona empleada de prueba", role: "empleado" },
+];
+const routes: Record<string, (user: string | null) => [number, unknown]> = {
+  "/api/v1/demo-users": () => [200, users],
+  "/api/v1/companies": (user) => [200, user === "consultora" ? [{ id: "empresa-fixture", name: "Empresa de prueba", origin: "pulse_simulated" }] : []],
+  "/api/v1/companies/empresa-fixture/campaigns": (user) =>
+    user === "consultora" ? [200, [{ id: "2026-01", label: "Enero de 2026", questionnaire_version: "pulse-v2", status: "cerrada" }]] : [404, {}],
+  "/api/v1/companies/empresa-fixture/campaigns/2026-01/results": (user) => (user === "consultora" ? [200, results] : [404, {}]),
+};
+const calls: { url: string; user: string | null }[] = [];
+
+beforeEach(() => {
+  location.hash = "#/consultoria";
+  calls.length = 0;
+  vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
+    const user = (init?.headers as Record<string, string> | undefined)?.["X-Demo-User"] ?? null;
+    calls.push({ url, user });
+    const route = routes[url];
+    const [status, body] = route ? route(user) : [404, {}];
+    return new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
+  });
+});
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+  location.hash = "";
+});
+
+test("la consultora navega de su cartera a los resultados de una campaña servidos por la API", async () => {
+  const user = userEvent.setup();
+  render(<App />);
+  expect(screen.getByText(/no es un inicio de sesión/i)).toBeTruthy();
+  await user.selectOptions(await screen.findByLabelText("Identidad de demostración"), "consultora");
+  await user.click(await screen.findByRole("link", { name: "Campaña de enero de 2026" }));
+  expect(location.hash).toBe("#/consultoria/empresa-fixture/2026-01");
+  expect(await screen.findByRole("heading", { name: "Campaña de enero de 2026" })).toBeTruthy();
+  expect(screen.getByText(/Datos de prueba \(fixture\)/)).toBeTruthy();
+  await user.selectOptions(screen.getByLabelText("Población del indicador"), "fixture-b");
+  expect(screen.getByRole("status").textContent).toContain("menos de 5 respuestas");
+  expect(screen.getByText(/menos de 10 personas en\s+plantilla/)).toBeTruthy();
+  const companyCalls = calls.filter((c) => c.url.startsWith("/api/v1/companies"));
+  expect(companyCalls.every((c) => c.user === "consultora")).toBe(true);
+  await user.click(screen.getByRole("link", { name: "Volver a las empresas" }));
+  expect(location.hash).toBe("#/consultoria");
+});
+
+test("una identidad sin acceso no ve datos y la denegación del servidor se muestra", async () => {
+  const user = userEvent.setup();
+  render(<App />);
+  await user.selectOptions(await screen.findByLabelText("Identidad de demostración"), "empleado");
+  expect((await screen.findByRole("status")).textContent).toContain("no tiene acceso a datos de ninguna empresa");
+  location.hash = "#/consultoria/empresa-fixture/2026-01";
+  expect((await screen.findByRole("alert")).textContent).toContain("no pertenece a tu empresa");
+  expect(screen.queryByText(/Fortaleza/)).toBeNull();
+});
+
+test("si la API no responde se indica cómo arrancarla", async () => {
+  vi.stubGlobal("fetch", async () => {
+    throw new TypeError("network");
+  });
+  render(<App />);
+  expect((await screen.findByRole("alert")).textContent).toContain("uv run cci api");
+});

@@ -3,6 +3,9 @@ import DotPrompt from "./DotPrompt";
 import Home from "./Home";
 import PublicIndicators from "./PublicIndicators";
 import Results from "./Results";
+import Consultancy from "./Consultancy";
+import { Router } from "wouter";
+import { useHashLocation } from "wouter/use-hash-location";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { answerValues, areas, DONT_KNOW, questionnaire } from "./pulseData";
 import logo from "../../assets/logos/wordmark-positive.png";
@@ -12,6 +15,7 @@ const views = [
   "resultados",
   "fuentes",
   "asistente",
+  "consultoria",
 ] as const;
 type View = (typeof views)[number];
 const labels = [
@@ -20,6 +24,7 @@ const labels = [
   "Resultados",
   "Referencias y modelo",
   "Asistente documental",
+  "Consultoría",
 ];
 const descriptions: Record<View, string> = {
   resumen:
@@ -32,20 +37,26 @@ const descriptions: Record<View, string> = {
     "Encuestas públicas para comparar, lo que revela su análisis y el modelo que ayuda a priorizar.",
   asistente:
     "Consulta las políticas con citas literales y observa qué ocurre cuando falta evidencia.",
+  consultoria:
+    "El ciclo de consultoría con datos sintéticos: la cartera de cada identidad y los resultados de cada campaña, calculados y protegidos en el servidor.",
 };
 const valid = (value: string | undefined) => answerValues.includes(value ?? "");
-function route(): View {
-  const value = location.hash.slice(1);
-  return views.includes(value as View) ? (value as View) : "resumen";
+// Hash routes: "#pulse" (older links) and "#/pulse" both resolve to "/pulse".
+function viewOf(path: string): View {
+  const first = path.split("/")[1] ?? "";
+  return views.includes(first as View) ? (first as View) : "resumen";
 }
 export default function App() {
-  const [view, setView] = useState<View>(route);
+  return (
+    <Router hook={useHashLocation}>
+      <Shell />
+    </Router>
+  );
+}
+function Shell() {
+  const [path] = useHashLocation();
+  const view = viewOf(path);
   const heading = useRef<HTMLHeadingElement>(null);
-  useEffect(() => {
-    const update = () => setView(route());
-    addEventListener("hashchange", update);
-    return () => removeEventListener("hashchange", update);
-  }, []);
   useEffect(() => {
     document.title =
       labels[views.indexOf(view)] + " · Compliance Culture Intelligence";
@@ -71,7 +82,7 @@ export default function App() {
         {views.map((v, i) => (
           <a
             key={v}
-            href={"#" + v}
+            href={"#/" + v}
             aria-current={view === v ? "page" : undefined}
           >
             <span aria-hidden="true" className="nav-index">
@@ -88,7 +99,7 @@ export default function App() {
         </p>
         <header className="page-heading">
           <p className="eyebrow">
-            Cuaderno de cultura ética · 0{views.indexOf(view) + 1} / 05
+            Cuaderno de cultura ética · 0{views.indexOf(view) + 1} / 0{views.length}
           </p>
           <h1 ref={heading} tabIndex={-1}>
             {labels[views.indexOf(view)]}
@@ -102,6 +113,7 @@ export default function App() {
         {view === "resultados" && <Results />}
         {view === "fuentes" && <PublicIndicators />}
         {view === "asistente" && <Assistant />}
+        {view === "consultoria" && <Consultancy />}
       </main>
       <footer className="site-footer">
         <div>

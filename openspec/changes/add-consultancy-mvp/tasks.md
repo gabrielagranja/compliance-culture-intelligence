@@ -8,11 +8,12 @@ Cada incremento termina integrado, probado y demostrable. Requisitos previos: `h
 - [x] 1.2 Definir el esquema y el escenario versionado; ampliar el generador del Pulse a empresa y campaña; verificar determinismo, totales y ausencia de relación entre respuestas y usuarios.
 - [x] 1.3 Crear la API con identidad de demo, roles y aislamiento; verificar la batería de aislamiento con la Empresa 2.
 - [x] 1.4 Exponer los resultados de una campaña; verificar que coinciden con el cálculo actual.
-- [ ] 1.5 Cargar el panel de la Empresa 1 desde la API con router; verificar con fixtures.
+- [x] 1.5 Cargar el panel de la Empresa 1 desde la API con router; verificar con fixtures.
 
 ### Notas del incremento 1
 
 - Módulos `src/cci/pilot.py` (esquema SQLAlchemy Core, generación y lectura) y `src/cci/api.py` (FastAPI, prefijo `/api/v1`, puerto 8788 para no chocar con el servidor documental en 8787).
+- Frontend: vista «Consultoría» con router mínimo (`wouter` 3.13.0 y rutas hash `#/consultoria/<empresa>/<campaña>`); reutiliza `Results` con los datos de la API y se prueba con fixtures, no con cifras del escenario.
 - El usuario corporativo recibe 403 en los resultados de campaña hasta que exista el flujo de publicación (incrementos 4 y 5).
 - Las variables de segmentación se generan como propuestas; el catálogo es de solo lectura y no hay filtros (tarea 3.1).
 
