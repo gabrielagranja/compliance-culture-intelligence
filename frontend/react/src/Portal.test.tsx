@@ -108,9 +108,10 @@ test("la empresa consulta en solo lectura lo publicado: resultados, evolución, 
   expect(within(second).getByText(/Sin plan de acción publicado/)).toBeTruthy();
   // No live data and no write controls.
   expect(calls.some((c) => c.url.includes("/results") || c.url.includes("/campaigns"))).toBe(false);
-  // The only control is the download of an approved report; no write controls.
+  // The only controls are the download of an approved report and the copilot question (it stores nothing).
   expect(screen.getAllByRole("button").map((b) => b.textContent)).toEqual([
     "Descargar informe de la campaña 2026-06, versión 2 (PDF)",
+    "Preguntar",
   ]);
 });
 

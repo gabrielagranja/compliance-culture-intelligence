@@ -102,6 +102,9 @@ def evaluate_case(assistant: Assistant, case: Case) -> dict[str, Any]:
         "correct": correct,
         "unsupported_answer": answered and case.expected == "abstain",
         "wrong_citation": answered and case.expected == "answer" and not correct,
+        "mode": reply.get("mode"),
+        "fallback_reason": reply.get("fallback_reason"),
+        "unsupported_claims": reply.get("fallback_details", []),
     }
 
 
@@ -117,6 +120,9 @@ def summarise(results: Sequence[dict[str, Any]]) -> dict[str, Any]:
         "answers_with_expected_citation_rate": rate(answer),
         "unsupported_answers": sum(r["unsupported_answer"] for r in results),
         "wrong_citations": sum(r["wrong_citation"] for r in results),
+        "generative_answers": sum(r.get("mode") == "generativo" for r in results),
+        "extractive_fallbacks": sum(r.get("mode") == "extractivo_respaldo" for r in results),
+        "unsupported_claims_caught": sum(len(r.get("unsupported_claims") or []) for r in results),
         "by_type": {t: rate([r for r in results if r["type"] == t]) for t in TYPES},
     }
 
@@ -200,19 +206,21 @@ def _markdown(report: dict[str, Any]) -> str:
         + (f" Modelo `{v['model']}` (digest `{(v.get('model_digest') or '—')[:12]}`), temperatura {v.get('temperature')}, semilla {v.get('seed')}."
            if v.get("model") else ""),
         "",
-        "| Conjunto | Casos | Aciertos | Abstenciones correctas | Respuestas con la cita esperada | Respuestas sin respaldo | Citas erróneas |",
-        "| --- | --- | --- | --- | --- | --- | --- |",
+        "| Conjunto | Casos | Aciertos | Abstenciones correctas | Respuestas con la cita esperada | Respuestas sin respaldo | Citas erróneas | Generativas | Respaldo extractivo | Afirmaciones no respaldadas detectadas |",
+        "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |",
     ]
     for name, label in (("all", "Total"), ("calibration", "Calibración"), ("reserved", "Reservados")):
         s = report["summary"][name]
         lines.append(
             f"| {label} | {s['cases']} | {s['correct']} | {_pct(s['correct_abstention_rate'])} | "
-            f"{_pct(s['answers_with_expected_citation_rate'])} | {s['unsupported_answers']} | {s['wrong_citations']} |"
+            f"{_pct(s['answers_with_expected_citation_rate'])} | {s['unsupported_answers']} | {s['wrong_citations']} | "
+            f"{s['generative_answers']} | {s['extractive_fallbacks']} | {s['unsupported_claims_caught']} |"
         )
     lines += ["", "| Caso | Tipo | Pregunta | Esperado | Resultado | Cita | Respuesta | Correcto | Reservado |",
               "| --- | --- | --- | --- | --- | --- | --- | --- | --- |"]
     for r in report["results"]:
-        outcome = r["status"] if r["status"] == "answered" else f"abstained ({r['scope_rule'] or r['category']})"
+        outcome = (f"answered ({r.get('mode')})" if r["status"] == "answered"
+                   else f"abstained ({r['scope_rule'] or r['category']})")
         answer = (r.get("answer") or "").replace("|", "/").replace("\n", " ")
         lines.append(
             f"| {r['id']} | {r['type']} | {r['question']} | {r['expected']} | {outcome} | "

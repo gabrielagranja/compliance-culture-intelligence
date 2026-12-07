@@ -173,9 +173,21 @@ Cada incremento termina integrado, probado y demostrable. Requisitos previos: `h
 
 ## 7. Compliance Intelligence Copilot
 
-- [ ] 7.1 Verificación de afirmaciones de la respuesta generativa y respaldo extractivo.
-- [ ] 7.2 Evaluación con Claude y GPT frente a la línea base (antes tarea 5.2 de `add-policy-assistant`).
-- [ ] 7.3 Consulta de resultados agregados publicados de la empresa del usuario.
+- [x] 7.1 Verificación de afirmaciones de la respuesta generativa y respaldo extractivo.
+- [x] 7.2 Evaluación del proveedor generativo frente a la línea base: Ollama local para la demo; Claude y GPT preparados por configuración, con su evaluación pendiente de credenciales autorizadas (antes tarea 5.2 de `add-policy-assistant`).
+- [x] 7.3 Consulta de resultados agregados publicados de la empresa del usuario.
+
+### Notas de las tareas 7.1 y 7.3
+
+- **7.1 Verificación de afirmaciones** (`cci.assistant.verify_claims`). Cada frase de una respuesta generada debe estar cubierta por las citas verificadas: al menos el 70 % de sus términos (raíces de cinco letras), ninguna cifra ausente de las citas y ninguna negación que las citas no contengan. Si falla, si las citas no son verificables o si el proveedor no responde, la respuesta pasa a `extractivo_respaldo`: la frase literal de la política, con el generador pedido y el motivo. Pruebas con modelo simulado: el caso A09 (afirmación apoyada en una cita de otra sección), cifra inventada, negación, paráfrasis respaldada, proveedor caído y modo extractivo. La evaluación de 18 casos registra el modo, el motivo y las afirmaciones detectadas.
+- **7.3 Copiloto contextual** (`cci.copilot`, `POST /api/v1/companies/{id}/copilot`, lector de la empresa). Las preguntas de resultados se responden **sin modelo**: los valores se copian de la instantánea publicada por Alejandro (modo `determinista`), con la campaña citada. Sin publicación responde «sin publicar»; un área protegida responde «grupo protegido» sin valores; una dimensión no publicada no recibe cifra. El resto de preguntas va al asistente de políticas con sus reglas de alcance (por ejemplo, las denuncias se derivan). El aislamiento entre empresas y el 404 del empleado se prueban. No guarda preguntas ni respuestas.
+- **Interfaz.** El portal (y su vista previa) incluye el panel del copiloto con la fuente (políticas o resultados publicados), el modo rotulado (determinista, extractivo, generativo verificado o respaldo extractivo) y las citas.
+- **Limitación.** Las preguntas de resultados no usan el modelo: es deliberado, para que ninguna cifra dependa de la generación.
+- **7.2 Evaluación frente a la línea base** (`docs/assistant/ollama-modelo-local.md` y `docs/assistant/comparacion-generadores.md`).
+  - **Modelo y ejecución.** `qwen2.5:7b-instruct` sustituye al 3B como modelo por defecto. Se ejecutó una vez cada evaluación existente.
+  - **Asistente.** 15 de 18 aciertos (la línea base logra 16), sin respuestas no respaldadas mostradas. La verificación de 7.1 detectó un error de fondo (el límite de regalos).
+  - **Hipótesis.** 5 de 18 afirmaciones aceptadas; cuatro atribuían causas de forma atenuada. La verificación se endureció con esos casos reales.
+  - **Claude y GPT.** Siguen preparados por configuración. Su evaluación queda **pendiente** de credenciales autorizadas, por decisión aprobada.
 
 ## 8. Experiencia de producto
 
@@ -186,4 +198,5 @@ Cada incremento termina integrado, probado y demostrable. Requisitos previos: `h
 
 - «Consultoría» → «Revisión de hallazgos y planes» (por campaña): importar las propuestas del motor, revisar cada hallazgo (estado con nota, observaciones, historial), pedir hipótesis al modelo (se muestran como borrador pendiente de revisión) y planificar acciones desde las recomendaciones aprobadas.
 - La interfaz ofrece a cada identidad solo lo que puede hacer, según `GET /me` (que ahora incluye los permisos): las colaboradoras proponen descartes y cancelaciones; Alejandro descarta, cancela, aprueba y publica. El servidor sigue comprobando cada acción y su mensaje de rechazo se muestra tal cual.
-- Pendiente de 8.1: el copiloto contextual (depende de 7.3), el rediseño por roles y la revisión en navegador real (8.2).
+- Copiloto contextual integrado en el portal (7.3).
+- Pendiente de 8.1: el rediseño por roles y la revisión en navegador real (8.2).

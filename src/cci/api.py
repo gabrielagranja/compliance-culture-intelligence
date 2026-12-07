@@ -35,6 +35,8 @@ from cci import hypotheses
 from cci.actions import ActionStore
 from cci.portal import PortalStore
 from cci.campaign_report import ReportStore
+from cci.assistant import Assistant, AssistantError
+from cci.copilot import Copilot
 from cci.privacy import PRIVACY_RULES, PrivacyRules
 from cci.segmentation import align_across_campaigns, crossing
 from cci.pulse import aggregate, load_questionnaire
@@ -174,6 +176,10 @@ class ActionApproval(BaseModel):
     note: str = ""
 
 
+class CopilotQuestion(BaseModel):
+    question: str = Field(min_length=1, max_length=600)
+
+
 class ResultsSelection(BaseModel):
     dimensions: list[str] = Field(min_length=1)
     include_areas: bool = False
@@ -181,7 +187,8 @@ class ResultsSelection(BaseModel):
     note: str = ""
 
 
-def create_app(database: Path, rules: PrivacyRules = PRIVACY_RULES, generator: Any = None, judge: Any = None) -> FastAPI:
+def create_app(database: Path, rules: PrivacyRules = PRIVACY_RULES, generator: Any = None, judge: Any = None,
+               copilot_generator: Any = None) -> FastAPI:
     """``generator`` (and optionally ``judge``) is a checked adapter of ``cci.llm`` for model
     hypotheses (task 4.3); without it the deterministic hypotheses of the engine are kept."""
     if not Path(database).is_file():
@@ -496,6 +503,17 @@ def create_app(database: Path, rules: PrivacyRules = PRIVACY_RULES, generator: A
         campaign_for(company_id, campaign_id, user)
         portal.withdraw_results(user.reviewer(), company_id, campaign_id)
         return {"company_id": company_id, "campaign_id": campaign_id, "published": False}
+
+    copilot = Copilot(Assistant.default(generator=copilot_generator))
+
+    @app.post(f"{API_PREFIX}/companies/{{company_id}}/copilot")
+    def ask_copilot(company_id: str, body: CopilotQuestion, user: Reader) -> dict[str, Any]:
+        """Copilot in the company context (7.3): policies plus the company's published results, nothing else.
+        Questions and answers are not stored or logged."""
+        try:
+            return copilot.ask(body.question, portal.published_results(company_id))
+        except AssistantError as error:
+            raise HTTPException(422, str(error)) from error
 
     @app.get(f"{API_PREFIX}/companies/{{company_id}}/portal")
     def corporate_portal(company_id: str, user: Reader) -> dict[str, Any]:

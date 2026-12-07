@@ -3,6 +3,7 @@ import { Link, Route, Switch, useParams } from "wouter";
 import Results from "./Results";
 import Portal from "./Portal";
 import Review from "./Review";
+import CopilotPanel from "./CopilotPanel";
 // Recharts is only downloaded when the comparison is opened.
 const Evolution = lazy(() => import("./Evolution"));
 import {
@@ -137,6 +138,7 @@ function PortalView({ user }: { user: DemoUser }) {
       <Status load={portal}>
         {(data: PortalContent) => <Portal data={data} preview={user.role === "consultor"} user={user.id} />}
       </Status>
+      <CopilotPanel user={user.id} company={company} />
     </>
   );
 }

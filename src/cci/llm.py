@@ -20,7 +20,10 @@ Providers:
 
 - ``OllamaGenerator`` (this module): local model, nothing leaves the computer.
   ``CCI_OLLAMA_URL`` (default http://127.0.0.1:11434), ``CCI_OLLAMA_MODEL``
-  (default qwen2.5:3b-instruct).
+  (default qwen2.5:7b-instruct, chosen in December 2026 for a 16 GB laptop
+  without a dedicated GPU; see ``docs/assistant/ollama-modelo-local.md``),
+  ``CCI_OLLAMA_TIMEOUT`` (seconds, default 600: CPU inference is slow) and
+  ``CCI_OLLAMA_NUM_CTX`` (context window, default 8192).
 - ``ClaudeGenerator`` (``cci.llm_claude``): Anthropic API, ``ANTHROPIC_API_KEY``.
 - ``OpenAIGenerator`` (``cci.llm_openai``): OpenAI API, ``OPENAI_API_KEY`` and
   ``CCI_OPENAI_MODEL``.
@@ -158,7 +161,12 @@ class SentenceSelectionGenerator:
 ENV_URL = "CCI_OLLAMA_URL"
 ENV_MODEL = "CCI_OLLAMA_MODEL"
 DEFAULT_URL = "http://127.0.0.1:11434"
-DEFAULT_MODEL = "qwen2.5:3b-instruct"
+ENV_TIMEOUT = "CCI_OLLAMA_TIMEOUT"
+ENV_NUM_CTX = "CCI_OLLAMA_NUM_CTX"
+DEFAULT_MODEL = "qwen2.5:7b-instruct"
+DEFAULT_TIMEOUT = 600.0
+DEFAULT_NUM_CTX = 8192
+KEEP_ALIVE = "30m"  # keep the model loaded between calls: loading it on a CPU takes seconds
 
 PostJson = Callable[[str, dict[str, Any] | None, float], dict[str, Any]]
 
@@ -180,11 +188,12 @@ def _request(url: str, payload: dict[str, Any] | None, timeout: float) -> dict[s
 class OllamaGenerator(SentenceSelectionGenerator):
     """Local model served by Ollama, with structured output. Nothing leaves the computer."""
 
-    def __init__(self, model: str | None = None, url: str | None = None, timeout: float = 180.0,
-                 post: PostJson | None = None) -> None:
+    def __init__(self, model: str | None = None, url: str | None = None, timeout: float | None = None,
+                 post: PostJson | None = None, num_ctx: int | None = None) -> None:
         self.model = model or os.environ.get(ENV_MODEL) or DEFAULT_MODEL
         self.url = (url or os.environ.get(ENV_URL) or DEFAULT_URL).rstrip("/")
-        self.timeout = timeout
+        self.timeout = timeout or float(os.environ.get(ENV_TIMEOUT) or DEFAULT_TIMEOUT)
+        self.num_ctx = num_ctx or int(os.environ.get(ENV_NUM_CTX) or DEFAULT_NUM_CTX)
         self._post = post or _request
         self.name = f"ollama:{self.model}"
         self.digest: str | None = None
@@ -201,14 +210,15 @@ class OllamaGenerator(SentenceSelectionGenerator):
 
     def version_info(self) -> dict[str, Any]:
         return {"generator": self.name, "model": self.model, "model_digest": self.digest,
-                "temperature": 0, "seed": SEED}
+                "temperature": 0, "seed": SEED, "num_ctx": self.num_ctx}
 
     def complete_json(self, system: str, user: str, schema: dict[str, Any], name: str) -> Completion:
         payload = {
             "model": self.model,
             "stream": False,
             "format": schema,
-            "options": {"temperature": 0, "seed": SEED},
+            "options": {"temperature": 0, "seed": SEED, "num_ctx": self.num_ctx},
+            "keep_alive": KEEP_ALIVE,
             "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
         }
         start = time.perf_counter()

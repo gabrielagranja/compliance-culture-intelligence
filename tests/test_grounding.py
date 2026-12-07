@@ -92,6 +92,11 @@ def test_grounded_hypothesis_is_accepted(context):
      ["pulse:empresa-x:c2:empresa:P05"], "compara"),
     ("Podría ser que la presión de tiempo sea mayor en la viabilidad (P05).",
      ["pulse:empresa-x:c2:empresa:P05", "publico:es_no_time_pressure"], "compara"),
+    # Found in the six-case run with qwen2.5:7b: subjunctive and passive causal links.
+    ("Es posible que la mejora en la viabilidad (P05) se deba a una campaña de comunicación.",
+     ["cambio:empresa-x:c1..c2:empresa:P05"], "causas"),
+    ("Es posible que la viabilidad (P05) haya sido afectada por la reciente campaña.",
+     ["cambio:empresa-x:c1..c2:empresa:P05"], "causas"),
 ])
 def test_unfounded_claims_are_rejected(context, text, cited, reason):
     aliases = [c if c.startswith("E") else _alias(context, c) for c in cited]

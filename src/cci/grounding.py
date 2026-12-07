@@ -60,7 +60,8 @@ PREDICTIVE = re.compile(
 # claim even when hedged; a hypothesis names a situation to contrast, not the reason for a value.
 EXPLANATORY = re.compile(
     r"\b(explica|explican|explicar|explicaría|explicarían|explicando|se traduce\w*|da lugar a|dan lugar a|"
-    r"conduce a|conducen a|a causa de|por culpa de|como consecuencia|como resultado de|es la razón|el motivo de|origina\w*)\b",
+    r"conduce a|conducen a|a causa de|por culpa de|como consecuencia|como resultado de|es la razón|el motivo de|origina\w*|se deba a|se deban a|deberse a|"
+    r"(?:ha|haya|han|hayan) sido afectad[oa]s? por|afectad[oa]s? por|influid[oa]s? por|influenciad[oa]s? por)\b",
     re.IGNORECASE,
 )
 # The Pulse and public studies measure different populations with different instruments: no comparison.

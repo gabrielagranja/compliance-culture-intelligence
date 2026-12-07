@@ -1,9 +1,18 @@
 """Documentary assistant over sample policies (OpenSpec change ``add-policy-assistant``).
 
 Flow for each question: scope control -> retrieval (BM25 over policy sections)
--> evidence threshold -> generation -> citation verification. Every answer
-cites the policy, version and section, with a literal quote that is checked
-against the section text; otherwise the assistant abstains.
+-> evidence threshold -> generation -> citation verification -> claim
+verification. Every answer cites the policy, version and section, with a
+literal quote that is checked against the section text; otherwise the
+assistant abstains.
+
+Claim verification (``add-consultancy-mvp`` task 7.1): a literal quote does not
+guarantee that the model's own wording says what the quote says (case A09). So
+every sentence of a generated answer must be covered by the quotes it cites:
+most of its content words, every number and any negation. When the provider
+fails, the quotes cannot be verified or a claim is not covered, the extractive
+baseline answers instead over the same evidence and the reply says so
+(``mode``: ``generativo``, ``extractivo`` or ``extractivo_respaldo``).
 
 The output follows the frontend contract (``frontend/react/src/documental.ts``):
 ``{"status": "answered", "answer", "citations": [{"section", "quote", ...}]}`` or
@@ -282,6 +291,13 @@ class ExtractiveGenerator:
 
 
 MIN_QUOTE_LENGTH = 20
+# Share of a generated sentence's content words that the cited quotes must contain. Fixed
+# before the evaluation of December 2026 and not tuned on it: lowering it would accept more
+# paraphrases at the price of unsupported claims.
+MIN_CLAIM_COVERAGE = 0.7
+NUMBER = re.compile(r"\d+(?:[.,]\d+)?")
+NEGATIONS = ("no", "nunca", "jamas", "ningun", "ninguna", "ninguno", "tampoco", "prohibido", "prohibida", "prohibe",
+             "nadie", "nada")
 
 
 def _comparable_quote(quote: str) -> str:
@@ -303,6 +319,34 @@ def verify_citations(draft: Draft, evidence: Sequence[Section]) -> bool:
         if comparable not in section.text:
             return False
     return True
+
+
+def _negated(text: str) -> bool:
+    words = re.findall(r"[a-z]+", normalise(text))
+    return any(w in NEGATIONS or w.startswith("prohib") for w in words)
+
+
+def verify_claims(answer: str, quotes: Sequence[str]) -> list[str]:
+    """Reasons why the generated ``answer`` says more than its ``quotes``; empty when every sentence is covered."""
+    stems = lambda text: {t[:5] for t in tokens(text)}  # noqa: E731 - conjugations share five letters (anotan/anotarse)
+    support = stems(" ".join(quotes))
+    support_numbers = {n.replace(",", ".") for n in NUMBER.findall(" ".join(quotes))}
+    negated_support = any(_negated(q) for q in quotes)
+    reasons = []
+    for claim in sentences(answer) or [answer]:
+        words = stems(claim)
+        if not words:
+            continue
+        coverage = len(words & support) / len(words)
+        if coverage < MIN_CLAIM_COVERAGE:
+            missing = ", ".join(sorted(words - support)[:5])
+            reasons.append(f"«{claim}» no está respaldada por las citas ({coverage:.0%}; falta: {missing})")
+        numbers = {n.replace(",", ".") for n in NUMBER.findall(claim)} - support_numbers
+        if numbers:
+            reasons.append(f"«{claim}» incluye cifras que no están en las citas: {', '.join(sorted(numbers))}")
+        if _negated(claim) and not negated_support:
+            reasons.append(f"«{claim}» niega algo que las citas no niegan")
+    return reasons
 
 
 # --- assistant -------------------------------------------------------------------------------------
@@ -360,11 +404,26 @@ class Assistant:
             return self._abstain(NO_EVIDENCE, "sin_evidencia") | {"top_score": top_score}
 
         evidence = [section for section, _ in results]
-        draft = self.generator.generate(question, evidence)
+        extractive = isinstance(self.generator, ExtractiveGenerator)
+        from cci.llm import LLMError  # late import: cci.llm builds on this module
+
+        try:
+            draft = self.generator.generate(question, evidence)
+        except LLMError as error:
+            return self._fallback(question, evidence, top_score, f"proveedor no disponible: {error}")
         if draft.abstain:
             return self._abstain(draft.reason or NO_EVIDENCE, "sin_evidencia")
         if not verify_citations(draft, evidence):
-            return self._abstain(UNVERIFIABLE, "cita_no_verificable")
+            if extractive:
+                return self._abstain(UNVERIFIABLE, "cita_no_verificable")
+            return self._fallback(question, evidence, top_score, "citas no verificables")
+        if not extractive:
+            unsupported = verify_claims(draft.answer, [quote for _, quote in draft.citations])
+            if unsupported:
+                return self._fallback(question, evidence, top_score, "afirmaciones no respaldadas", unsupported)
+        return self._answer(draft, top_score, "extractivo" if extractive else "generativo", self.generator.name)
+
+    def _answer(self, draft: Draft, top_score: float, mode: str, generator: str, **extra: Any) -> dict[str, Any]:
         return {
             "status": "answered",
             "answer": draft.answer,
@@ -373,7 +432,18 @@ class Assistant:
                  "version": self.corpus.section(section_id).version, "quote": quote}
                 for section_id, quote in draft.citations
             ],
-            "generator": self.generator.name,
+            "generator": generator,
+            "mode": mode,
             "top_score": top_score,
             "corpus_version": self.corpus.version,
+            **extra,
         }
+
+    def _fallback(self, question: str, evidence: Sequence[Section], top_score: float, reason: str,
+                  details: Sequence[str] = ()) -> dict[str, Any]:
+        """The extractive baseline over the same evidence, saying why the model's answer is not shown."""
+        draft = ExtractiveGenerator().generate(question, evidence)
+        trace = {"requested_generator": self.generator.name, "fallback_reason": reason, "fallback_details": list(details)}
+        if draft.abstain or not verify_citations(draft, evidence):
+            return self._abstain(UNVERIFIABLE, "cita_no_verificable") | trace
+        return self._answer(draft, top_score, "extractivo_respaldo", ExtractiveGenerator.name, **trace)
