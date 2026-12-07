@@ -81,7 +81,16 @@ export type PortalAction = {
   status: string;
   recommendation: string;
 };
+export type ReportVersion = {
+  campaign_id: string;
+  version: number;
+  status: "borrador" | "aprobado";
+  sha256: string;
+  created_at: string;
+  approved_at: string | null;
+};
 export type PortalContent = {
+  reports: ReportVersion[];
   company: { id: string; name: string };
   results: PortalResults[];
   insights: PortalInsight[];
@@ -139,6 +148,22 @@ export async function apiPost<T>(path: string, user: string, body: unknown = {})
   }
   return data as T;
 }
+
+// Binary download with the demo identity header (a plain link cannot send it).
+export async function apiDownload(path: string, user: string, filename: string): Promise<void> {
+  const response = await fetch(API_PREFIX + path, { headers: { [DEMO_HEADER]: user } });
+  if (!response.ok) throw new ApiError(response.status, messages[response.status] ?? "La API ha devuelto un error.");
+  const url = URL.createObjectURL(await response.blob());
+  const link = Object.assign(document.createElement("a"), { href: url, download: filename });
+  document.body.append(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
+}
+
+export const reportPath = (c: string, k: string, v: number) =>
+  `/companies/${encodeURIComponent(c)}/campaigns/${encodeURIComponent(k)}/reports/${v}/pdf`;
+export const reportFile = (c: string, k: string, v: number) => `informe-${c}-${k}-v${v}.pdf`;
 
 export type Me = DemoUser & { company_id: string | null; permissions: string[] };
 export type Origin = "motor_estadistico" | "manual" | "llm";
@@ -216,6 +241,11 @@ export const review = {
   approveAction: (user: string, c: string, action: number, revision: number) =>
     apiPost(`${company(c)}/actions/${action}/approve`, user, { revision }),
   publishAction: (user: string, c: string, action: number) => apiPost(`${company(c)}/actions/${action}/publish`, user),
+  reports: (user: string, c: string) => apiGet<ReportVersion[]>(`${company(c)}/reports`, user),
+  createReport: (user: string, c: string, k: string) =>
+    apiPost<{ version: number }>(`${company(c)}/campaigns/${encodeURIComponent(k)}/reports`, user),
+  approveReport: (user: string, c: string, k: string, v: number) =>
+    apiPost(`${company(c)}/campaigns/${encodeURIComponent(k)}/reports/${v}/approve`, user),
 };
 
 export const api = {

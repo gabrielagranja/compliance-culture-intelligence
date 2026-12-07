@@ -160,7 +160,7 @@ def test_portal_is_read_only_for_the_company(client):
     assert writes
     for route, method in writes:
         path = (route.replace("{company_id}", "empresa-1").replace("{campaign_id}", "2026-11")
-                .replace("{insight_id}", "1").replace("{action_id}", "1"))[len(API_PREFIX):]
+                .replace("{insight_id}", "1").replace("{action_id}", "1").replace("{version}", "1"))[len(API_PREFIX):]
         assert call(client, method, path, CORPORATE, {}).status_code == 403, (route, method)
     body = portal(client)
     assert body["read_only"] is True and body["company"]["id"] == "empresa-1"

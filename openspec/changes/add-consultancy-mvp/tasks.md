@@ -149,7 +149,14 @@ Cada incremento termina integrado, probado y demostrable. Requisitos previos: `h
 ## 5. Portal corporativo e informe
 
 - [x] 5.1 Portal con solo contenido publicado; verificar con pruebas de aislamiento y de publicación.
-- [ ] 5.2 Informe versionado descargable solo cuando está aprobado.
+- [x] 5.2 Informe versionado descargable solo cuando está aprobado.
+
+### Notas de la tarea 5.2
+
+- `cci.campaign_report` arma el informe de una campaña **solo** con las instantáneas del portal (resultados publicados, hallazgos publicados y sus planes publicados) y lo dibuja en PDF con matplotlib, que ya era dependencia.
+- La consultora genera borradores versionados; solo Alejandro los aprueba. La aprobación vuelve a dibujar el PDF con su fecha; el contenido no cambia. Se guarda el SHA-256 de cada PDF y todo queda en la auditoría.
+- La empresa lista y descarga solo versiones aprobadas: un borrador le responde 404. En la interfaz, la revisión de cada campaña incluye «Informe de la campaña» y el portal, «Informes aprobados».
+- Limitación: el PDF es un documento de texto sin gráficos ni identidad visual de marca (pendiente de los activos autorizados).
 
 ### Notas de la tarea 5.1
 

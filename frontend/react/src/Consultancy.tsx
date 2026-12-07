@@ -135,7 +135,7 @@ function PortalView({ user }: { user: DemoUser }) {
         <Link href="/consultoria">Volver a las empresas</Link>
       </p>
       <Status load={portal}>
-        {(data: PortalContent) => <Portal data={data} preview={user.role === "consultor"} />}
+        {(data: PortalContent) => <Portal data={data} preview={user.role === "consultor"} user={user.id} />}
       </Status>
     </>
   );
