@@ -5,7 +5,7 @@ Cada subcarpeta documenta una fuente con dos archivos versionados:
 - `evaluation.yaml`: evaluación de los cinco criterios (relevancia, acceso, licencia, diccionario de variables y calidad), con su evidencia, sus limitaciones y el estado `candidate`, `approved` o `rejected`. Solo una fuente `approved` puede producir indicadores.
 - `manifest.yaml`: contrato de columnas, reglas de exclusión, indicadores con sus valores favorables, denominador de participación si existe y limitaciones que acompañan a cada informe.
 
-Los microdatos no se guardan aquí. Se conservan en `raw/`, que está fuera del control de versiones, y el manifiesto registra el hash SHA-256 del archivo evaluado.
+Los microdatos no se guardan aquí. Se conservan en `raw/`, que está fuera del control de versiones, y la evaluación declara el SHA-256 del archivo revisado en `approved_file_sha256`; la carga falla con cualquier otro archivo.
 
 | Fuente | Estado | Uso |
 | --- | --- | --- |

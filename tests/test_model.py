@@ -259,9 +259,12 @@ def test_cli_train(tmp_path, capsys):
     config_path = tmp_path / "config.yaml"
     config_path.write_text(yaml.safe_dump(config), encoding="utf-8")
     evaluation = tmp_path / "evaluation.yaml"
-    from cci.evaluation import save_evaluation
+    from dataclasses import replace
 
-    save_evaluation(_evaluation(), evaluation)
+    from cci.evaluation import save_evaluation
+    from cci.ingest import sha256_file
+
+    save_evaluation(replace(_evaluation(), approved_file_sha256=sha256_file(data)), evaluation)
     args = ["train", "--config", str(config_path), "--manifest", str(MANIFEST), "--data", str(data),
             "--evaluation", str(evaluation), "--data-root", str(tmp_path / "data"), "--out", str(tmp_path / "runs")]
     assert main(args) == 0

@@ -61,7 +61,7 @@ Registro de los requisitos de Ethical Strategists para el MVP del ciclo de consu
 | H15 | Calibración del modelo | `improve-model-evaluation-reporting`; documentado en `docs/model/` | Documentado; implementación pendiente | Sí |
 | H16 | España y subgrupos con muestra insuficiente | Igual que H15 | Documentado; implementación pendiente | Sí |
 | H17 | `selection_metric` muerto; prevalencia ponderada | Nota de cierre en el cambio archivado | Hecho (F1) | No |
-| H18 | Sin comprobación del hash evaluado | `add-source-integrity-check` | Especificado | Sí |
+| H18 | Sin comprobación del hash evaluado | `add-source-integrity-check`; con él se corrige la contradicción del manifiesto de Malasia (muestreo por conveniencia) y se regenera el panel | Implementado; pendiente de integrar | Sí |
 | H20 | Indicadores públicos sin mínimo de grupo en el código | Decisión pendiente (no hay umbral aprobado para fuentes públicas) | Pendiente | No |
 | H21 | Participación de OSH con 28.204 respuestas junto a indicadores de España y la UE-27 | Corregir el texto en el panel | Pendiente (F3) | Sí |
 | H22 | API sin autenticación | `tenant-access-control`, ADR 0005 (aceptada) | Especificado | Sí |

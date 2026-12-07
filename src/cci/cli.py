@@ -26,7 +26,7 @@ import sys
 from pathlib import Path
 
 from cci.contract import load_contract
-from cci.evaluation import load_evaluation
+from cci.evaluation import IntegrityError, load_evaluation
 from cci.indicators import IndicatorError
 from cci.ingest import load_raw
 from cci.report import build_indicator_report, source_participation, write_indicator_report
@@ -36,10 +36,19 @@ from cci.validation import ValidationFailed, validate_csv
 
 
 def _load(args: argparse.Namespace) -> int:
-    result = load_raw(args.data, args.manifest, DataLayout(args.data_root), encoding=args.encoding)
+    evaluation = load_evaluation(args.evaluation)
+    result = load_raw(args.data, args.manifest, DataLayout(args.data_root), encoding=args.encoding, evaluation=evaluation)
     print(json.dumps(result.to_dict(), ensure_ascii=False, indent=2))
+    _print_integrity(evaluation, result.raw_sha256)
     print(f"Raw copy: {result.raw_path}")
     return 0
+
+
+def _print_integrity(evaluation, sha256: str) -> None:
+    if evaluation.approved_file_sha256:
+        print(f"Integrity: SHA-256 {sha256} matches the evaluated file.")
+    else:
+        print("Integrity: the evaluation declares no file hash (candidate source).")
 
 
 def _validate(args: argparse.Namespace) -> int:
@@ -58,7 +67,8 @@ def _validate(args: argparse.Namespace) -> int:
 def _indicator(args: argparse.Namespace) -> int:
     layout = DataLayout(args.data_root)
     evaluation = load_evaluation(args.evaluation)
-    load = load_raw(args.data, args.manifest, layout, encoding=args.encoding)
+    load = load_raw(args.data, args.manifest, layout, encoding=args.encoding, evaluation=evaluation)
+    _print_integrity(evaluation, load.raw_sha256)
     try:
         dataset = build_validated(load, layout, encoding=args.encoding)
     except ValidationFailed as exc:
@@ -124,7 +134,7 @@ def _train(args: argparse.Namespace) -> int:
     config = load_model_config(args.config)
     evaluation = load_evaluation(args.evaluation)
     layout = DataLayout(args.data_root)
-    load = load_raw(args.data, args.manifest, layout, encoding=args.encoding)
+    load = load_raw(args.data, args.manifest, layout, encoding=args.encoding, evaluation=evaluation)
     try:
         dataset = build_validated(load, layout, encoding=args.encoding)
         result = run_training(dataset, evaluation, config, args.out or DEFAULT_MODEL_ROOT)
@@ -230,6 +240,7 @@ def main(argv: list[str] | None = None) -> int:
     load = commands.add_parser("load", help="Store an immutable raw copy with its manifest.")
     load.add_argument("--manifest", type=Path, required=True)
     load.add_argument("--data", type=Path, required=True)
+    load.add_argument("--evaluation", type=Path, required=True, help="The file must be the one this evaluation reviewed")
     load.add_argument("--data-root", type=Path, default=DEFAULT_DATA_ROOT)
     load.add_argument("--encoding", default="utf-8")
     load.set_defaults(handler=_load)
@@ -313,7 +324,11 @@ def main(argv: list[str] | None = None) -> int:
     export.set_defaults(handler=_export_panel)
 
     args = parser.parse_args(argv)
-    return args.handler(args)
+    try:
+        return args.handler(args)
+    except IntegrityError as exc:
+        print(f"Integrity check failed, nothing was written: {exc}")
+        return 1
 
 
 if __name__ == "__main__":

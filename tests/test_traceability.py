@@ -3,7 +3,10 @@ import json
 import pytest
 
 from cci.cli import main
+from dataclasses import replace
+
 from cci.evaluation import CRITERIA, CandidateEvaluation, CriterionAssessment, save_evaluation
+from cci.ingest import sha256_file
 from cci.indicators import IndicatorError
 from cci.ingest import IngestError, load_raw, sha256_file
 from cci.manifest import load_manifest
@@ -208,7 +211,7 @@ def test_candidate_source_produces_no_report(setup):
 def test_cli_indicator_end_to_end(setup, tmp_path, capsys):
     data, manifest, layout = setup
     evaluation_path = tmp_path / "evaluation.yaml"
-    save_evaluation(_evaluation(), evaluation_path)
+    save_evaluation(replace(_evaluation(), approved_file_sha256=sha256_file(data)), evaluation_path)
     args = ["indicator", "--manifest", str(manifest), "--data", str(data),
             "--evaluation", str(evaluation_path), "--data-root", str(layout.root)]
     assert main(args) == 0
