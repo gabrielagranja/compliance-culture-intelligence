@@ -87,6 +87,7 @@ def make_handler(assistant: Assistant, log_stream=None) -> type[BaseHTTPRequestH
 
         # --- routes ----------------------------------------------------------------------
         def do_GET(self) -> None:  # noqa: N802 (stdlib naming)
+            self._discard_body()
             path = self.path.split("?", 1)[0]
             if path == HEALTH_PATH:
                 self._send(HTTPStatus.OK, {"status": "ok", "corpus_version": assistant.corpus.version,
@@ -98,6 +99,7 @@ def make_handler(assistant: Assistant, log_stream=None) -> type[BaseHTTPRequestH
 
         def do_POST(self) -> None:  # noqa: N802
             if self.path.split("?", 1)[0] != API_PATH:
+                self._discard_body()
                 self._error(HTTPStatus.NOT_FOUND, "Ruta no encontrada.")
                 return
             content_type = self.headers.get("Content-Type", "").split(";")[0].strip().lower()
@@ -132,6 +134,7 @@ def make_handler(assistant: Assistant, log_stream=None) -> type[BaseHTTPRequestH
             self._send(HTTPStatus.OK, public_reply(reply))
 
         def do_PUT(self) -> None:  # noqa: N802
+            self._discard_body()
             self._error(HTTPStatus.METHOD_NOT_ALLOWED, "Método no permitido.")
 
         do_DELETE = do_PATCH = do_PUT

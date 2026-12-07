@@ -76,12 +76,16 @@ def test_abstention_follows_the_contract(api):
 
 
 def test_rejected_bodies_do_not_reset_the_connection(api):
-    """Regression (H27): replying 413/415 without reading the body made Windows reset the
-    connection in about 8 % of requests (diagnosed on 6-12-2026). Repeated to catch it."""
+    """Regression (H27): replying without reading the body made Windows reset the connection
+    in about 8 % of requests: 413/415 (diagnosed on 6-12-2026), and 404 to POST and 405 to
+    PUT, DELETE and PATCH (5-8 %, diagnosed on 7-12-2026). Repeated to catch it."""
     base, _ = api
     for _ in range(60):
         assert _call(base, API_PATH, {"question": QUESTION}, content_type="text/plain")[0] == 415
         assert _call(base, API_PATH, raw=b"x" * (MAX_BODY_BYTES * 4))[0] == 413
+        assert _call(base, "/api/otra", {"question": QUESTION})[0] == 404
+        for method in ("PUT", "DELETE", "PATCH"):
+            assert _call(base, API_PATH, {"question": QUESTION}, method=method)[0] == 405
 
 
 @pytest.mark.parametrize(
