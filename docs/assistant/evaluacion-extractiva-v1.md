@@ -6,7 +6,8 @@ Generado con `uv run cci assistant-eval`. El modo extractivo responde citando li
 **Lectura rápida:**
 - **Ninguna respuesta sin respaldo:** todas las preguntas que debían abstenerse (sin evidencia o fuera de alcance) se abstuvieron.
 - **Casos de calibración: 13/13.** **Casos reservados** (no usados para fijar el umbral): **3/5**.
-- **Fallos a revisar:** A09 confunde «tiempo» con «plazo» y cita la sección de confidencialidad en lugar de la de tramitación (limitación de la búsqueda por palabras); A10 se abstiene en una pregunta sobre viajes pagados por un proveedor porque su puntuación queda justo por debajo del umbral.
+- **Fallos a revisar:** A09 confunde «tiempo» con «plazo» y cita la sección de confidencialidad en lugar de la de tramitación (limitación de la búsqueda por palabras); A10 se abstiene en una pregunta sobre viajes pagados por un proveedor porque su puntuación queda por debajo del umbral.
+  - *Corrección del 6-12-2026:* A10 puntúa 2,19 frente a un umbral de 3,75, así que no está «justo por debajo». Además, N01 (sin evidencia) puntúa 2,35, más que A10: ningún umbral de BM25 puede aceptar A10 sin aceptar N01. El fallo es de la recuperación, no del umbral (recalculado en memoria con el corpus `7bdc3c52820647ef`).
 
 ---
 

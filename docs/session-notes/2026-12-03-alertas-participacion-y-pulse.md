@@ -38,3 +38,7 @@ La interpretación más probable es un **sesgo de aquiescencia**: muchas persona
 - **Proyecto:** añadir la ficha de la fuente con las cifras de participación acordadas.
 - **Proyecto:** cuando se disponga del cuestionario, abrir el cambio OpenSpec del Pulse con las 12 preguntas, la escala de 1 a 4, «No lo sé» fuera de la base y el vocabulario de fortalezas y oportunidades de mejora.
 - **Opcional:** escribir a la autora de contacto del estudio para confirmar el tratamiento de las preguntas inversas.
+
+## Resolución posterior
+
+*Nota del 6-12-2026:* F2, G5 e I4 se retiraron de los indicadores, la ficha de la fuente muestra la participación acordada y el cuestionario Pulse v2 está implementado (`shared/pulse/questionnaire-v2.json`). Siguen pendientes la confirmación de «No lo sé» y la prueba previa.

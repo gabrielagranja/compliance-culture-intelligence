@@ -53,5 +53,6 @@ Cada pregunta tiene cuatro opciones, ordenadas de menos a más (valores internos
 
 - **Anonimato real:** el Pulse no va ligado a ningún token ni identificador personal. No se guardan correo, nombre ni dirección IP con las respuestas.
 - El área es el único dato de contexto.
+  > *Nota del 6-12-2026:* requisito en evolución. Ethical Strategists confirma la necesidad de segmentar también por otras variables demográficas. El conjunto exacto está pendiente de ratificación y solo se usan variables propuestas en datos sintéticos ([requisitos del MVP](../product/requisitos-mvp.md), REQ-06).
 - Las opciones se muestran siempre de menos a más, con las mismas etiquetas en todas las preguntas de frecuencia.
 - Antes de cualquier uso real se hará una prueba previa con 5 o 6 personas. Si cambia algún texto, se mantiene la estructura (12 preguntas, 8 dimensiones, cuatro opciones más «No lo sé»).

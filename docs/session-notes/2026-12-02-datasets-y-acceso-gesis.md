@@ -37,3 +37,7 @@ La usuaria informó que los archivos de Rumanía y el CSV agregado de OSH Pulse 
 - **Gabriela:** registrar el resultado de esa consulta y contrastar la fuente elegida con su documentación y condiciones de uso.
 - **Proyecto:** completar la validación del cuestionario y las columnas, definir una variable objetivo apropiada para cualquier línea base de aprendizaje automático y documentar las limitaciones antes de entrenar.
 - **Proyecto:** revisar la respuesta de GESIS cuando llegue y actualizar el estado de OSH Pulse.
+
+## Resolución posterior
+
+*Nota del 6-12-2026:* la consulta al cliente se resolvió el 3-12-2026 ([decisión de datos](2026-12-03-decision-de-datos-del-cliente.md)) y el acceso a OSH Pulse en GESIS quedó documentado (disponibilidad 0) en `sources/osh_pulse_2025/evaluation.yaml`.

@@ -1,5 +1,5 @@
 # Experiment configuration: harassment factor model, version 1.
-# Change: openspec/changes/add-model-training
+# Change: openspec/specs/harassment-factor-model (archivado: openspec/changes/archive/2026-12-06-add-model-training)
 #
 # Task: binary classification of declared exposure to harassment or bullying (b1_3)
 # among employees of OSH Pulse 2025. Used only to identify associated working

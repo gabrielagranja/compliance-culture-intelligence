@@ -4,6 +4,20 @@
 **Base:** `dev` en `3801556ab13d5d7e4f1ec7a2f9b3e496160938ec`<br>
 **Alcance:** dependencias de `package-lock.json`; no incluye datos ni código del MVP.
 
+## Actualización del 6 de diciembre de 2026
+
+- **Corrección de la revisión anterior:** decía que el repositorio no tenía código de aplicación ni dependencias de ejecución. Desde entonces hay backend Python (`pyproject.toml`: pandas, scikit-learn, matplotlib, pyreadstat, pyyaml, anthropic y openai) y frontend React (`frontend/react/package.json`).
+- **`npm audit`, en la raíz:**
+  - todas las dependencias: 3 altas (`@fission-ai/openspec` → `skills` → `tar`) y 0 críticas;
+  - solo producción: 0.
+- **`npm audit`, en el frontend** (todas las dependencias y solo producción): 0.
+- **Exposición real:** solo se alcanza al instalar skills de OpenSpec desde contenido no confiable; ni el CI ni `npm run check` recorren esa ruta.
+- **Mitigación sin actualizaciones precipitadas:**
+  - no instalar skills de origen externo;
+  - mantener el override de `cross-spawn`;
+  - reevaluar cuando `skills` admita `tar` 8.
+- **Pendiente:** auditar las dependencias Python (no hay ningún auditor configurado), y añadir al registro las dependencias nuevas que se aprueben con el [ADR 0005](adr/0005-stack-de-backend.md).
+
 ## Resultado
 
 En la base, `npm ci` terminó correctamente y `npm audit --json` informó cuatro paquetes vulnerables a nivel de árbol: dos agregados como críticos y dos como altos. La causa crítica era `cross-spawn@7.0.6`; la ruta de `skills` llevaba a `tar@7.5.24` y a sus advisories altos y moderados.

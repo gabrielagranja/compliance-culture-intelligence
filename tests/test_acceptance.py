@@ -2,7 +2,7 @@
 
 From a source manifest and a public dataset to what the panel would show, through
 the command line as a person would run it, for every scenario in
-openspec/changes/add-survey-ingestion/specs/public-survey-ingestion/spec.md.
+openspec/specs/public-survey-ingestion/spec.md.
 """
 
 import json
