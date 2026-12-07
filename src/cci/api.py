@@ -70,6 +70,7 @@ class Me(BaseModel):
     label: str
     role: str
     company_id: str | None
+    permissions: list[str] = Field(default_factory=list)  # for the interface only; the server checks every action
     identity: str = "demo"
     notice: str = DEMO_NOTICE
 
@@ -262,7 +263,8 @@ def create_app(database: Path, rules: PrivacyRules = PRIVACY_RULES, generator: A
 
     @app.get(f"{API_PREFIX}/me", response_model=Me)
     def me(user: User) -> Me:
-        return Me(id=user.id, label=user.label, role=user.role, company_id=user.company_id)
+        return Me(id=user.id, label=user.label, role=user.role, company_id=user.company_id,
+                  permissions=sorted(user.permissions))
 
     @app.get(f"{API_PREFIX}/companies", response_model=list[CompanyOut])
     def list_companies(user: User) -> list[CompanyOut]:

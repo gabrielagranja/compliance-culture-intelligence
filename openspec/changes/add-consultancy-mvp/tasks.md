@@ -174,3 +174,9 @@ Cada incremento termina integrado, probado y demostrable. Requisitos previos: `h
 
 - [ ] 8.1 Arquitectura de información por roles y rediseño visual con logotipo, Dot y paleta.
 - [ ] 8.2 Revisión de accesibilidad WCAG 2.2 AA en navegador real.
+
+### Avance de 8.1: integración visual de la revisión y los planes
+
+- «Consultoría» → «Revisión de hallazgos y planes» (por campaña): importar las propuestas del motor, revisar cada hallazgo (estado con nota, observaciones, historial), pedir hipótesis al modelo (se muestran como borrador pendiente de revisión) y planificar acciones desde las recomendaciones aprobadas.
+- La interfaz ofrece a cada identidad solo lo que puede hacer, según `GET /me` (que ahora incluye los permisos): las colaboradoras proponen descartes y cancelaciones; Alejandro descarta, cancela, aprueba y publica. El servidor sigue comprobando cada acción y su mensaje de rechazo se muestra tal cual.
+- Pendiente de 8.1: el copiloto contextual (depende de 7.3), el rediseño por roles y la revisión en navegador real (8.2).

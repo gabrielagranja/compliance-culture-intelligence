@@ -120,6 +120,104 @@ export async function apiGet<T>(path: string, user?: string): Promise<T> {
   return (await response.json()) as T;
 }
 
+// Writes (review and action plans). The server decides; its refusal message is shown as is.
+export async function apiPost<T>(path: string, user: string, body: unknown = {}): Promise<T> {
+  let response: Response;
+  try {
+    response = await fetch(API_PREFIX + path, {
+      method: "POST",
+      headers: { [DEMO_HEADER]: user, Accept: "application/json", "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+  } catch {
+    throw new ApiError(0, "La API de consultoría no está disponible. Arráncala con «uv run cci api».");
+  }
+  const data = (await response.json().catch(() => ({}))) as { error?: unknown; reasons?: string[] };
+  if (!response.ok) {
+    const error = typeof data.error === "string" ? data.error : (messages[response.status] ?? "La API ha devuelto un error.");
+    throw new ApiError(response.status, data.reasons?.length ? `${error} ${data.reasons.join("; ")}` : error);
+  }
+  return data as T;
+}
+
+export type Me = DemoUser & { company_id: string | null; permissions: string[] };
+export type Origin = "motor_estadistico" | "manual" | "llm";
+export type InsightSummary = {
+  id: number;
+  status: string;
+  origin: Origin;
+  type: string;
+  title: string;
+  current_version: number;
+  approved_version: number | null;
+  published_version: number | null;
+};
+export type ActionPlan = {
+  id: number;
+  insight_id: number;
+  revision: number;
+  title: string;
+  owner: string;
+  priority: string;
+  due_date: string;
+  status: string;
+  recommendation: string;
+  overdue: boolean;
+  recommendation_current: boolean;
+  approved_revision: number | null;
+  published_revision: number | null;
+};
+export type InsightDetail = InsightSummary & {
+  content: {
+    title: string;
+    observation: string;
+    evidence: string[];
+    hypotheses: { text: string; origin: Origin }[];
+    limitations: string[];
+    recommendations: { text: string; origin: Origin }[];
+  };
+  versions: { version: number; change_kind: string; author: string; created_at: string; note: string }[];
+  comments: { id: number; author: string; created_at: string; text: string }[];
+  actions: ActionPlan[];
+};
+export type LlmRun = {
+  mode: "llm" | "determinista";
+  reason: string;
+  created_insight_id: number | null;
+  claims?: { text: string; accepted: boolean; reasons: string[] }[];
+};
+
+const company = (id: string) => `/companies/${encodeURIComponent(id)}`;
+
+export const review = {
+  me: (user: string) => apiGet<Me>("/me", user),
+  list: (user: string, c: string, k: string) =>
+    apiGet<InsightSummary[]>(`${company(c)}/campaigns/${encodeURIComponent(k)}/insights`, user),
+  import: (user: string, c: string, k: string) =>
+    apiPost<{ created: number[] }>(`${company(c)}/campaigns/${encodeURIComponent(k)}/insights/import`, user),
+  detail: (user: string, c: string, id: number) => apiGet<InsightDetail>(`${company(c)}/insights/${id}`, user),
+  status: (user: string, c: string, id: number, body: { status: string; base_version: number; note: string }) =>
+    apiPost(`${company(c)}/insights/${id}/status`, user, body),
+  comment: (user: string, c: string, id: number, text: string) =>
+    apiPost(`${company(c)}/insights/${id}/comments`, user, { text }),
+  approve: (user: string, c: string, id: number, version: number) =>
+    apiPost(`${company(c)}/insights/${id}/approve`, user, { version }),
+  publish: (user: string, c: string, id: number) => apiPost(`${company(c)}/insights/${id}/publish`, user),
+  withdraw: (user: string, c: string, id: number) => apiPost(`${company(c)}/insights/${id}/withdraw`, user),
+  llm: (user: string, c: string, id: number) => apiPost<LlmRun>(`${company(c)}/insights/${id}/llm-hypotheses`, user),
+  createAction: (
+    user: string,
+    c: string,
+    id: number,
+    body: { recommendation: number; title: string; owner: string; priority: string; due_date: string },
+  ) => apiPost(`${company(c)}/insights/${id}/actions`, user, body),
+  updateAction: (user: string, c: string, action: number, body: { base_revision: number; status: string; note: string }) =>
+    apiPost(`${company(c)}/actions/${action}/revisions`, user, body),
+  approveAction: (user: string, c: string, action: number, revision: number) =>
+    apiPost(`${company(c)}/actions/${action}/approve`, user, { revision }),
+  publishAction: (user: string, c: string, action: number) => apiPost(`${company(c)}/actions/${action}/publish`, user),
+};
+
 export const api = {
   demoUsers: () => apiGet<DemoUser[]>("/demo-users"),
   companies: (user: string) => apiGet<Company[]>("/companies", user),

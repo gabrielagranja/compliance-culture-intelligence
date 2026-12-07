@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useState, type ReactNode } from "react";
 import { Link, Route, Switch, useParams } from "wouter";
 import Results from "./Results";
 import Portal from "./Portal";
+import Review from "./Review";
 // Recharts is only downloaded when the comparison is opened.
 const Evolution = lazy(() => import("./Evolution"));
 import {
@@ -65,6 +66,8 @@ function CompanyCampaigns({ user, company }: { user: DemoUser; company: Company 
             {list.map((c) => (
               <li key={c.id}>
                 <Link href={`/consultoria/${company.id}/${c.id}`}>Campaña de {c.label.toLowerCase()}</Link>
+                {" · "}
+                <Link href={`/consultoria/${company.id}/${c.id}/revision`}>Revisión de hallazgos y planes</Link>
               </li>
             ))}
             {list.length > 1 && (
@@ -138,6 +141,18 @@ function PortalView({ user }: { user: DemoUser }) {
   );
 }
 
+function ReviewView({ user }: { user: string }) {
+  const { company = "", campaign = "" } = useParams<{ company: string; campaign: string }>();
+  return (
+    <>
+      <p>
+        <Link href="/consultoria">Volver a las empresas</Link>
+      </p>
+      <Review user={user} company={company} campaign={campaign} />
+    </>
+  );
+}
+
 function EvolutionView({ user }: { user: string }) {
   const { company = "" } = useParams<{ company: string }>();
   const evolution = useLoad(() => api.evolution(user, company), [user, company]);
@@ -186,6 +201,9 @@ export default function Consultancy() {
         <Switch>
           <Route path="/consultoria/:company/portal">
             <PortalView user={selected} />
+          </Route>
+          <Route path="/consultoria/:company/:campaign/revision">
+            <ReviewView user={user} />
           </Route>
           <Route path="/consultoria/:company/evolucion">
             <EvolutionView user={user} />

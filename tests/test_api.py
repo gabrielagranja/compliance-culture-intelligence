@@ -60,6 +60,7 @@ def test_identity_is_required_and_declared_as_demo(client):
     response = get(client, "/me", "corporativo-e1")
     assert response.json()["identity"] == "demo" and "no es autenticación" in response.json()["notice"]
     assert response.headers["X-Demo-Identity"] == "true" and response.headers["Cache-Control"] == "no-store"
+    assert response.json()["permissions"] == [] and get(client, "/me", "alejandro").json()["permissions"] == ["aprobar", "publicar"]
 
 
 @pytest.mark.parametrize("user", USERS)

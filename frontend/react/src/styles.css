@@ -755,3 +755,42 @@ h2,
 .portal-block h4 {
   margin-bottom: 0.25rem;
 }
+
+/* Review of insights and action plans. */
+.review-panel {
+  margin: 1.5rem 0;
+  padding: 1rem 1.25rem;
+  background: var(--white);
+  border: 1px solid var(--border);
+  border-top: 3px solid var(--green);
+  border-radius: var(--radius);
+}
+.review-panel form,
+.review-action form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  align-items: end;
+  margin: 0.5rem 0;
+}
+.review-panel label {
+  display: flex;
+  flex-direction: column;
+}
+.review-action {
+  margin: 0.75rem 0;
+}
+.badge-warning {
+  color: var(--warning-text);
+  font-weight: 600;
+}
+.link-button {
+  background: none;
+  border: 0;
+  padding: 0;
+  color: var(--navy);
+  text-decoration: underline;
+  cursor: pointer;
+  font: inherit;
+  text-align: left;
+}
