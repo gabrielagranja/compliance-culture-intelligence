@@ -27,7 +27,8 @@ from sqlalchemy import Engine, select
 
 from cci import pilot
 from cci.analytics import campaign_evolution
-from cci.privacy import PRIVACY_RULES
+from cci.privacy import PRIVACY_RULES, PrivacyRules
+from cci.segmentation import align_across_campaigns, crossing
 from cci.pulse import aggregate, load_questionnaire
 
 API_PREFIX = "/api/v1"
@@ -90,7 +91,7 @@ class CampaignOut(BaseModel):
     status: str
 
 
-def create_app(database: Path) -> FastAPI:
+def create_app(database: Path, rules: PrivacyRules = PRIVACY_RULES) -> FastAPI:
     if not Path(database).is_file():
         raise pilot.PilotError(f"Pilot database not found: {database}. Generate it with: uv run cci pilot")
     engine: Engine = pilot.connect(database)
@@ -197,7 +198,7 @@ def create_app(database: Path) -> FastAPI:
             raise HTTPException(403, "Los resultados de la campaña aún no están publicados para la empresa.")
         with engine.connect() as conn:
             frame, campaign_areas = pilot.campaign_frame(conn, company_id, campaign_id, questionnaire)
-        output = aggregate(frame, questionnaire, campaign_areas)
+        output = aggregate(frame, questionnaire, campaign_areas, rules=rules)
         output["campaign"] = {"company_id": company_id, "id": campaign.id, "label": campaign.label}
         output["synthetic_notice"] = "Datos sintéticos de un escenario diseñado; no describen ninguna organización real."
         return output
@@ -215,7 +216,7 @@ def create_app(database: Path) -> FastAPI:
             outputs = []
             for row in rows:
                 frame, campaign_areas = pilot.campaign_frame(conn, company_id, row.id, questionnaire)
-                outputs.append(aggregate(frame, questionnaire, campaign_areas))
+                outputs.append(aggregate(frame, questionnaire, campaign_areas, rules=rules))
             meta = pilot.generation_metadata(conn)
         if not rows:
             raise HTTPException(404, NOT_FOUND)
@@ -227,20 +228,74 @@ def create_app(database: Path) -> FastAPI:
         }
         return result
 
+    def enabled(variable_id: str, status: str) -> bool:
+        """A demographic crossing is served only if it is allowed and the variable is ratified."""
+        return ("area", variable_id) in rules.allowed_crossings and status == "ratificada"
+
+    def variable_for(variable_id: str, user: User) -> dict[str, Any]:
+        if user.role != "consultor":
+            raise HTTPException(403, "Los cruces demográficos solo están disponibles para la consultora.")
+        with engine.connect() as conn:
+            row = conn.execute(
+                select(pilot.segmentation_variables).where(pilot.segmentation_variables.c.id == variable_id)
+            ).first()
+        if row is None:
+            raise HTTPException(404, NOT_FOUND)
+        if not enabled(row.id, row.status):
+            raise HTTPException(403, "Cruce no habilitado: la variable no está ratificada o el cruce no está permitido.")
+        return {"id": row.id, "label": row.label, "status": row.status, "categories": json.loads(row.categories)}
+
+    def protected_crossing(conn, company_id: str, campaign_id: str, variable: dict[str, Any]) -> dict[str, Any]:
+        frame, campaign_areas = pilot.campaign_frame(conn, company_id, campaign_id, questionnaire, [variable["id"]])
+        main = aggregate(frame, questionnaire, campaign_areas, rules=rules)
+        return crossing(frame, questionnaire, main, variable, rules)
+
+    @app.get(f"{API_PREFIX}/companies/{{company_id}}/campaigns/{{campaign_id}}/segments/{{variable_id}}")
+    def campaign_segments(company_id: str, campaign_id: str, variable_id: str, user: User) -> dict[str, Any]:
+        """Protected area × variable crossing of one campaign."""
+        campaign_for(company_id, campaign_id, user)
+        variable = variable_for(variable_id, user)
+        with engine.connect() as conn:
+            return protected_crossing(conn, company_id, campaign_id, variable)
+
+    @app.get(f"{API_PREFIX}/companies/{{company_id}}/segments/{{variable_id}}/evolution")
+    def segments_evolution(company_id: str, variable_id: str, user: User) -> dict[str, Any]:
+        """Crossings of every campaign; a value protected in any campaign is protected in all."""
+        company_for(company_id, user)
+        variable = variable_for(variable_id, user)
+        with engine.connect() as conn:
+            rows = conn.execute(
+                select(pilot.campaigns).where(pilot.campaigns.c.company_id == company_id).order_by(pilot.campaigns.c.id)
+            ).all()
+            versions = {r.questionnaire_version for r in rows}
+            if len(versions) > 1:
+                return {"status": "not_comparable", "reason": "Las campañas usan versiones distintas del cuestionario."}
+            crossings = [protected_crossing(conn, company_id, r.id, variable) for r in rows]
+        aligned = align_across_campaigns(crossings)
+        return {
+            "status": "comparable",
+            "campaigns": [{"id": r.id, "label": r.label, **x} for r, x in zip(rows, aligned)],
+        }
+
     @app.get(f"{API_PREFIX}/segmentation-variables")
     def segmentation(user: User) -> dict[str, Any]:
-        """Catalogue of proposed variables. Crossings stay disabled until their protection exists."""
+        """Catalogue of variables and whether each crossing is enabled."""
         if user.role != "consultor":
             raise HTTPException(403, "Solo la consultora puede consultar el catálogo.")
         with engine.connect() as conn:
             rows = conn.execute(select(pilot.segmentation_variables).order_by(pilot.segmentation_variables.c.id)).all()
+        variables = [
+            {"id": r.id, "label": r.label, "status": r.status, "categories": json.loads(r.categories),
+             "crossing_enabled": enabled(r.id, r.status)}
+            for r in rows
+        ]
+        any_enabled = any(v["crossing_enabled"] for v in variables)
         return {
-            "variables": [
-                {"id": r.id, "label": r.label, "status": r.status, "categories": json.loads(r.categories)} for r in rows
-            ],
-            "filters_enabled": False,
-            "allowed_crossings": PRIVACY_RULES.to_dict()["allowed_crossings"],
-            "notice": "Variables propuestas y pendientes de ratificación. Los filtros y cruces no están habilitados.",
+            "variables": variables,
+            "filters_enabled": any_enabled,
+            "allowed_crossings": rules.to_dict()["allowed_crossings"],
+            "notice": "Los cruces se habilitan solo con variables ratificadas por Ethical Strategists y permitidas en la configuración de privacidad."
+            if any_enabled else "Variables propuestas y pendientes de ratificación. Los filtros y cruces no están habilitados.",
         }
 
     app.state.engine = engine
