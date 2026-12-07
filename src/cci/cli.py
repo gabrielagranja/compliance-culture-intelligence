@@ -257,8 +257,17 @@ def _api(args: argparse.Namespace) -> int:
     from cci.api import API_PREFIX, create_app
     from cci.pilot import PilotError
 
+    generator = judge = None
+    if args.hypotheses_generator != "none":
+        from cci.llm import LLMError
+
+        try:
+            generator = _generator(argparse.Namespace(generator=args.hypotheses_generator, model=args.hypotheses_model))
+            judge = generator if args.judge else None
+        except LLMError as exc:
+            print(f"Model hypotheses disabled, deterministic hypotheses kept: {exc}")
     try:
-        app = create_app(_pilot_database(args))
+        app = create_app(_pilot_database(args), generator=generator, judge=judge)
     except PilotError as exc:
         print(f"API not started: {exc}")
         return 1
@@ -353,6 +362,10 @@ def main(argv: list[str] | None = None) -> int:
         if name == "api":
             command.add_argument("--host", default="127.0.0.1")
             command.add_argument("--port", type=int, default=8788)
+            command.add_argument("--hypotheses-generator", choices=["none", "ollama", "claude", "openai"], default="none",
+                                 help="Model for proposed hypotheses (task 4.3); none keeps the deterministic ones")
+            command.add_argument("--hypotheses-model", help="Model id for the hypotheses generator")
+            command.add_argument("--judge", action="store_true", help="Also ask the model to check each claim's support")
         command.set_defaults(handler=handler)
 
     train = commands.add_parser("train", help="Train and evaluate the harassment factor model.")

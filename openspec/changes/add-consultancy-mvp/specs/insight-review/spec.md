@@ -18,12 +18,27 @@ El sistema SHALL usar los indicadores públicos y los factores del modelo solo c
 - **WHEN** un hallazgo menciona un factor asociado al acoso en OSH Pulse
 - **THEN** lo presenta como asociación en datos públicos, con su fuente, sin estimar riesgo para la empresa
 
+### Requirement: Hipótesis propuestas por un modelo de lenguaje
+El sistema SHALL permitir, de forma opcional, que un modelo de lenguaje proponga hipótesis sobre un hallazgo usando solo evidencias agregadas autorizadas de la empresa seleccionada y referencias públicas pertinentes. Cada afirmación SHALL citar evidencias existentes y SHALL verificarse antes de guardarse; las aceptadas SHALL guardarse solo como borrador pendiente de revisión humana. Sin modelo disponible SHALL mantenerse el motor determinista.
+
+#### Scenario: Referencia válida que no respalda la afirmación
+- **WHEN** el modelo cita una evidencia existente pero la afirmación habla de otro indicador, contradice la dirección o el nivel del valor, inventa cifras, atribuye causas, hace predicciones o compara la empresa con estudios públicos
+- **THEN** la afirmación se rechaza, el motivo queda registrado y no se guarda en ningún borrador
+
+#### Scenario: Modelo no disponible
+- **WHEN** no hay modelo configurado o el proveedor falla
+- **THEN** se conservan las hipótesis del motor estadístico y la ejecución queda registrada en modo determinista
+
 ### Requirement: Revisión humana antes de publicar
 El sistema SHALL mantener cada hallazgo en estado propuesto hasta que el consultor lo apruebe, lo edite y apruebe o lo descarte. Solo los hallazgos aprobados SHALL poder convertirse en recomendaciones y publicarse; los descartados y las propuestas preliminares SHALL no ser visibles para la empresa.
 
 #### Scenario: Hallazgo descartado
 - **WHEN** el consultor descarta un hallazgo
 - **THEN** no aparece en el portal corporativo ni en el informe, y la decisión queda en el registro de auditoría
+
+#### Scenario: Propuesta de descarte
+- **WHEN** una persona colaboradora propone descartar un hallazgo
+- **THEN** debe justificarlo, el hallazgo pasa a descarte propuesto y solo la persona con permiso de aprobación puede descartarlo de forma definitiva o reabrirlo
 
 #### Scenario: Edición del consultor
 - **WHEN** el consultor edita la redacción y aprueba

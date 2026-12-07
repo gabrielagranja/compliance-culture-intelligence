@@ -37,3 +37,4 @@ module-name = "cci"
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-ra"
+markers = ["real_llm: calls a real model provider; opt-in with CCI_REAL_LLM, never in CI"]

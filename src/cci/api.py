@@ -31,6 +31,7 @@ from cci import pilot
 from cci.analytics import campaign_evolution
 from cci.findings import Resources, build_catalog, findings_report
 from cci.review import ReviewError, Reviewer, ReviewStore
+from cci import hypotheses
 from cci.privacy import PRIVACY_RULES, PrivacyRules
 from cci.segmentation import align_across_campaigns, crossing
 from cci.pulse import aggregate, load_questionnaire
@@ -124,7 +125,7 @@ class InsightEdit(BaseModel):
 
 
 class StatusChange(BaseModel):
-    status: Literal["propuesto", "en_revision", "requiere_investigacion", "descartado"]
+    status: Literal["propuesto", "en_revision", "requiere_investigacion", "descarte_propuesto", "descartado"]
     base_version: int
     note: str = ""
 
@@ -143,7 +144,9 @@ class GroupIn(BaseModel):
     insight_ids: list[int]
 
 
-def create_app(database: Path, rules: PrivacyRules = PRIVACY_RULES) -> FastAPI:
+def create_app(database: Path, rules: PrivacyRules = PRIVACY_RULES, generator: Any = None, judge: Any = None) -> FastAPI:
+    """``generator`` (and optionally ``judge``) is a checked adapter of ``cci.llm`` for model
+    hypotheses (task 4.3); without it the deterministic hypotheses of the engine are kept."""
     if not Path(database).is_file():
         raise pilot.PilotError(f"Pilot database not found: {database}. Generate it with: uv run cci pilot")
     engine: Engine = pilot.connect(database)
@@ -393,6 +396,18 @@ def create_app(database: Path, rules: PrivacyRules = PRIVACY_RULES) -> FastAPI:
     def withdraw_insight(company_id: str, insight_id: int, user: Consultant) -> dict[str, Any]:
         store.withdraw(user.reviewer(), company_id, insight_id)
         return store.detail(company_id, insight_id)
+
+    @app.post(f"{insight_path}/llm-hypotheses")
+    def llm_hypotheses(company_id: str, insight_id: int, user: Consultant) -> dict[str, Any]:
+        """Model hypotheses for one insight, verified and stored as a new draft for review."""
+        detail = store.detail(company_id, insight_id)
+        catalog = catalog_for(company_id, detail["campaign_id"])
+        return hypotheses.propose(store, user.id, company_id, insight_id, catalog, questionnaire, generator, judge)
+
+    @app.get(f"{API_PREFIX}/companies/{{company_id}}/llm-runs")
+    def llm_runs(company_id: str, user: Consultant) -> dict[str, Any]:
+        return {"generator": None if generator is None else generator.name,
+                "judge": None if judge is None else judge.name, "runs": store.llm_runs(company_id)}
 
     @app.get(f"{API_PREFIX}/companies/{{company_id}}/audit")
     def audit(company_id: str, user: Consultant) -> list[dict[str, Any]]:

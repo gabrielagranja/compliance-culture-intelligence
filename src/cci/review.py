@@ -8,10 +8,13 @@ proposals share one contract (``cci.findings.Finding``) and one check
   original proposal. The evidence of a stored insight is never removed: an edit
   may add verified evidence, not drop it. Hypotheses and recommendations carry
   their origin, so manual changes are told apart from automatic proposals.
-- **States:** propuesto, en_revision, requiere_investigacion, aprobado and
-  descartado. Collaborators prepare, edit, comment, group and move drafts
-  between review states or discard them; only users with the ``aprobar`` and
-  ``publicar`` permissions approve and publish, as two separate actions.
+- **States:** propuesto, en_revision, requiere_investigacion,
+  descarte_propuesto, aprobado and descartado. Collaborators prepare, edit,
+  comment, group and move drafts between review states, and may propose a
+  discard with a justification; only users with the ``aprobar`` permission
+  discard for good (or reopen a discarded insight), and only users with the
+  ``aprobar`` and ``publicar`` permissions approve and publish, as two
+  separate actions.
 - **Approval fixes a version** and **publication freezes a snapshot** of that
   version with its evidence values. A company only ever reads snapshots. Editing
   an approved insight sends it back to review; what was published stays as it
@@ -37,9 +40,10 @@ PROPOSED = "propuesto"
 IN_REVIEW = "en_revision"
 NEEDS_INVESTIGATION = "requiere_investigacion"
 APPROVED = "aprobado"
+DISCARD_PROPOSED = "descarte_propuesto"
 DISCARDED = "descartado"
-STATES = (PROPOSED, IN_REVIEW, NEEDS_INVESTIGATION, APPROVED, DISCARDED)
-REVIEW_STATES = (IN_REVIEW, NEEDS_INVESTIGATION, DISCARDED)  # what a collaborator may set
+STATES = (PROPOSED, IN_REVIEW, NEEDS_INVESTIGATION, DISCARD_PROPOSED, APPROVED, DISCARDED)
+REVIEW_STATES = (PROPOSED, IN_REVIEW, NEEDS_INVESTIGATION, DISCARD_PROPOSED)  # what a collaborator may set
 
 APPROVE = "aprobar"
 PUBLISH = "publicar"
@@ -102,6 +106,18 @@ publications = Table(
     Column("published_at", String, nullable=False),
     Column("withdrawn_by", String, nullable=True),
     Column("withdrawn_at", String, nullable=True),
+)
+llm_runs = Table(
+    "llm_runs", metadata,
+    Column("id", Integer, primary_key=True),
+    Column("at", String, nullable=False),
+    Column("user_id", String, nullable=False),
+    Column("company_id", String, nullable=False),
+    Column("insight_id", Integer, nullable=False),
+    Column("version", Integer, nullable=False),
+    Column("mode", String, nullable=False),  # "llm" or "determinista" (fallback)
+    Column("created_insight_id", Integer, nullable=True),
+    Column("detail", Text, nullable=False),  # claims with reasons, metrics (latency, tokens, cost)
 )
 audit_log = Table(
     "audit_log", metadata,
@@ -305,13 +321,20 @@ class ReviewStore:
     def set_status(self, user: Reviewer, company_id: str, insight_id: int, status: str, base_version: int, note: str = "") -> None:
         if status == APPROVED:
             raise ReviewError(422, "La aprobación es una acción propia: usa aprobar.")
-        if status not in REVIEW_STATES and status != PROPOSED:
+        if status not in REVIEW_STATES and status != DISCARDED:
             raise ReviewError(422, f"Estado desconocido: {status}.")
+        if status == DISCARD_PROPOSED and not note.strip():
+            raise ReviewError(422, "Justifica la propuesta de descarte en la nota.")
+        if status == DISCARDED and not user.can_approve:
+            self._deny(user, company_id, insight_id, "descartar",
+                       "Solo la persona responsable de aprobar descarta hallazgos; propón el descarte y justifícalo.")
         with self.engine.begin() as conn:
             row = self._row(conn, company_id, insight_id)
             self._check_base(row, base_version)
             if row.status == APPROVED and not user.can_approve:
                 raise ReviewError(403, "Solo quien aprueba puede devolver a revisión un hallazgo aprobado.")
+            if row.status == DISCARDED and not user.can_approve:
+                raise ReviewError(403, "Solo quien aprueba puede reabrir un hallazgo descartado.")
             if self._published(conn, insight_id) and status == DISCARDED:
                 raise ReviewError(409, "Retira la publicación antes de descartar el hallazgo.")
             conn.execute(update(insights).where(insights.c.id == insight_id).values(status=status, approved_version=None))
@@ -353,7 +376,7 @@ class ReviewStore:
         with self.engine.begin() as conn:
             row = self._row(conn, company_id, insight_id)
             self._check_base(row, version)
-            if row.status not in (PROPOSED, IN_REVIEW):
+            if row.status not in (PROPOSED, IN_REVIEW, DISCARD_PROPOSED):
                 raise ReviewError(409, f"No se aprueba un hallazgo en estado «{row.status}».")
             self._verify(self._content(conn, insight_id, version), self.catalog_for(company_id, row.campaign_id))
             conn.execute(update(insights).where(insights.c.id == insight_id).values(status=APPROVED, approved_version=version))
@@ -397,6 +420,25 @@ class ReviewStore:
             conn.execute(update(publications).where(publications.c.id == current.id).values(
                 withdrawn_by=user.id, withdrawn_at=self.clock()))
             self._audit(conn, user.id, company_id, "retirar_publicacion", insight_id, current.version, note=note)
+
+    def record_llm_run(self, user: str, company_id: str, detail: Mapping[str, Any], mode: str, reason: str = "",
+                       created_insight_id: int | None = None, **extra) -> dict[str, Any]:
+        """Log a model run (or its deterministic fallback) with its claims, reasons and metrics."""
+        record = {"mode": mode, "reason": reason, "created_insight_id": created_insight_id, **extra}
+        with self.engine.begin() as conn:
+            run_id = conn.execute(insert(llm_runs).values(
+                at=self.clock(), user_id=user, company_id=company_id, insight_id=detail["id"],
+                version=detail["current_version"], mode=mode, created_insight_id=created_insight_id, detail=_dump(record),
+            )).inserted_primary_key[0]
+            self._audit(conn, user, company_id, "hipotesis_llm", detail["id"], detail["current_version"], run=run_id, mode=mode,
+                        created=created_insight_id)
+        return {"run_id": run_id, **record}
+
+    def llm_runs(self, company_id: str) -> list[dict[str, Any]]:
+        with self.engine.connect() as conn:
+            rows = conn.execute(select(llm_runs).where(llm_runs.c.company_id == company_id).order_by(llm_runs.c.id)).all()
+        return [{"run_id": r.id, "at": r.at, "user": r.user_id, "insight_id": r.insight_id, "version": r.version,
+                 **json.loads(r.detail)} for r in rows]
 
     def _published(self, conn, insight_id: int):
         return conn.execute(select(publications).where(
