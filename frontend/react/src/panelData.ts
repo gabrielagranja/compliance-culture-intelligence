@@ -79,7 +79,11 @@ export type ModelSummary = {
     n: number;
     positives: number;
   };
-  spain: { pr_auc: number; roc_auc: number; n: number; positives: number };
+  spain: { pr_auc: number; roc_auc: number; n: number; positives: number; insufficient_sample?: boolean };
+  // Methodological notices (improve-model-evaluation-reporting): no probability is ever shown as risk.
+  calibration?: { brier: number; brier_reference: number; worse_than_reference: boolean; notice: string };
+  min_positives?: number;
+  allowed_reading?: string;
   associated_factors: { factor: string; importance: number }[];
   fairness: Record<string, { recall_gap: number; calibration_gap: number; flagged: boolean }>;
   limitations: string[];
