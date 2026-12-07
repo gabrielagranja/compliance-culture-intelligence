@@ -234,6 +234,29 @@ Cada incremento termina integrado, probado y demostrable. Requisitos previos: `h
 
 **Pendiente:**
 - **Fotografía editorial.** El componente `EditorialPhoto` está colocado en inicio, Pulse, resultados y portal. No muestra nada hasta que haya fotografías con licencia y autorización registradas en `docs/design/autorizacion-activos-marca.md`: no se añaden activos sin autorización. Sin ellas, la dirección B queda incompleta.
-- **Comparación con las tres imágenes de referencia.** No se han recibido en el repositorio ni en la sesión.
+- **Imágenes de referencia.** Ver el apartado siguiente: aplicadas salvo fotografía, Dot en consultoría y cabecera en azul.
 - **Pruebas manuales en navegador** (8.2): lector de pantalla, zoom al 200 %, recorrido completo con teclado, y el Pulse respondiendo a una campaña abierta (probado solo con pruebas automáticas).
+
+### Avance de 8.1: referencias visuales aprobadas por Alejandro (7-12-2026)
+
+Se recibieron las tres imágenes adjuntas en la sesión. La carpeta `blueprint/referencias-human-culture/` y su README no están en el disco. Las imágenes no se suben a Git.
+
+**Aplicado,** con las cifras y los bloques que devuelve la API, nunca los de las imágenes:
+- **Bienvenida del Pulse:** «Tu voz importa.» con subrayado verde, número real de preguntas, empresa y campaña, botón principal «Comenzar cuestionario →» y la línea «Participación voluntaria · Respuestas anónimas y agregadas». Dot sigue en el inicio del Pulse.
+- **Entrada de la consultora:** «La cultura se construye.», selector de empresa en pestañas, botón «Explorar {empresa} →» hacia la evolución, «Entorno de demostración · Datos sintéticos» y, debajo, las campañas de la empresa elegida.
+- **«El pulso de la cultura»** (evolución):
+  - empresa y participación de la última campaña;
+  - gráfico de puntos de los bloques por campaña: rampa verde de claro a oscuro, anillo azul en cada punto, leyenda, título emergente y la tabla equivalente;
+  - columna «Hallazgos y siguientes pasos», con enlaces a revisión, resultados, comparativa y vista previa del portal, y el botón «Consultar al copiloto →», que despliega el copiloto existente.
+- **Botón principal** en verde de texto (#365C19): el verde de marca con texto blanco no alcanza el contraste AA.
+
+**No aplicado,** pendiente de decisión de Gabriela y Alejandro:
+- **Fotografías.** Las de las referencias son composiciones con Dot y no tienen licencia registrada. `EditorialPhoto` sigue vacío.
+- **Dot en la entrada de consultoría.** El manifiesto de activos lo limita a la bienvenida y al inicio del Pulse. Que Alejandro haya aprobado las referencias no basta para ampliar ese uso sin registrarlo en `docs/design/autorizacion-activos-marca.md`.
+- **Cabecera azul con el logotipo en blanco.** Solo existe la versión positiva del logotipo.
+
+**Verificación en Edge sin interfaz (protocolo DevTools):**
+- Las tres pantallas, a 1440 y 360 px.
+- En móvil no hay desbordamiento horizontal: el gráfico de puntos y la tabla se desplazan dentro de su propio contenedor.
+- Sin errores de consola.
 

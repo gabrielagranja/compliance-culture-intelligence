@@ -27,7 +27,7 @@ test("Dot solo acompaña el inicio del Pulse, no las preguntas", async () => {
   expect(dot()).toBeTruthy();
   expect(screen.getByText(/«No lo sé» también es una respuesta válida/)).toBeTruthy();
   await user.selectOptions(screen.getByLabelText("Área ficticia"), "operaciones");
-  await user.click(screen.getByText("Continuar"));
+  await user.click(screen.getByRole("button", { name: /Comenzar cuestionario/ }));
   expect(screen.getByText("Bloque 1 de 3")).toBeTruthy();
   expect(dot()).toBeNull();
 });

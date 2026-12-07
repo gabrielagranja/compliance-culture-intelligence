@@ -246,9 +246,9 @@ export function Pulse() {
             {errorText}
           </div>
         )}
-        <h2 ref={heading} tabIndex={-1}>
+        <h2 ref={heading} tabIndex={-1} className={step === 0 ? "accent-heading display" : undefined}>
           {step === 0
-            ? "Antes de empezar"
+            ? "Tu voz importa."
             : step === 4
               ? "Revisa tu recorrido"
               : step === 5
@@ -256,8 +256,15 @@ export function Pulse() {
                 : `Bloque ${step} de 3`}
         </h2>
         {step === 0 && (
-          <>
-            <EditorialPhoto slot="pulse" />
+          <div className="pulse-welcome">
+            <div>
+            <p className="landing-lead">
+              {questionnaire.questions.length} preguntas para conocer cómo vivimos la cultura de cumplimiento.
+            </p>
+            <p className="dashboard-meta">
+              <strong>{live ? live.data.company.name : "Empresa de demostración"}</strong>
+              <span>{live ? `Campaña de ${live.data.campaign.label.toLowerCase()}` : "Demostración"}</span>
+            </p>
             <p>{questionnaire.introduction}</p>
             {live ? (
               <p className="notice" role="note">
@@ -269,13 +276,6 @@ export function Pulse() {
                 nombres ni información real.
               </p>
             )}
-            <DotPrompt pose="acompana" title="Antes de responder">
-              <p>
-                Piensa en situaciones concretas de tu día a día, no en lo que
-                debería pasar. Si una pregunta no se aplica a tu trabajo, «
-                {questionnaire.dontKnowLabel}» también es una respuesta válida.
-              </p>
-            </DotPrompt>
             <label htmlFor="area">{live ? "Tu área" : "Área ficticia"}</label>
             <select
               id="area"
@@ -290,7 +290,18 @@ export function Pulse() {
                 </option>
               ))}
             </select>
-          </>
+            </div>
+            <div>
+              <EditorialPhoto slot="pulse" />
+              <DotPrompt pose="acompana" title="Antes de responder">
+                <p>
+                  Piensa en situaciones concretas de tu día a día, no en lo que
+                  debería pasar. Si una pregunta no se aplica a tu trabajo, «
+                  {questionnaire.dontKnowLabel}» también es una respuesta válida.
+                </p>
+              </DotPrompt>
+            </div>
+          </div>
         )}
         {step >= 1 && step <= 3 && (
           <>
@@ -368,9 +379,18 @@ export function Pulse() {
                 Volver
               </button>
             )}
-            <button type="submit" disabled={sending}>
-              {step === 4 ? (live ? (sending ? "Enviando…" : "Enviar respuesta anónima") : "Finalizar la prueba") : "Continuar"}
+            <button type="submit" disabled={sending} className={step === 0 ? "button-primary" : undefined}>
+              {step === 0 ? (
+                <>
+                  Comenzar cuestionario <span aria-hidden="true">→</span>
+                </>
+              ) : step === 4 ? (
+                live ? (sending ? "Enviando…" : "Enviar respuesta anónima") : "Finalizar la prueba"
+              ) : (
+                "Continuar"
+              )}
             </button>
+            {step === 0 && <p className="fine-print">Participación voluntaria · Respuestas anónimas y agregadas</p>}
           </div>
         )}
       </form>
