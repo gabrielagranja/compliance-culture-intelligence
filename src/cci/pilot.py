@@ -321,8 +321,13 @@ def database_digest(engine: Engine) -> str:
 # --- reading ------------------------------------------------------------------------------
 
 
-def campaign_frame(conn, company_id: str, campaign_id: str, questionnaire: Questionnaire) -> tuple[pd.DataFrame, tuple[Area, ...]]:
-    """Responses of one campaign as the Pulse frame, with the origin stored for each record."""
+def campaign_frame(
+    conn, company_id: str, campaign_id: str, questionnaire: Questionnaire, segments: Sequence[str] = ()
+) -> tuple[pd.DataFrame, tuple[Area, ...]]:
+    """Responses of one campaign as the Pulse frame, with the origin stored for each record.
+
+    ``segments`` adds one column per segmentation variable, only for protected crossings.
+    """
     area_rows = conn.execute(
         select(campaign_areas.c.area_id, areas.c.label, campaign_areas.c.headcount)
         .join(areas, (areas.c.company_id == campaign_areas.c.company_id) & (areas.c.id == campaign_areas.c.area_id))
@@ -344,6 +349,14 @@ def campaign_frame(conn, company_id: str, campaign_id: str, questionnaire: Quest
         {"area": r.area_id, **values[r.id], "comment": r.comment, ORIGIN_COLUMN: r.origin} for r in response_rows
     ]
     frame = pd.DataFrame(records, columns=["area", *questionnaire.question_ids, "comment", ORIGIN_COLUMN])
+    if segments and ids:
+        by_response: dict[int, dict[str, str]] = {i: {} for i in ids}
+        rows = conn.execute(select(response_segments).where(
+            response_segments.c.response_id.in_(ids), response_segments.c.variable_id.in_(list(segments))))
+        for row in rows:
+            by_response[row.response_id][row.variable_id] = row.value
+        for variable in segments:
+            frame[variable] = [by_response[i].get(variable) for i in ids]
     return frame, campaign_areas_
 
 

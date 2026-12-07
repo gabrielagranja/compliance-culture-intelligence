@@ -15,7 +15,7 @@ Cada incremento termina integrado, probado y demostrable. Requisitos previos: `h
 - Módulos `src/cci/pilot.py` (esquema SQLAlchemy Core, generación y lectura) y `src/cci/api.py` (FastAPI, prefijo `/api/v1`, puerto 8788 para no chocar con el servidor documental en 8787).
 - Frontend: vista «Consultoría» con router mínimo (`wouter` 3.13.0 y rutas hash `#/consultoria/<empresa>/<campaña>`); reutiliza `Results` con los datos de la API y se prueba con fixtures, no con cifras del escenario.
 - El usuario corporativo recibe 403 en los resultados de campaña hasta que exista el flujo de publicación (incrementos 4 y 5).
-- Las variables de segmentación se generan como propuestas; el catálogo es de solo lectura y no hay filtros (tarea 3.1).
+- Las variables de segmentación se generan como propuestas; el catálogo es de solo lectura y no hay filtros (véase el incremento 3).
 
 ## 2. Evolución entre campañas
 
@@ -32,7 +32,17 @@ Cada incremento termina integrado, probado y demostrable. Requisitos previos: `h
 
 ## 3. Segmentación protegida
 
-- [ ] 3.1 Catálogo de variables con su estado (propuesta o ratificada) y cruces permitidos; verificar las pruebas de propiedades de privacidad sobre filtros.
+- [x] 3.1 Catálogo de variables con su estado (propuesta o ratificada) y cruces permitidos; verificar las pruebas de propiedades de privacidad sobre filtros.
+
+### Notas del incremento 3
+
+- `cci.segmentation` protege los cruces área × variable reutilizando `cci.privacy` y el cálculo del Pulse. Aplica supresión primaria, supresión complementaria por filas y columnas hasta un punto fijo y una auditoría por programación lineal (`scipy`, HiGHS). La auditoría acota cada valor oculto inferior al mínimo con todo lo publicado: totales de área, categoría y empresa, subtotales, válidas por pregunta y lo que revela cada motivo de protección. El valor queda protegido solo si su cota inferior es 0 o su intervalo mide al menos el mínimo. Si ocultar celdas no basta, se ocultan también los totales de categoría implicados; si nada lo resuelve, se oculta todo el cruce.
+- Las celdas ocultas llevan un único motivo genérico («protegido»): distinguir «pequeño» de «complementario» estrecharía las cotas. Los cruces no publican recuentos de comentarios.
+- Comparación temporal: lo protegido en alguna campaña se protege en todas (`align_across_campaigns`).
+- API: `GET /api/v1/companies/{id}/campaigns/{campaña}/segments/{variable}` y `GET /api/v1/companies/{id}/segments/{variable}/evolution`, solo para la consultora, con el aislamiento entre empresas habitual. Responden 403 salvo que la variable esté ratificada y el cruce `("area", variable)` figure en `allowed_crossings`. Hoy no se cumple para ninguna variable, de modo que los filtros siguen desactivados (`filters_enabled: false` en el catálogo) y el frontend no los muestra.
+- Pruebas: casos adversariales (rectángulo 2×2, totales y subtotales, filtros sucesivos, área pequeña, categoría pequeña), 600 tablas aleatorias contrastadas con un enumerador entero independiente de la auditoría, cruces sobre respuestas del Pulse y una puerta de la API con una base copiada en la que la variable figura como ratificada.
+- Sin la auditoría, la supresión solo por líneas dejaba valores deducibles en 93 de 521 tablas aleatorias; con la auditoría y la ocultación de totales de categoría, en ninguna de 600.
+- Umbral 5 y alerta por debajo de 10 sin cambios. En la Empresa 1 se publican entre 7 y 15 de las 24 celdas por variable y campaña.
 
 ## 4. Hallazgos y revisión humana
 
