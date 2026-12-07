@@ -156,7 +156,8 @@ def test_results_are_a_published_selection(client):
 def test_portal_is_read_only_for_the_company(client):
     """No route that writes accepts the corporate user; the portal itself is a GET."""
     writes = [(r.path, m) for r in client.app.routes if isinstance(r, APIRoute) and "{company_id}" in r.path
-              for m in r.methods if m != "GET"]
+              for m in r.methods if m != "GET"
+              and not r.path.endswith("/copilot")]  # a question to the copilot stores nothing (tests/test_copilot.py)
     assert writes
     for route, method in writes:
         path = (route.replace("{company_id}", "empresa-1").replace("{campaign_id}", "2026-11")
