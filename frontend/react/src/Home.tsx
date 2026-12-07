@@ -1,4 +1,5 @@
 import DotPrompt from "./DotPrompt";
+import EditorialPhoto from "./EditorialPhoto";
 import { clientQuestions, definitionStatus } from "./clientQuestions";
 import { model, panel } from "./panelData";
 import { aggregated, dimensionLabel, questionnaire } from "./pulseData";
@@ -69,6 +70,7 @@ const offers = [
 export default function Home() {
   return (
     <div className="home">
+      <div className="hero">
       <section className="overview">
         <p className="eyebrow">De la escucha a la acción</p>
         <h2>Saber dónde mirar primero.</h2>
@@ -85,6 +87,15 @@ export default function Home() {
           Ver los resultados de la demo →
         </a>
       </section>
+      <EditorialPhoto slot="inicio" />
+      </div>
+
+      <DotPrompt pose="original" title="Observa, pregunta, contrasta, actúa.">
+        <p>
+          ¿Qué estaríamos incentivando si aceptamos una excepción «solo esta vez»? El Pulse no busca respuestas
+          correctas: ayuda a ver dónde los valores declarados y las decisiones diarias se encuentran, y dónde no.
+        </p>
+      </DotPrompt>
 
       <section aria-labelledby="questions-heading">
         <p className="eyebrow">Lo que necesita Ethical Strategists</p>
@@ -130,13 +141,6 @@ export default function Home() {
           ))}
         </ol>
       </section>
-
-      <DotPrompt pose="original" title="Observa, pregunta, contrasta, actúa.">
-        <p>
-          ¿Qué estaríamos incentivando si aceptamos una excepción «solo esta vez»? El Pulse no busca respuestas
-          correctas: ayuda a ver dónde los valores declarados y las decisiones diarias se encuentran, y dónde no.
-        </p>
-      </DotPrompt>
 
       <section aria-labelledby="offer-heading">
         <p className="eyebrow">Además de lo que se pidió</p>

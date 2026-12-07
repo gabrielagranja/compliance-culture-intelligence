@@ -156,6 +156,18 @@ function Portfolio({ user }: { user: DemoUser }) {
   );
 }
 
+// 8.1: the analysis screens keep the contextual copilot at hand.
+function WithCopilot({ user, company, children }: { user: string; company: string; children: ReactNode }) {
+  return (
+    <div className="analysis-layout">
+      <div>{children}</div>
+      <aside aria-label="Copiloto durante el análisis">
+        <CopilotPanel user={user} company={company} audience="consultora" />
+      </aside>
+    </div>
+  );
+}
+
 function CampaignView({ user }: { user: string }) {
   const { company = "", campaign = "" } = useParams<{ company: string; campaign: string }>();
   const results = useLoad(() => api.results(user, company, campaign), [user, company, campaign]);
@@ -164,16 +176,18 @@ function CampaignView({ user }: { user: string }) {
       <p>
         <Link href="/consultoria">Volver a las empresas</Link>
       </p>
-      <Status load={results}>
-        {(data: CampaignResults) => (
-          <Results
-            key={`${company}/${campaign}`}
-            data={data}
-            title={`Campaña de ${data.campaign.label.toLowerCase()}`}
-            source={`${data.synthetic_notice} Cuestionario ${data.questionnaire_version}. Calculado y protegido en el servidor.`}
-          />
-        )}
-      </Status>
+      <WithCopilot user={user} company={company}>
+        <Status load={results}>
+          {(data: CampaignResults) => (
+            <Results
+              key={`${company}/${campaign}`}
+              data={data}
+              title={`Campaña de ${data.campaign.label.toLowerCase()}`}
+              source={`${data.synthetic_notice} Cuestionario ${data.questionnaire_version}. Calculado y protegido en el servidor.`}
+            />
+          )}
+        </Status>
+      </WithCopilot>
     </>
   );
 }
@@ -201,7 +215,9 @@ function ReviewView({ user }: { user: string }) {
       <p>
         <Link href="/consultoria">Volver a las empresas</Link>
       </p>
-      <Review user={user} company={company} campaign={campaign} />
+      <WithCopilot user={user} company={company}>
+        <Review user={user} company={company} campaign={campaign} />
+      </WithCopilot>
     </>
   );
 }
@@ -214,13 +230,15 @@ function EvolutionView({ user }: { user: string }) {
       <p>
         <Link href="/consultoria">Volver a las empresas</Link>
       </p>
-      <Status load={evolution}>
-        {(data: EvolutionResult) => (
-          <Suspense fallback={<p role="status">Cargando el gráfico…</p>}>
-            <Evolution key={company} data={data} />
-          </Suspense>
-        )}
-      </Status>
+      <WithCopilot user={user} company={company}>
+        <Status load={evolution}>
+          {(data: EvolutionResult) => (
+            <Suspense fallback={<p role="status">Cargando el gráfico…</p>}>
+              <Evolution key={company} data={data} />
+            </Suspense>
+          )}
+        </Status>
+      </WithCopilot>
     </>
   );
 }

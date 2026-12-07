@@ -37,3 +37,9 @@
 ## Activos
 
 La autorización y la política de almacenamiento están en [autorización de activos de marca](autorizacion-activos-marca.md). No se añaden activos nuevos hasta que esté resuelta.
+
+## Dirección creativa B, «Human Culture» (aprobada el 7-12-2026)
+
+- **Composición.** Navegación horizontal, composición editorial y fotografía editorial de entornos de trabajo, con una diversidad natural y creíble.
+- **Lo que se conserva.** Colores corporativos, logotipo y Dot originales.
+- **Fotografía.** Cada imagen necesita licencia y autorización registradas antes de versionarse; mientras falten, `EditorialPhoto` no muestra nada. El texto alternativo describe la escena sin atribuir rasgos a las personas, y el pie de foto indica la autoría y la licencia. No se usan imágenes generadas ni las propias referencias visuales.

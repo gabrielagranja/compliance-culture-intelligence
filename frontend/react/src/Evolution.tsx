@@ -20,7 +20,7 @@ function DimensionChart({ title, campaigns, series }: { title: string; campaigns
         <ResponsiveContainer>
           <LineChart data={data} margin={{ top: 16, right: 24, bottom: 8, left: 0 }}>
             <CartesianGrid stroke="var(--border)" vertical={false} />
-            <XAxis dataKey="label" tickLine={false} stroke="var(--secondary)" />
+            <XAxis dataKey="label" tickLine={false} stroke="var(--secondary)" interval={0} padding={{ left: 40, right: 40 }} />
             <YAxis domain={[0, 100]} unit=" %" tickLine={false} axisLine={false} stroke="var(--secondary)" width={56} />
             <Tooltip formatter={(v) => pct(typeof v === "number" ? v : null)} />
             <Line

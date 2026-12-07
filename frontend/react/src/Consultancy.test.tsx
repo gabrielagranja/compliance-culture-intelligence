@@ -84,3 +84,24 @@ test("la ruta de evolución carga la comparación desde la API y no la confunde 
   expect(calls.some((c) => c.url.endsWith("/evolution") && c.user === "consultora")).toBe(true);
   expect(calls.some((c) => c.url.includes("/campaigns/evolucion"))).toBe(false);
 });
+
+test("Alejandro analiza la campaña con el copiloto contextual al lado (8.1)", async () => {
+  const user = userEvent.setup();
+  render(<App />);
+  await user.selectOptions(await screen.findByLabelText("Identidad de demostración"), "consultora");
+  await user.click(await screen.findByRole("link", { name: "Campaña de enero de 2026" }));
+  const aside = await screen.findByRole("complementary", { name: "Copiloto durante el análisis" });
+  expect(aside.textContent).toContain("Las cifras se copian de la última publicación");
+  expect(screen.getByRole("heading", { name: "Campaña de enero de 2026" })).toBeTruthy();
+});
+
+test("sin fotografías autorizadas no se muestra ninguna imagen sustituta (8.1)", async () => {
+  location.hash = "#/resumen";
+  render(<App />);
+  expect(document.querySelector("figure.editorial-photo")).toBeNull();
+  // Dot only in the welcome; the logo stays.
+  expect(screen.getAllByRole("img").map((i) => i.getAttribute("alt"))).toEqual([
+    "Ethical Strategists",
+    "Dot, el personaje de Ethical Strategists, con un cuaderno",
+  ]);
+});

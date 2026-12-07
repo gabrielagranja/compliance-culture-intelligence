@@ -211,3 +211,29 @@ Cada incremento termina integrado, probado y demostrable. Requisitos previos: `h
 - La interfaz ofrece a cada identidad solo lo que puede hacer, según `GET /me` (que ahora incluye los permisos): las colaboradoras proponen descartes y cancelaciones; Alejandro descarta, cancela, aprueba y publica. El servidor sigue comprobando cada acción y su mensaje de rechazo se muestra tal cual.
 - Copiloto contextual integrado en el portal (7.3).
 - Pendiente de 8.1: el rediseño por roles y la revisión en navegador real (8.2).
+
+### Avance de 8.1: dirección creativa B, «Human Culture» (7-12-2026)
+
+**Aplicado sobre el frontend existente,** sin cambiar rutas, contratos ni backend:
+- **Navegación horizontal** fija bajo la cabecera, con el logotipo original y composición editorial: columna ancha, filetes en lugar de tarjetas, sin degradados.
+- **Público de cada vista** en el encabezado: persona empleada, Compliance, consultora o empresa cliente.
+- **Dot** solo en la bienvenida y en el inicio del Pulse, según el manifiesto de activos.
+- **Copiloto contextual al lado del análisis** de Alejandro (resultados de campaña, evolución y revisión), con un aviso propio: las cifras se copian de lo publicado.
+- **Gráficos.** Siguen leyendo la API y no usan ninguna cifra ni dimensión de las referencias. El eje del gráfico de evolución muestra ahora todas las campañas.
+
+**Corregido durante la revisión visual:**
+- los campos de texto del copiloto quedaban colapsados por la regla de los botones de opción;
+- una abstención del copiloto se rotulaba como «valores copiados»;
+- el marco de foco aparecía al enfocar el título por programa.
+
+**Verificación en navegador real.** Microsoft Edge 158 sin interfaz, dirigido por el protocolo DevTools:
+- Recorrido de Alejandro: cartera → campaña → pregunta al copiloto (respuesta con Ollama, rotulada «redactado por el modelo local y verificado») → evolución → revisión.
+- Recorrido de la empresa: portal y copiloto con abstención correcta, porque no hay nada publicado.
+- Pulse a 360 y 320 px, sin desbordamiento horizontal.
+- Sin errores de consola. Capturas fuera de Git.
+
+**Pendiente:**
+- **Fotografía editorial.** El componente `EditorialPhoto` está colocado en inicio, Pulse, resultados y portal. No muestra nada hasta que haya fotografías con licencia y autorización registradas en `docs/design/autorizacion-activos-marca.md`: no se añaden activos sin autorización. Sin ellas, la dirección B queda incompleta.
+- **Comparación con las tres imágenes de referencia.** No se han recibido en el repositorio ni en la sesión.
+- **Pruebas manuales en navegador** (8.2): lector de pantalla, zoom al 200 %, recorrido completo con teclado, y el Pulse respondiendo a una campaña abierta (probado solo con pruebas automáticas).
+

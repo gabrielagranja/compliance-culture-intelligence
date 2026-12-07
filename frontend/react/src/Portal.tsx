@@ -1,5 +1,6 @@
 // Corporate portal (add-consultancy-mvp 5.1): read-only, built only from the snapshots
 // that the approver published. This view never asks for live results.
+import EditorialPhoto from "./EditorialPhoto";
 import { useState } from "react";
 import {
   ApiError,
@@ -200,7 +201,10 @@ export default function Portal({ data, preview, user }: { data: PortalContent; p
   const empty = !data.results.length && !data.insights.length;
   return (
     <>
-      <h2>Portal de {data.company.name}</h2>
+      <div className="hero">
+        <h2>Portal de {data.company.name}</h2>
+        <EditorialPhoto slot="portal" />
+      </div>
       <p className="notice">
         {preview ? "Vista previa de la consultora: así lo ve la empresa. " : ""}
         Solo lectura. {data.notice}
