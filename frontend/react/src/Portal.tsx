@@ -1,0 +1,190 @@
+// Corporate portal (add-consultancy-mvp 5.1): read-only, built only from the snapshots
+// that the approver published. This view never asks for live results.
+import type { PortalAction, PortalContent, PortalInsight, PortalResults } from "./consultancyApi";
+
+const percent = (value: number | null | undefined) =>
+  value === null || value === undefined ? "—" : `${value.toLocaleString("es-ES", { maximumFractionDigits: 1 })} %`;
+const points = (value: number | null | undefined) =>
+  value === null || value === undefined
+    ? "—"
+    : `${value > 0 ? "+" : ""}${value.toLocaleString("es-ES", { maximumFractionDigits: 1 })} p.p.`;
+
+const statusLabels: Record<string, string> = {
+  pendiente: "Pendiente",
+  en_curso: "En curso",
+  bloqueada: "Bloqueada",
+  completada: "Completada",
+  cancelada: "Cancelada",
+};
+
+function ResultsBlock({ results }: { results: PortalResults }) {
+  const company = results.company;
+  const evolution = results.evolution;
+  return (
+    <article className="portal-block">
+      <h3>Resultados de la campaña de {results.campaign.label.toLowerCase()}</h3>
+      {company.status !== "published" ? (
+        <p role="status">Los resultados de la empresa no se publican por protección del anonimato.</p>
+      ) : (
+        <>
+          <p>
+            {company.responses} respuestas · participación {percent(company.participation_percent)}
+          </p>
+          <table>
+            <caption>Fortaleza por dimensión seleccionada</caption>
+            <thead>
+              <tr>
+                <th scope="col">Dimensión</th>
+                <th scope="col">Fortaleza</th>
+                <th scope="col">Oportunidad de mejora</th>
+              </tr>
+            </thead>
+            <tbody>
+              {company.dimensions?.map((d) => (
+                <tr key={d.id}>
+                  <th scope="row">{d.label}</th>
+                  <td>{d.status === "published" ? percent(d.strength_percent) : "Protegido"}</td>
+                  <td>{d.status === "published" ? percent(d.improvement_percent) : "Protegido"}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </>
+      )}
+      {evolution && evolution.company.status === "published" && evolution.company.dimensions && (
+        <table>
+          <caption>Evolución de la fortaleza entre campañas</caption>
+          <thead>
+            <tr>
+              <th scope="col">Dimensión</th>
+              {evolution.campaigns.map((c) => (
+                <th scope="col" key={c.id}>
+                  {c.label}
+                </th>
+              ))}
+              <th scope="col">Cambio total</th>
+            </tr>
+          </thead>
+          <tbody>
+            {results.dimensions.map((d) => {
+              const series = evolution.company.dimensions?.[d.id];
+              return (
+                <tr key={d.id}>
+                  <th scope="row">{d.label}</th>
+                  {evolution.campaigns.map((c, i) => (
+                    <td key={c.id}>{percent(series?.values[i])}</td>
+                  ))}
+                  <td>{points(series?.total_change_points)}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      )}
+      {results.areas && (
+        <p className="source">
+          {results.areas.filter((a) => a.status !== "published").length} áreas no se muestran por protección del
+          anonimato.
+        </p>
+      )}
+      <p className="source">{results.synthetic_notice}</p>
+    </article>
+  );
+}
+
+function ActionList({ actions }: { actions: PortalAction[] }) {
+  if (!actions.length) return <p>Sin plan de acción publicado para esta recomendación.</p>;
+  return (
+    <table>
+      <caption>Plan de acción</caption>
+      <thead>
+        <tr>
+          <th scope="col">Acción</th>
+          <th scope="col">Responsable</th>
+          <th scope="col">Prioridad</th>
+          <th scope="col">Plazo</th>
+          <th scope="col">Estado</th>
+        </tr>
+      </thead>
+      <tbody>
+        {actions.map((a) => (
+          <tr key={a.action_id}>
+            <th scope="row">{a.title}</th>
+            <td>{a.owner}</td>
+            <td>{a.priority}</td>
+            <td>{new Date(`${a.due_date}T00:00:00`).toLocaleDateString("es-ES")}</td>
+            <td>{statusLabels[a.status] ?? a.status}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
+function InsightBlock({ insight, actions }: { insight: PortalInsight; actions: PortalAction[] }) {
+  return (
+    <article className="portal-block">
+      <h3>{insight.title}</h3>
+      <p>{insight.observation}</p>
+      {insight.hypotheses.length > 0 && (
+        <>
+          <h4>Hipótesis para contrastar (no son conclusiones)</h4>
+          <ul>
+            {insight.hypotheses.map((h) => (
+              <li key={h.text}>{h.text}</li>
+            ))}
+          </ul>
+        </>
+      )}
+      <h4>Limitaciones</h4>
+      <ul>
+        {insight.limitations.map((l) => (
+          <li key={l}>{l}</li>
+        ))}
+      </ul>
+      {insight.recommendations.map((r) => (
+        <section key={r} aria-label={`Recomendación: ${r}`}>
+          <h4>Recomendación</h4>
+          <p>{r}</p>
+          <ActionList
+            actions={actions.filter((a) => a.insight_id === insight.insight_id && a.recommendation === r)}
+          />
+        </section>
+      ))}
+      <p className="source">
+        Versión {insight.version} publicada el {new Date(insight.published_at).toLocaleDateString("es-ES")} ·{" "}
+        {Object.keys(insight.evidence).length} evidencias
+      </p>
+    </article>
+  );
+}
+
+export default function Portal({ data, preview }: { data: PortalContent; preview: boolean }) {
+  const empty = !data.results.length && !data.insights.length;
+  return (
+    <>
+      <h2>Portal de {data.company.name}</h2>
+      <p className="notice">
+        {preview ? "Vista previa de la consultora: así lo ve la empresa. " : ""}
+        Solo lectura. {data.notice}
+      </p>
+      {empty && <p role="status">Todavía no hay contenido publicado para tu empresa.</p>}
+      {data.results.length > 0 && (
+        <section aria-labelledby="portal-results">
+          <h2 id="portal-results">Resultados seleccionados</h2>
+          {data.results.map((r) => (
+            <ResultsBlock key={r.campaign.id} results={r} />
+          ))}
+        </section>
+      )}
+      {data.insights.length > 0 && (
+        <section aria-labelledby="portal-insights">
+          <h2 id="portal-insights">Conclusiones, recomendaciones y planes de acción</h2>
+          {data.insights.map((i) => (
+            <InsightBlock key={i.insight_id} insight={i} actions={data.actions} />
+          ))}
+        </section>
+      )}
+    </>
+  );
+}

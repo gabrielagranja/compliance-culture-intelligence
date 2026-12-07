@@ -7,6 +7,18 @@ El portal corporativo SHALL mostrar a los usuarios de una empresa solo los resul
 - **WHEN** existe un hallazgo aprobado pero no publicado
 - **THEN** el usuario corporativo no lo ve
 
+#### Scenario: Portal de solo lectura
+- **WHEN** el usuario corporativo intenta cualquier operación de escritura
+- **THEN** se deniega, y el portal solo muestra instantáneas publicadas, nunca resultados calculados en ese momento
+
+#### Scenario: Plan de acción publicado
+- **WHEN** Alejandro aprueba y publica una revisión de un plan de acción cuyo hallazgo está publicado
+- **THEN** la empresa ve esa revisión, y los cambios internos posteriores no la modifican hasta que se apruebe y publique otra
+
+#### Scenario: Resultados seleccionados
+- **WHEN** Alejandro publica una selección de dimensiones de una campaña, con su evolución
+- **THEN** la empresa ve solo esas dimensiones, con las áreas protegidas reducidas a su estado
+
 ### Requirement: Informe aprobado descargable
 El sistema SHALL generar un informe versionado a partir del contenido publicado de una campaña y SHALL permitir descargar solo versiones aprobadas por el consultor.
 

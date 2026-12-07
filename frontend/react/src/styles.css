@@ -739,3 +739,19 @@ h2,
   background: var(--warning-bg);
   color: var(--warning-text);
 }
+
+/* Corporate portal (5.1): read-only published content. */
+.portal-block {
+  margin: 1.5rem 0;
+  padding: 1rem 1.25rem;
+  background: var(--white);
+  border: 1px solid var(--border);
+  border-top: 3px solid var(--navy);
+  border-radius: var(--radius);
+}
+.portal-block table {
+  margin: 0.75rem 0;
+}
+.portal-block h4 {
+  margin-bottom: 0.25rem;
+}

@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useState, type ReactNode } from "react";
 import { Link, Route, Switch, useParams } from "wouter";
 import Results from "./Results";
+import Portal from "./Portal";
 // Recharts is only downloaded when the comparison is opened.
 const Evolution = lazy(() => import("./Evolution"));
 import {
@@ -11,6 +12,7 @@ import {
   type Company,
   type DemoUser,
   type EvolutionResult,
+  type PortalContent,
 } from "./consultancyApi";
 
 type Load<T> = { state: "loading" } | { state: "error"; message: string } | { state: "ready"; data: T };
@@ -44,11 +46,19 @@ function Status<T>({ load, children }: { load: Load<T> | null; children: (data: 
   return <>{children(load.data)}</>;
 }
 
-function CompanyCampaigns({ user, company }: { user: string; company: Company }) {
-  const campaigns = useLoad(() => api.campaigns(user, company.id), [user, company.id]);
+function CompanyCampaigns({ user, company }: { user: DemoUser; company: Company }) {
+  const consultant = user.role === "consultor";
+  const campaigns = useLoad(consultant ? () => api.campaigns(user.id, company.id) : null, [user.id, company.id]);
   return (
     <li>
       <strong>{company.name}</strong>
+      <ul>
+        <li>
+          <Link href={`/consultoria/${company.id}/portal`}>
+            {consultant ? "Vista previa del portal corporativo" : "Portal corporativo"}
+          </Link>
+        </li>
+      </ul>
       <Status load={campaigns}>
         {(list: Campaign[]) => (
           <ul>
@@ -69,8 +79,8 @@ function CompanyCampaigns({ user, company }: { user: string; company: Company })
   );
 }
 
-function Portfolio({ user }: { user: string }) {
-  const companies = useLoad(() => api.companies(user), [user]);
+function Portfolio({ user }: { user: DemoUser }) {
+  const companies = useLoad(() => api.companies(user.id), [user.id]);
   return (
     <Status load={companies}>
       {(list: Company[]) =>
@@ -113,6 +123,21 @@ function CampaignView({ user }: { user: string }) {
   );
 }
 
+function PortalView({ user }: { user: DemoUser }) {
+  const { company = "" } = useParams<{ company: string }>();
+  const portal = useLoad(() => api.portal(user.id, company), [user.id, company]);
+  return (
+    <>
+      <p>
+        <Link href="/consultoria">Volver a las empresas</Link>
+      </p>
+      <Status load={portal}>
+        {(data: PortalContent) => <Portal data={data} preview={user.role === "consultor"} />}
+      </Status>
+    </>
+  );
+}
+
 function EvolutionView({ user }: { user: string }) {
   const { company = "" } = useParams<{ company: string }>();
   const evolution = useLoad(() => api.evolution(user, company), [user, company]);
@@ -135,6 +160,7 @@ function EvolutionView({ user }: { user: string }) {
 export default function Consultancy() {
   const [user, setUser] = useState("");
   const users = useLoad(() => api.demoUsers(), []);
+  const selected = users?.state === "ready" ? (users.data.find((u) => u.id === user) ?? null) : null;
   return (
     <section>
       <p className="notice">
@@ -143,6 +169,7 @@ export default function Consultancy() {
       <Status load={users}>
         {(list: DemoUser[]) => (
           <>
+
             <label htmlFor="demo-user">Identidad de demostración</label>
             <select id="demo-user" value={user} onChange={(e) => setUser(e.target.value)}>
               <option value="">Selecciona un usuario ficticio</option>
@@ -155,8 +182,11 @@ export default function Consultancy() {
           </>
         )}
       </Status>
-      {user && (
+      {user && selected && (
         <Switch>
+          <Route path="/consultoria/:company/portal">
+            <PortalView user={selected} />
+          </Route>
           <Route path="/consultoria/:company/evolucion">
             <EvolutionView user={user} />
           </Route>
@@ -164,7 +194,7 @@ export default function Consultancy() {
             <CampaignView user={user} />
           </Route>
           <Route>
-            <Portfolio user={user} />
+            <Portfolio user={selected} />
           </Route>
         </Switch>
       )}
