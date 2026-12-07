@@ -9,7 +9,8 @@
             "kind": {
               "enum": [
                 "publico",
-                "modelo"
+                "modelo",
+                "independiente"
               ],
               "title": "Kind",
               "type": "string"
@@ -56,6 +57,16 @@
             "verify_with": {
               "default": "Contrastar con la consultora y con grupos de discusión antes de presentarla.",
               "title": "Verify With",
+              "type": "string"
+            },
+            "origin": {
+              "default": "motor_estadistico",
+              "enum": [
+                "motor_estadistico",
+                "manual",
+                "llm"
+              ],
+              "title": "Origin",
               "type": "string"
             }
           },
@@ -118,6 +129,29 @@
           ],
           "title": "Population",
           "type": "object"
+        },
+        "Recommendation": {
+          "properties": {
+            "text": {
+              "title": "Text",
+              "type": "string"
+            },
+            "origin": {
+              "default": "manual",
+              "enum": [
+                "motor_estadistico",
+                "manual",
+                "llm"
+              ],
+              "title": "Origin",
+              "type": "string"
+            }
+          },
+          "required": [
+            "text"
+          ],
+          "title": "Recommendation",
+          "type": "object"
         }
       },
       "properties": {
@@ -132,7 +166,8 @@
             "mejora",
             "deterioro",
             "estabilidad",
-            "divergencia"
+            "divergencia",
+            "otro"
           ],
           "title": "Type",
           "type": "string"
@@ -147,6 +182,7 @@
           "default": "motor_estadistico",
           "enum": [
             "motor_estadistico",
+            "manual",
             "llm"
           ],
           "title": "Origin",
@@ -177,16 +213,34 @@
           "title": "Compared Campaign Id"
         },
         "population": {
-          "$ref": "#/$defs/Population"
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Population"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         },
         "indicator": {
-          "$ref": "#/$defs/Indicator"
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Indicator"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         },
         "title": {
+          "minLength": 1,
           "title": "Title",
           "type": "string"
         },
         "observation": {
+          "minLength": 1,
           "title": "Observation",
           "type": "string"
         },
@@ -232,6 +286,13 @@
           "title": "Interventions",
           "type": "array"
         },
+        "recommendations": {
+          "items": {
+            "$ref": "#/$defs/Recommendation"
+          },
+          "title": "Recommendations",
+          "type": "array"
+        },
         "client_questions": {
           "items": {
             "type": "string"
@@ -246,12 +307,9 @@
         "templates_version",
         "company_id",
         "campaign_id",
-        "population",
-        "indicator",
         "title",
         "observation",
         "evidence",
-        "statistics",
         "hypotheses",
         "limitations"
       ],
@@ -445,6 +503,23 @@
           ],
           "default": null,
           "title": "Source"
+        },
+        "independent": {
+          "default": false,
+          "title": "Independent",
+          "type": "boolean"
+        },
+        "scope": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Scope"
         }
       },
       "required": [

@@ -130,6 +130,7 @@ users = Table(
     Column("label", String, nullable=False),
     Column("role", String, nullable=False),
     Column("company_id", String, ForeignKey("companies.id"), nullable=True),
+    Column("permissions", Text, nullable=False, default=""),  # comma-separated, e.g. "aprobar,publicar"
 )
 portfolio = Table(
     "portfolio", metadata,
@@ -272,7 +273,10 @@ def generate(
                         {"response_id": response_id, "variable_id": v, "value": value} for v, value in row["segments"].items()
                     ])
         for user in scenario["demo_users"]:
-            conn.execute(users.insert(), {"id": user["id"], "label": user["label"], "role": user["role"], "company_id": user.get("company")})
+            conn.execute(users.insert(), {
+                "id": user["id"], "label": user["label"], "role": user["role"], "company_id": user.get("company"),
+                "permissions": ",".join(user.get("permissions", [])),
+            })
             if user.get("portfolio"):
                 conn.execute(portfolio.insert(), [{"user_id": user["id"], "company_id": c} for c in user["portfolio"]])
     digest = database_digest(engine)

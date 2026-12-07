@@ -53,8 +53,8 @@
     }
   ],
   "demo_users": [
-    {"id": "consultora-e1", "label": "Consultora de Ethical Strategists (cartera: Empresa 1)", "role": "consultor", "portfolio": ["empresa-1"]},
-    {"id": "consultor-e2", "label": "Consultor de Ethical Strategists (cartera: Empresa 2)", "role": "consultor", "portfolio": ["empresa-2"]},
+    {"id": "alejandro", "label": "Alejandro, responsable de Ethical Strategists (aprueba y publica; cartera: Empresas 1 y 2)", "role": "consultor", "portfolio": ["empresa-1", "empresa-2"], "permissions": ["aprobar", "publicar"]}, {"id": "consultora-e1", "label": "Consultora colaboradora de Ethical Strategists (cartera: Empresa 1)", "role": "consultor", "portfolio": ["empresa-1"]},
+    {"id": "consultor-e2", "label": "Consultor colaborador de Ethical Strategists (cartera: Empresa 2)", "role": "consultor", "portfolio": ["empresa-2"]},
     {"id": "corporativo-e1", "label": "Usuario corporativo de la Empresa 1", "role": "corporativo", "company": "empresa-1"},
     {"id": "corporativo-e2", "label": "Usuario corporativo de la Empresa 2", "role": "corporativo", "company": "empresa-2"},
     {"id": "empleado-e1", "label": "Persona empleada de la Empresa 1", "role": "empleado", "company": "empresa-1"}
