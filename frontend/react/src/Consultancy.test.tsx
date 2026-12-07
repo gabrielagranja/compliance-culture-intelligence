@@ -91,6 +91,8 @@ test("Alejandro analiza la campaña con el copiloto contextual al lado (8.1)", a
   await user.selectOptions(await screen.findByLabelText("Identidad de demostración"), "consultora");
   await user.click(await screen.findByRole("link", { name: "Campaña de enero de 2026" }));
   const aside = await screen.findByRole("complementary", { name: "Copiloto durante el análisis" });
+  expect(await screen.findByRole("link", { name: /Revisión de hallazgos · enero de 2026/ })).toBeTruthy();
+  await user.click(screen.getByRole("button", { name: /Consultar al copiloto/ }));
   expect(aside.textContent).toContain("Las cifras se copian de la última publicación");
   expect(screen.getByRole("heading", { name: "Campaña de enero de 2026" })).toBeTruthy();
 });

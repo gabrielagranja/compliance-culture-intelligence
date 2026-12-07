@@ -44,7 +44,7 @@ test("answers the open campaign anonymously with only the area, the answers and 
   render(<Pulse />);
   expect(await screen.findByText(/Campaña abierta: Marzo de 2027 · Empresa de prueba/)).toBeTruthy();
   await user.selectOptions(screen.getByLabelText("Tu área"), "comercial");
-  await user.click(screen.getByText("Continuar"));
+  await user.click(screen.getByRole("button", { name: /Comenzar cuestionario/ }));
   for (let block = 0; block < 3; block++) {
     for (const radio of screen.getAllByRole("radio", { name: "No lo sé" })) await user.click(radio);
     await user.click(screen.getByText("Continuar"));

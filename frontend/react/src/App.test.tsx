@@ -8,14 +8,14 @@ afterEach(cleanup);
 test("corregir respuestas elimina errores y finalizar borra el borrador", async () => {
   const user = userEvent.setup();
   render(<Pulse />);
-  await user.click(screen.getByText("Continuar"));
+  await user.click(screen.getByRole("button", { name: /Comenzar cuestionario/ }));
   expect(screen.getByRole("alert")).toBeTruthy();
   await user.selectOptions(
     screen.getByLabelText("Área ficticia"),
     "operaciones",
   );
   expect(screen.queryByRole("alert")).toBeNull();
-  await user.click(screen.getByText("Continuar"));
+  await user.click(screen.getByRole("button", { name: /Comenzar cuestionario/ }));
   for (let block = 0; block < 3; block++) {
     await user.click(screen.getByText("Continuar"));
     expect(screen.getByRole("alert")).toBeTruthy();
@@ -38,7 +38,7 @@ test("muestra las preguntas y opciones de la definición compartida v2", async (
   const user = userEvent.setup();
   render(<Pulse />);
   await user.selectOptions(screen.getByLabelText("Área ficticia"), "comercial");
-  await user.click(screen.getByText("Continuar"));
+  await user.click(screen.getByRole("button", { name: /Comenzar cuestionario/ }));
   const legends = [...document.querySelectorAll("legend")].map((l) => l.textContent);
   expect(legends).toEqual(shared.questions.slice(0, 4).map((q) => q.text));
   for (const label of [...shared.questions[0].options!, shared.dont_know_label])

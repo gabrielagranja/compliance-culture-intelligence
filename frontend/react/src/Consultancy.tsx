@@ -134,35 +134,93 @@ function CompanyCampaigns({ user, company }: { user: DemoUser; company: Company 
   );
 }
 
+// 8.1 "La cultura se construye": choose a company, then its campaigns, review and portal.
 function Portfolio({ user }: { user: DemoUser }) {
   const companies = useLoad(() => api.companies(user.id), [user.id]);
+  const [chosen, setChosen] = useState("");
   return (
     <Status load={companies}>
-      {(list: Company[]) =>
-        list.length ? (
-          <>
-            <h2>Empresas</h2>
+      {(list: Company[]) => {
+        if (!list.length) return <p role="status">Esta identidad no tiene acceso a datos de ninguna empresa.</p>;
+        const current = list.find((c) => c.id === chosen) ?? list[0];
+        return (
+          <div className="landing">
+            <h2 className="accent-heading display">La cultura se construye.</h2>
+            <p className="landing-lead">{list.length > 1 ? "Elige una empresa para comenzar" : "Tu empresa"}</p>
+            {list.length > 1 && (
+              <div className="company-tabs" role="group" aria-label="Empresas">
+                {list.map((c) => (
+                  <button
+                    key={c.id}
+                    type="button"
+                    aria-pressed={c.id === current.id}
+                    onClick={() => setChosen(c.id)}
+                  >
+                    {c.name}
+                  </button>
+                ))}
+              </div>
+            )}
+            {user.role === "consultor" ? (
+              <Link className="button button-primary" href={`/consultoria/${current.id}/evolucion`}>
+                Explorar {current.name} <span aria-hidden="true">→</span>
+              </Link>
+            ) : (
+              <Link className="button button-primary" href={`/consultoria/${current.id}/portal`}>
+                Abrir el portal <span aria-hidden="true">→</span>
+              </Link>
+            )}
+            <p className="fine-print landing-note">Entorno de demostración · Datos sintéticos</p>
             <ul className="portfolio">
-              {list.map((company) => (
-                <CompanyCampaigns key={company.id} user={user} company={company} />
-              ))}
+              <CompanyCampaigns key={current.id} user={user} company={current} />
             </ul>
-          </>
-        ) : (
-          <p role="status">Esta identidad no tiene acceso a datos de ninguna empresa.</p>
-        )
-      }
+          </div>
+        );
+      }}
     </Status>
   );
 }
 
-// 8.1: the analysis screens keep the contextual copilot at hand.
+// 8.1: the analysis screens keep the review at one click and the contextual copilot at hand.
 function WithCopilot({ user, company, children }: { user: string; company: string; children: ReactNode }) {
+  const [open, setOpen] = useState(false);
+  const campaigns = useLoad(() => api.campaigns(user, company), [user, company]);
+  const latest = campaigns?.state === "ready" ? campaigns.data.filter((c) => c.status !== "abierta").at(-1) : undefined;
   return (
     <div className="analysis-layout">
       <div>{children}</div>
       <aside aria-label="Copiloto durante el análisis">
-        <CopilotPanel user={user} company={company} audience="consultora" />
+        {latest && (
+          <nav aria-label="Seguir el análisis" className="next-steps">
+            <h2 className="accent-heading">Hallazgos y siguientes pasos</h2>
+            <ul>
+              <li>
+                <Link href={`/consultoria/${company}/${latest.id}/revision`}>
+                  Revisión de hallazgos · {latest.label.toLowerCase()} <span aria-hidden="true">→</span>
+                </Link>
+              </li>
+              <li>
+                <Link href={`/consultoria/${company}/${latest.id}`}>
+                  Resultados por bloque y pregunta <span aria-hidden="true">→</span>
+                </Link>
+              </li>
+              <li>
+                <Link href={`/consultoria/${company}/evolucion`}>
+                  Comparativa de campañas <span aria-hidden="true">→</span>
+                </Link>
+              </li>
+              <li>
+                <Link href={`/consultoria/${company}/portal`}>
+                  Vista previa del portal <span aria-hidden="true">→</span>
+                </Link>
+              </li>
+            </ul>
+          </nav>
+        )}
+        <button type="button" className="button-primary copilot-toggle" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+          {open ? "Ocultar el copiloto" : "Consultar al copiloto"} <span aria-hidden="true">{open ? "↑" : "→"}</span>
+        </button>
+        {open && <CopilotPanel user={user} company={company} audience="consultora" />}
       </aside>
     </div>
   );
@@ -225,6 +283,8 @@ function ReviewView({ user }: { user: string }) {
 function EvolutionView({ user }: { user: string }) {
   const { company = "" } = useParams<{ company: string }>();
   const evolution = useLoad(() => api.evolution(user, company), [user, company]);
+  const companies = useLoad(() => api.companies(user), [user]);
+  const name = companies?.state === "ready" ? companies.data.find((c) => c.id === company)?.name : undefined;
   return (
     <>
       <p>
@@ -234,7 +294,7 @@ function EvolutionView({ user }: { user: string }) {
         <Status load={evolution}>
           {(data: EvolutionResult) => (
             <Suspense fallback={<p role="status">Cargando el gráfico…</p>}>
-              <Evolution key={company} data={data} />
+              <Evolution key={company} data={data} company={name} />
             </Suspense>
           )}
         </Status>
