@@ -23,7 +23,7 @@ from pathlib import Path
 from typing import Annotated, Any, Literal
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Request
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel, Field
 from sqlalchemy import Engine, select
 
@@ -34,6 +34,7 @@ from cci.review import ReviewError, Reviewer, ReviewStore
 from cci import hypotheses
 from cci.actions import ActionStore
 from cci.portal import PortalStore
+from cci.campaign_report import ReportStore
 from cci.privacy import PRIVACY_RULES, PrivacyRules
 from cci.segmentation import align_across_campaigns, crossing
 from cci.pulse import aggregate, load_questionnaire
@@ -357,6 +358,7 @@ def create_app(database: Path, rules: PrivacyRules = PRIVACY_RULES, generator: A
     store = ReviewStore(engine, catalog_for)
     plans = ActionStore(store)
     portal = PortalStore(store)
+    reports = ReportStore(store)
 
     def readable_company(company_id: str, user: User) -> DemoUser:
         """Runs before the body is read: another company's resource is a 404, like a missing one."""
@@ -498,15 +500,43 @@ def create_app(database: Path, rules: PrivacyRules = PRIVACY_RULES, generator: A
     @app.get(f"{API_PREFIX}/companies/{{company_id}}/portal")
     def corporate_portal(company_id: str, user: Reader) -> dict[str, Any]:
         """The corporate portal: read-only, only what the approver published, never live data."""
-        company = company_for(company_id, user)
+        return {**portal_content(company_for(company_id, user)), "reports": reports.list(company_id, approved_only=True)}
+
+    def portal_content(company) -> dict[str, Any]:
         return {
             "company": {"id": company.id, "name": company.name},
-            "results": portal.published_results(company_id),
-            "insights": store.published_for_company(company_id),
-            "actions": plans.published_for_company(company_id),
+            "results": portal.published_results(company.id),
+            "insights": store.published_for_company(company.id),
+            "actions": plans.published_for_company(company.id),
             "read_only": True,
             "notice": "Contenido revisado y publicado por Ethical Strategists. Datos sintéticos de un escenario diseñado.",
         }
+
+    # --- versioned report (task 5.2): built only from the portal snapshots ------------------
+
+    @app.post(f"{API_PREFIX}/companies/{{company_id}}/campaigns/{{campaign_id}}/reports", status_code=201)
+    def create_report(company_id: str, campaign_id: str, user: Consultant) -> dict[str, Any]:
+        campaign_for(company_id, campaign_id, user)
+        company = company_for(company_id, user)
+        version = reports.create_draft(user.id, {"id": company.id, "name": company.name}, campaign_id, portal_content(company))
+        return {"campaign_id": campaign_id, "version": version, "status": "borrador"}
+
+    @app.post(f"{API_PREFIX}/companies/{{company_id}}/campaigns/{{campaign_id}}/reports/{{version}}/approve")
+    def approve_report(company_id: str, campaign_id: str, version: int, user: Consultant) -> dict[str, Any]:
+        reports.approve(user.reviewer(), company_id, campaign_id, version)
+        return {"campaign_id": campaign_id, "version": version, "status": "aprobado"}
+
+    @app.get(f"{API_PREFIX}/companies/{{company_id}}/reports")
+    def list_reports(company_id: str, user: Reader) -> list[dict[str, Any]]:
+        """The company sees approved versions only; the consultancy also sees drafts."""
+        return reports.list(company_id, approved_only=user.role != "consultor")
+
+    @app.get(f"{API_PREFIX}/companies/{{company_id}}/campaigns/{{campaign_id}}/reports/{{version}}/pdf")
+    def report_pdf(company_id: str, campaign_id: str, version: int, user: Reader) -> Response:
+        pdf, sha256 = reports.pdf(company_id, campaign_id, version, approved_only=user.role != "consultor")
+        name = f"informe-{company_id}-{campaign_id}-v{version}.pdf"
+        return Response(pdf, media_type="application/pdf", headers={
+            "Content-Disposition": f'attachment; filename="{name}"', "X-Content-SHA256": sha256})
 
     @app.get(f"{API_PREFIX}/companies/{{company_id}}/llm-runs")
     def llm_runs(company_id: str, user: Consultant) -> dict[str, Any]:

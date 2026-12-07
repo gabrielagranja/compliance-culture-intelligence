@@ -3,7 +3,11 @@
 import { useEffect, useState, type FormEvent } from "react";
 import {
   ApiError,
+  apiDownload,
+  reportFile,
+  reportPath,
   review,
+  type ReportVersion,
   type ActionPlan,
   type InsightDetail,
   type InsightSummary,
@@ -328,6 +332,58 @@ function InsightPanel({ me, company, id, onChanged }: { me: Me; company: string;
   );
 }
 
+function CampaignReport({ me, company, campaign }: { me: Me; company: string; campaign: string }) {
+  const [versions, setVersions] = useState<ReportVersion[]>([]);
+  const [tick, setTick] = useState(0);
+  const { message, busy, run } = useAction(() => setTick((t) => t + 1));
+  useEffect(() => {
+    let active = true;
+    review.reports(me.id, company).then(
+      (list) => active && setVersions(list.filter((r) => r.campaign_id === campaign)),
+      () => active && setVersions([]),
+    );
+    return () => {
+      active = false;
+    };
+  }, [me.id, company, campaign, tick]);
+  return (
+    <section aria-labelledby="report-title">
+      <h3 id="report-title">Informe de la campaña</h3>
+      <p>Se genera solo con el contenido ya publicado en el portal. La empresa solo descarga versiones aprobadas.</p>
+      <button disabled={busy} onClick={() => run(() => review.createReport(me.id, company, campaign), "Borrador del informe generado.")}>
+        Generar borrador del informe
+      </button>
+      <ul>
+        {versions.map((v) => (
+          <li key={v.version}>
+            Versión {v.version} · {v.status === "aprobado" ? "Aprobada" : "Borrador"}{" "}
+            <button
+              disabled={busy}
+              onClick={() =>
+                run(
+                  () => apiDownload(reportPath(company, campaign, v.version), me.id, reportFile(company, campaign, v.version)),
+                  "Informe descargado.",
+                )
+              }
+            >
+              Descargar versión {v.version}
+            </button>
+            {v.status === "borrador" && me.permissions.includes("aprobar") && (
+              <button
+                disabled={busy}
+                onClick={() => run(() => review.approveReport(me.id, company, campaign, v.version), "Informe aprobado.")}
+              >
+                Aprobar versión {v.version} del informe
+              </button>
+            )}
+          </li>
+        ))}
+      </ul>
+      <Feedback message={message} />
+    </section>
+  );
+}
+
 export default function Review({ user, company, campaign }: { user: string; company: string; campaign: string }) {
   const [me, setMe] = useState<Me | null>(null);
   const [items, setItems] = useState<InsightSummary[] | null>(null);
@@ -391,6 +447,7 @@ export default function Review({ user, company, campaign }: { user: string; comp
         </table>
       )}
       {selected !== null && <InsightPanel key={selected} me={me} company={company} id={selected} onChanged={refresh} />}
+      <CampaignReport me={me} company={company} campaign={campaign} />
     </section>
   );
 }

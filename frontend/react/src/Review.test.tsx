@@ -67,6 +67,9 @@ beforeEach(() => {
       "/api/v1/me": { ...users.find((u) => u.id === user), company_id: null, permissions: permissions[user ?? ""] ?? [] },
       "/api/v1/companies/empresa-fixture/campaigns/2026-11/insights": [insight],
       "/api/v1/companies/empresa-fixture/insights/5": insight,
+      "/api/v1/companies/empresa-fixture/reports": [
+        { campaign_id: "2026-11", version: 1, status: "borrador", sha256: "x", created_at: "", approved_at: null },
+      ],
     };
     return url in routes ? json(200, routes[url]) : json(404, {});
   });
@@ -124,4 +127,14 @@ test("las hipótesis del modelo se presentan como borrador pendiente de revisió
   await user.click(screen.getByRole("button", { name: "Proponer hipótesis con el modelo" }));
   expect(posts.at(-1)!.url).toMatch(/\/insights\/5\/llm-hypotheses$/);
   expect(await screen.findByRole("note")).toBeTruthy();
+});
+
+test("el informe de la campaña: borradores para la consultora y aprobación reservada a Alejandro", async () => {
+  await open("consultora");
+  expect(await screen.findByRole("button", { name: "Descargar versión 1" })).toBeTruthy();
+  expect(screen.queryByRole("button", { name: /Aprobar versión 1 del informe/ })).toBeNull();
+  cleanup();
+  const user = await open("alejandro");
+  await user.click(await screen.findByRole("button", { name: "Aprobar versión 1 del informe" }));
+  expect(posts.at(-1)!.url).toBe("/api/v1/companies/empresa-fixture/campaigns/2026-11/reports/1/approve");
 });

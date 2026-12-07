@@ -15,6 +15,7 @@ const portal = {
   company: { id: "empresa-fixture", name: "Empresa de prueba" },
   read_only: true,
   notice: "Contenido publicado (fixture).",
+  reports: [{ campaign_id: "2026-06", version: 2, status: "aprobado", sha256: "x", created_at: "", approved_at: "2026-12-07T10:00:00+00:00" }],
   results: [
     {
       campaign: { id: "2026-06", label: "Junio de 2026" },
@@ -107,7 +108,10 @@ test("la empresa consulta en solo lectura lo publicado: resultados, evolución, 
   expect(within(second).getByText(/Sin plan de acción publicado/)).toBeTruthy();
   // No live data and no write controls.
   expect(calls.some((c) => c.url.includes("/results") || c.url.includes("/campaigns"))).toBe(false);
-  expect(screen.queryByRole("button")).toBeNull();
+  // The only control is the download of an approved report; no write controls.
+  expect(screen.getAllByRole("button").map((b) => b.textContent)).toEqual([
+    "Descargar informe de la campaña 2026-06, versión 2 (PDF)",
+  ]);
 });
 
 test("la consultora ve la vista previa del portal tal como la verá la empresa", async () => {

@@ -1,6 +1,16 @@
 // Corporate portal (add-consultancy-mvp 5.1): read-only, built only from the snapshots
 // that the approver published. This view never asks for live results.
-import type { PortalAction, PortalContent, PortalInsight, PortalResults } from "./consultancyApi";
+import { useState } from "react";
+import {
+  ApiError,
+  apiDownload,
+  reportFile,
+  reportPath,
+  type PortalAction,
+  type PortalContent,
+  type PortalInsight,
+  type PortalResults,
+} from "./consultancyApi";
 
 const percent = (value: number | null | undefined) =>
   value === null || value === undefined ? "—" : `${value.toLocaleString("es-ES", { maximumFractionDigits: 1 })} %`;
@@ -159,7 +169,34 @@ function InsightBlock({ insight, actions }: { insight: PortalInsight; actions: P
   );
 }
 
-export default function Portal({ data, preview }: { data: PortalContent; preview: boolean }) {
+function Reports({ data, user }: { data: PortalContent; user: string }) {
+  const [error, setError] = useState("");
+  if (!data.reports.length) return null;
+  return (
+    <section aria-labelledby="portal-reports">
+      <h2 id="portal-reports">Informes aprobados</h2>
+      <ul>
+        {data.reports.map((r) => (
+          <li key={`${r.campaign_id}-${r.version}`}>
+            <button
+              onClick={() =>
+                apiDownload(reportPath(data.company.id, r.campaign_id, r.version), user, reportFile(data.company.id, r.campaign_id, r.version)).catch(
+                  (e: unknown) => setError(e instanceof ApiError ? e.message : "No se ha podido descargar el informe."),
+                )
+              }
+            >
+              Descargar informe de la campaña {r.campaign_id}, versión {r.version} (PDF)
+            </button>{" "}
+            <small>aprobado el {r.approved_at ? new Date(r.approved_at).toLocaleDateString("es-ES") : "—"}</small>
+          </li>
+        ))}
+      </ul>
+      {error && <p role="alert">{error}</p>}
+    </section>
+  );
+}
+
+export default function Portal({ data, preview, user }: { data: PortalContent; preview: boolean; user: string }) {
   const empty = !data.results.length && !data.insights.length;
   return (
     <>
@@ -169,6 +206,7 @@ export default function Portal({ data, preview }: { data: PortalContent; preview
         Solo lectura. {data.notice}
       </p>
       {empty && <p role="status">Todavía no hay contenido publicado para tu empresa.</p>}
+      <Reports data={data} user={user} />
       {data.results.length > 0 && (
         <section aria-labelledby="portal-results">
           <h2 id="portal-results">Resultados seleccionados</h2>
