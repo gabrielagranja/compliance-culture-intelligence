@@ -49,7 +49,7 @@ Cada incremento termina integrado, probado y demostrable. Requisitos previos: `h
 - [x] 4.1 Motor estadístico y plantillas de hallazgos con evidencia verificada y limitación.
 - [x] 4.2 Flujo proponer, editar, aprobar o descartar y publicar, con registro de auditoría; verificar que lo descartado nunca llega a la empresa.
 - [x] 4.3 Hipótesis con LLM opcional limitado a identificadores de evidencia existentes; verificar el rechazo de referencias inventadas.
-- [ ] 4.4 Recomendaciones y acciones.
+- [x] 4.4 Recomendaciones y acciones.
 
 ### Notas de la tarea 4.1
 
@@ -132,6 +132,19 @@ Cada incremento termina integrado, probado y demostrable. Requisitos previos: `h
   - Segunda ejecución: dos abstenciones y tres afirmaciones rechazadas (causalidad, cifras de OSH Pulse inventadas para la empresa, sin resultado de la empresa); ningún borrador guardado. Latencia de 36 a 81 s por llamada, unos 1.300 tokens de entrada y de 66 a 537 de salida, coste 0.
   - Claude y OpenAI **no se han verificado con un proveedor real**: no hay credenciales autorizadas en este entorno.
 - **Limitación.** Un modelo local de 3B aporta pocas hipótesis útiles; la verificación evita que lleguen errores, no suple la calidad. Valorar un modelo mayor cuando haya credenciales autorizadas.
+
+### Notas de la tarea 4.4
+
+- **Diseño.** Las recomendaciones siguen siendo parte del hallazgo y se aprueban con él. Su plan de acción vive en tablas propias (`cci.actions`: `action_plans` y `action_plan_revisions`), porque el responsable, la prioridad, el plazo y el estado cambian durante la ejecución, y esos cambios no deben crear versiones del hallazgo ni devolver a revisión lo aprobado.
+- **Vínculos.** Cada acción se crea solo desde una recomendación de la **versión aprobada** y guarda:
+  - el hallazgo, la versión aprobada y el índice y texto de la recomendación;
+  - las evidencias de esa versión (todas o un subconjunto; nunca otras).
+  - Si el hallazgo se edita después, la acción sigue ligada a lo aprobado e indica si la recomendación sigue en la versión vigente (`recommendation_current`) y el estado del hallazgo.
+- **Campos:** título, descripción, responsable (persona o rol), prioridad (`alta`, `media`, `baja`), plazo (fecha, no pasada al fijarla) y estado (`pendiente`, `en_curso`, `bloqueada`, `completada`, `cancelada`).
+- **Revisiones.** Cada cambio es una revisión nueva con autor, fecha, campos cambiados y nota; `base_revision` evita sobrescrituras (409). Bloquear, cancelar y reabrir una acción cerrada exigen nota. Todo queda en el registro de auditoría (`crear_accion`, `actualizar_accion`).
+- **Seguimiento.** `GET /api/v1/companies/{id}/actions` (filtros por estado y hallazgo) ordena el trabajo abierto por prioridad y plazo, cuenta por estado y marca las acciones vencidas. El detalle del hallazgo incluye sus acciones.
+- **Acceso.** Solo la consultora. La empresa no ve los planes hasta que el portal (5.1) defina qué se comparte; las rutas entran en la batería de aislamiento.
+- **Pendiente de decisión:** si los planes se comparten con la empresa (y con qué aprobación) y si cancelar una acción debe reservarse a Alejandro, como el descarte de hallazgos.
 
 ## 5. Portal corporativo e informe
 

@@ -51,7 +51,7 @@ def company_routes(client):
 
 def fill(path, company_id):
     return (path.replace("{company_id}", company_id).replace("{campaign_id}", COMPANIES[company_id])
-            .replace("{variable_id}", "genero").replace("{insight_id}", "1"))[len(API_PREFIX):]
+            .replace("{variable_id}", "genero").replace("{insight_id}", "1").replace("{action_id}", "1"))[len(API_PREFIX):]
 
 
 def test_identity_is_required_and_declared_as_demo(client):

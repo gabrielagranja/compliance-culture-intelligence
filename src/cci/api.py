@@ -32,6 +32,7 @@ from cci.analytics import campaign_evolution
 from cci.findings import Resources, build_catalog, findings_report
 from cci.review import ReviewError, Reviewer, ReviewStore
 from cci import hypotheses
+from cci.actions import ActionStore
 from cci.privacy import PRIVACY_RULES, PrivacyRules
 from cci.segmentation import align_across_campaigns, crossing
 from cci.pulse import aggregate, load_questionnaire
@@ -142,6 +143,27 @@ class CommentIn(BaseModel):
 class GroupIn(BaseModel):
     title: str
     insight_ids: list[int]
+
+
+class ActionIn(BaseModel):
+    recommendation: int
+    title: str
+    owner: str
+    priority: Literal["alta", "media", "baja"]
+    due_date: str
+    description: str = ""
+    evidence: list[str] = Field(default_factory=list)
+
+
+class ActionUpdate(BaseModel):
+    base_revision: int
+    note: str = ""
+    title: str | None = None
+    description: str | None = None
+    owner: str | None = None
+    priority: Literal["alta", "media", "baja"] | None = None
+    due_date: str | None = None
+    status: Literal["pendiente", "en_curso", "bloqueada", "completada", "cancelada"] | None = None
 
 
 def create_app(database: Path, rules: PrivacyRules = PRIVACY_RULES, generator: Any = None, judge: Any = None) -> FastAPI:
@@ -318,6 +340,7 @@ def create_app(database: Path, rules: PrivacyRules = PRIVACY_RULES, generator: A
         return build_catalog(company_id, [{"id": r.id, "label": r.label} for r in rows], outputs, questionnaire, resources)
 
     store = ReviewStore(engine, catalog_for)
+    plans = ActionStore(store)
 
     def readable_company(company_id: str, user: User) -> DemoUser:
         """Runs before the body is read: another company's resource is a 404, like a missing one."""
@@ -363,7 +386,7 @@ def create_app(database: Path, rules: PrivacyRules = PRIVACY_RULES, generator: A
 
     @app.get(insight_path)
     def get_insight(company_id: str, insight_id: int, user: Consultant) -> dict[str, Any]:
-        return store.detail(company_id, insight_id)
+        return {**store.detail(company_id, insight_id), "actions": plans.list(company_id, insight_id)["actions"]}
 
     @app.post(f"{insight_path}/versions", status_code=201)
     def edit_insight(company_id: str, insight_id: int, body: InsightEdit, user: Consultant) -> dict[str, Any]:
@@ -403,6 +426,27 @@ def create_app(database: Path, rules: PrivacyRules = PRIVACY_RULES, generator: A
         detail = store.detail(company_id, insight_id)
         catalog = catalog_for(company_id, detail["campaign_id"])
         return hypotheses.propose(store, user.id, company_id, insight_id, catalog, questionnaire, generator, judge)
+
+    @app.post(f"{insight_path}/actions", status_code=201)
+    def create_action(company_id: str, insight_id: int, body: ActionIn, user: Consultant) -> dict[str, Any]:
+        """Action plan for a recommendation of the approved version (task 4.4)."""
+        fields = body.model_dump(exclude={"recommendation"})
+        return plans.detail(company_id, plans.create(user.id, company_id, insight_id, body.recommendation, fields))
+
+    @app.get(f"{API_PREFIX}/companies/{{company_id}}/actions")
+    def list_actions(company_id: str, user: Consultant, status: str | None = None,
+                     insight_id: int | None = None) -> dict[str, Any]:
+        return plans.list(company_id, insight_id, status)
+
+    @app.get(f"{API_PREFIX}/companies/{{company_id}}/actions/{{action_id}}")
+    def get_action(company_id: str, action_id: int, user: Consultant) -> dict[str, Any]:
+        return plans.detail(company_id, action_id)
+
+    @app.post(f"{API_PREFIX}/companies/{{company_id}}/actions/{{action_id}}/revisions", status_code=201)
+    def update_action(company_id: str, action_id: int, body: ActionUpdate, user: Consultant) -> dict[str, Any]:
+        changes = body.model_dump(exclude={"base_revision", "note"}, exclude_none=True)
+        plans.update(user.id, company_id, action_id, body.base_revision, changes, body.note)
+        return plans.detail(company_id, action_id)
 
     @app.get(f"{API_PREFIX}/companies/{{company_id}}/llm-runs")
     def llm_runs(company_id: str, user: Consultant) -> dict[str, Any]:
