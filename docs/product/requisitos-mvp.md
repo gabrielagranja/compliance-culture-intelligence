@@ -52,7 +52,7 @@ Registro de los requisitos de Ethical Strategists para el MVP del ciclo de consu
 | H06 | Umbrales y priorización en el frontend; sin alerta < 10 | `privacy-controls`, `campaign-analytics` | Especificado | Sí |
 | H07 | Pruebas ligadas a cifras del dataset | `add-react-experience` tarea 2.3 | Pendiente (F3) | Sí |
 | H08 | Verificación y CI incompletos | README con las tres verificaciones; alineación de CI propuesta | Parcial (ver decisiones) | Sí |
-| H09 | PR #44 sin integrar | Estado remoto no verificable (repositorio privado, sin `gh` ni MCP) | Bloqueado | Sí |
+| H09 | PR #44 sin integrar | Integrada en `dev` el 6-12-2026 (`2a412d3`) con los tres checks del CI en verde, verificado con `gh`. Las ramas apiladas sobre ella se integran en `dev` sin rebase | Hecho | Sí |
 | H10 | Activos de marca en Git | `docs/design/autorizacion-activos-marca.md` | Pendiente de autorización | Sí |
 | H11 | `.agents/` sin seguimiento | `.agents/skills/` versionado; `blueprint/` en `.gitignore` | Hecho | No |
 | H12 | Texto del LLM no verificado | `compliance-copilot`, ADR 0007 | Especificado | Sí |
