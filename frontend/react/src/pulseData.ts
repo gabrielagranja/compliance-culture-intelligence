@@ -87,7 +87,7 @@ export type GroupResult = {
   dimensions?: DimensionResult[];
 };
 
-export const aggregated = aggregatedJson as unknown as {
+export type AggregatedResults = {
   questionnaire_version: string;
   config: { dont_know: string; dimension_method: string };
   /** Privacy rules decided in the backend (cci.privacy); the interface never fixes them. */
@@ -102,3 +102,5 @@ export const aggregated = aggregatedJson as unknown as {
   company: Omit<GroupResult, "id" | "label">;
   areas: GroupResult[];
 };
+
+export const aggregated = aggregatedJson as unknown as AggregatedResults;

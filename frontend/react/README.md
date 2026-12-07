@@ -18,6 +18,10 @@ El navegador nunca recibe respuestas individuales ni conteos de grupos protegido
 
 **Fuentes de datos.** La vista lee [`shared/panel/`](../../shared/panel/), que genera `uv run cci export-panel`: indicadores agregados de Malasia y OSH Pulse con la ficha de cada fuente, y el resumen del modelo de factores asociados. Sin microdatos ni predicciones individuales.
 
+## Consultoría (API)
+
+La vista «Consultoría» (`#/consultoria`) carga la cartera y los resultados de campaña desde la API de consultoría (`uv run cci api`, puerto 8788), que Vite reenvía bajo `/api/v1` (se puede cambiar con `CCI_CONSULTANCY_API_TARGET`). La identidad se elige en un selector de demostración que no es autenticación; el servidor autoriza cada petición. El router es `wouter` con rutas hash; los enlaces antiguos (`#pulse`) siguen funcionando. Las pruebas usan `src/fixtures/campaign-results.json`.
+
 ## Consulta documental
 
 Por defecto solo se pueden explorar ejemplos editoriales (sin red). El formulario libre permanece desactivado. Para integrar un servicio de desarrollo, servir la aplicación y la API bajo el mismo origen y compilar con VITE_DOCUMENTAL_API=enabled. Contrato propuesto: POST /api/policy-assistant, cuerpo {question:string}; salida {status:"answered",answer:string,citations:[{section:string,quote:string}]} o {status:"abstained",reason:string}. Una respuesta sin citas se descarta. El backend debe validar los pasajes literales contra el corpus, controlar alcance y acceso y evitar registrar preguntas sensibles.

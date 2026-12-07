@@ -1,0 +1,425 @@
+{
+ "questionnaire_version": "pulse-v2",
+ "config": {
+  "dont_know": "separate_over_received",
+  "dimension_method": "pooled"
+ },
+ "privacy": {
+  "minimum_publication": 5,
+  "minimum_publication_status": "pendiente_de_decision",
+  "small_area_alert": 10,
+  "allowed_crossings": []
+ },
+ "origin": "pulse_simulated",
+ "vocabulary": {
+  "strength": "fortaleza",
+  "improvement": "oportunidad de mejora"
+ },
+ "dimensions": [
+  {
+   "id": "claridad",
+   "label": "Claridad"
+  },
+  {
+   "id": "congruencia_direccion",
+   "label": "Congruencia de la dirección"
+  },
+  {
+   "id": "congruencia_mando",
+   "label": "Congruencia del mando directo"
+  },
+  {
+   "id": "viabilidad",
+   "label": "Viabilidad"
+  },
+  {
+   "id": "apoyo",
+   "label": "Apoyo"
+  },
+  {
+   "id": "transparencia",
+   "label": "Transparencia"
+  },
+  {
+   "id": "capacidad_discusion",
+   "label": "Capacidad de discusión"
+  },
+  {
+   "id": "sancionabilidad",
+   "label": "Sancionabilidad"
+  }
+ ],
+ "alerts": [
+  {
+   "area": "fixture-b",
+   "type": "agrupacion_recomendada",
+   "below": 10
+  }
+ ],
+ "company": {
+  "status": "published",
+  "responses": 24,
+  "headcount": 33,
+  "participation_percent": 72.7,
+  "comments": 7,
+  "questions": [
+   {
+    "id": "P01",
+    "dimension": "claridad",
+    "status": "published",
+    "strength_percent": 50.0,
+    "improvement_percent": 50.0,
+    "valid": 20,
+    "dont_know_percent": 10.0
+   },
+   {
+    "id": "P02",
+    "dimension": "congruencia_direccion",
+    "status": "published",
+    "strength_percent": 50.0,
+    "improvement_percent": 50.0,
+    "valid": 20,
+    "dont_know_percent": 10.0
+   },
+   {
+    "id": "P03",
+    "dimension": "congruencia_mando",
+    "status": "published",
+    "strength_percent": 50.0,
+    "improvement_percent": 50.0,
+    "valid": 20,
+    "dont_know_percent": 10.0
+   },
+   {
+    "id": "P04",
+    "dimension": "congruencia_mando",
+    "status": "published",
+    "strength_percent": 50.0,
+    "improvement_percent": 50.0,
+    "valid": 20,
+    "dont_know_percent": 10.0
+   },
+   {
+    "id": "P05",
+    "dimension": "viabilidad",
+    "status": "published",
+    "strength_percent": 50.0,
+    "improvement_percent": 50.0,
+    "valid": 20,
+    "dont_know_percent": 10.0
+   },
+   {
+    "id": "P06",
+    "dimension": "viabilidad",
+    "status": "published",
+    "strength_percent": 50.0,
+    "improvement_percent": 50.0,
+    "valid": 20,
+    "dont_know_percent": 10.0
+   },
+   {
+    "id": "P07",
+    "dimension": "apoyo",
+    "status": "published",
+    "strength_percent": 50.0,
+    "improvement_percent": 50.0,
+    "valid": 20,
+    "dont_know_percent": 10.0
+   },
+   {
+    "id": "P08",
+    "dimension": "transparencia",
+    "status": "published",
+    "strength_percent": 50.0,
+    "improvement_percent": 50.0,
+    "valid": 20,
+    "dont_know_percent": 10.0
+   },
+   {
+    "id": "P09",
+    "dimension": "capacidad_discusion",
+    "status": "published",
+    "strength_percent": 50.0,
+    "improvement_percent": 50.0,
+    "valid": 20,
+    "dont_know_percent": 10.0
+   },
+   {
+    "id": "P10",
+    "dimension": "capacidad_discusion",
+    "status": "published",
+    "strength_percent": 50.0,
+    "improvement_percent": 50.0,
+    "valid": 20,
+    "dont_know_percent": 10.0
+   },
+   {
+    "id": "P11",
+    "dimension": "sancionabilidad",
+    "status": "published",
+    "strength_percent": 50.0,
+    "improvement_percent": 50.0,
+    "valid": 20,
+    "dont_know_percent": 10.0
+   },
+   {
+    "id": "P12",
+    "dimension": "sancionabilidad",
+    "status": "published",
+    "strength_percent": 50.0,
+    "improvement_percent": 50.0,
+    "valid": 20,
+    "dont_know_percent": 10.0
+   }
+  ],
+  "dimensions": [
+   {
+    "id": "claridad",
+    "label": "Claridad",
+    "status": "published",
+    "strength_percent": 50.0,
+    "improvement_percent": 50.0
+   },
+   {
+    "id": "congruencia_direccion",
+    "label": "Congruencia de la dirección",
+    "status": "published",
+    "strength_percent": 51.0,
+    "improvement_percent": 49.0
+   },
+   {
+    "id": "congruencia_mando",
+    "label": "Congruencia del mando directo",
+    "status": "published",
+    "strength_percent": 52.0,
+    "improvement_percent": 48.0
+   },
+   {
+    "id": "viabilidad",
+    "label": "Viabilidad",
+    "status": "published",
+    "strength_percent": 53.0,
+    "improvement_percent": 47.0
+   },
+   {
+    "id": "apoyo",
+    "label": "Apoyo",
+    "status": "published",
+    "strength_percent": 54.0,
+    "improvement_percent": 46.0
+   },
+   {
+    "id": "transparencia",
+    "label": "Transparencia",
+    "status": "published",
+    "strength_percent": 55.0,
+    "improvement_percent": 45.0
+   },
+   {
+    "id": "capacidad_discusion",
+    "label": "Capacidad de discusión",
+    "status": "published",
+    "strength_percent": 56.0,
+    "improvement_percent": 44.0
+   },
+   {
+    "id": "sancionabilidad",
+    "label": "Sancionabilidad",
+    "status": "published",
+    "strength_percent": 57.0,
+    "improvement_percent": 43.0
+   }
+  ]
+ },
+ "areas": [
+  {
+   "id": "fixture-a",
+   "label": "Área de prueba A",
+   "status": "published",
+   "responses": 20,
+   "headcount": 25,
+   "participation_percent": 80.0,
+   "comments": 6,
+   "questions": [
+    {
+     "id": "P01",
+     "dimension": "claridad",
+     "status": "published",
+     "strength_percent": 60.0,
+     "improvement_percent": 40.0,
+     "valid": 20,
+     "dont_know_percent": 10.0
+    },
+    {
+     "id": "P02",
+     "dimension": "congruencia_direccion",
+     "status": "published",
+     "strength_percent": 60.0,
+     "improvement_percent": 40.0,
+     "valid": 20,
+     "dont_know_percent": 10.0
+    },
+    {
+     "id": "P03",
+     "dimension": "congruencia_mando",
+     "status": "published",
+     "strength_percent": 60.0,
+     "improvement_percent": 40.0,
+     "valid": 20,
+     "dont_know_percent": 10.0
+    },
+    {
+     "id": "P04",
+     "dimension": "congruencia_mando",
+     "status": "published",
+     "strength_percent": 60.0,
+     "improvement_percent": 40.0,
+     "valid": 20,
+     "dont_know_percent": 10.0
+    },
+    {
+     "id": "P05",
+     "dimension": "viabilidad",
+     "status": "published",
+     "strength_percent": 60.0,
+     "improvement_percent": 40.0,
+     "valid": 20,
+     "dont_know_percent": 10.0
+    },
+    {
+     "id": "P06",
+     "dimension": "viabilidad",
+     "status": "published",
+     "strength_percent": 60.0,
+     "improvement_percent": 40.0,
+     "valid": 20,
+     "dont_know_percent": 10.0
+    },
+    {
+     "id": "P07",
+     "dimension": "apoyo",
+     "status": "published",
+     "strength_percent": 60.0,
+     "improvement_percent": 40.0,
+     "valid": 20,
+     "dont_know_percent": 10.0
+    },
+    {
+     "id": "P08",
+     "dimension": "transparencia",
+     "status": "published",
+     "strength_percent": 60.0,
+     "improvement_percent": 40.0,
+     "valid": 20,
+     "dont_know_percent": 10.0
+    },
+    {
+     "id": "P09",
+     "dimension": "capacidad_discusion",
+     "status": "published",
+     "strength_percent": 60.0,
+     "improvement_percent": 40.0,
+     "valid": 20,
+     "dont_know_percent": 10.0
+    },
+    {
+     "id": "P10",
+     "dimension": "capacidad_discusion",
+     "status": "published",
+     "strength_percent": 60.0,
+     "improvement_percent": 40.0,
+     "valid": 20,
+     "dont_know_percent": 10.0
+    },
+    {
+     "id": "P11",
+     "dimension": "sancionabilidad",
+     "status": "published",
+     "strength_percent": 60.0,
+     "improvement_percent": 40.0,
+     "valid": 20,
+     "dont_know_percent": 10.0
+    },
+    {
+     "id": "P12",
+     "dimension": "sancionabilidad",
+     "status": "published",
+     "strength_percent": 60.0,
+     "improvement_percent": 40.0,
+     "valid": 20,
+     "dont_know_percent": 10.0
+    }
+   ],
+   "dimensions": [
+    {
+     "id": "claridad",
+     "label": "Claridad",
+     "status": "published",
+     "strength_percent": 60.0,
+     "improvement_percent": 40.0
+    },
+    {
+     "id": "congruencia_direccion",
+     "label": "Congruencia de la dirección",
+     "status": "published",
+     "strength_percent": 61.0,
+     "improvement_percent": 39.0
+    },
+    {
+     "id": "congruencia_mando",
+     "label": "Congruencia del mando directo",
+     "status": "published",
+     "strength_percent": 62.0,
+     "improvement_percent": 38.0
+    },
+    {
+     "id": "viabilidad",
+     "label": "Viabilidad",
+     "status": "published",
+     "strength_percent": 63.0,
+     "improvement_percent": 37.0
+    },
+    {
+     "id": "apoyo",
+     "label": "Apoyo",
+     "status": "published",
+     "strength_percent": 64.0,
+     "improvement_percent": 36.0
+    },
+    {
+     "id": "transparencia",
+     "label": "Transparencia",
+     "status": "published",
+     "strength_percent": 65.0,
+     "improvement_percent": 35.0
+    },
+    {
+     "id": "capacidad_discusion",
+     "label": "Capacidad de discusión",
+     "status": "published",
+     "strength_percent": 66.0,
+     "improvement_percent": 34.0
+    },
+    {
+     "id": "sancionabilidad",
+     "label": "Sancionabilidad",
+     "status": "published",
+     "strength_percent": 67.0,
+     "improvement_percent": 33.0
+    }
+   ]
+  },
+  {
+   "id": "fixture-b",
+   "label": "Área de prueba B",
+   "status": "protected",
+   "reason": "grupo_pequeno"
+  }
+ ],
+ "campaign": {
+  "company_id": "empresa-fixture",
+  "id": "2026-01",
+  "label": "Enero de 2026"
+ },
+ "synthetic_notice": "Datos de prueba (fixture), no proceden del escenario."
+}

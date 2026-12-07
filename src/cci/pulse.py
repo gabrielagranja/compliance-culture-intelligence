@@ -195,25 +195,37 @@ _BASE_STRENGTH = {
 _AREA_OFFSET = {"operaciones": 0.03, "comercial": -0.08, "servicios": 0.05, "direccion": 0.02}
 
 
+def simulate_response(
+    generator: random.Random,
+    questionnaire: Questionnaire,
+    area_id: str,
+    area_offset: float = 0.0,
+    dimension_shift: Mapping[str, float] | None = None,
+) -> dict[str, str]:
+    """One fictitious response. ``dimension_shift`` moves the strength of a dimension (pilot scenario)."""
+    shift = dimension_shift or {}
+    response = {"area": area_id}
+    for question in questionnaire.questions:
+        if generator.random() < 0.06:
+            response[question.id] = DONT_KNOW
+            continue
+        strength = _BASE_STRENGTH.get(question.id, 0.6) + area_offset + shift.get(question.dimension, 0.0)
+        if generator.random() < strength:
+            response[question.id] = generator.choice(["3", "4"])
+        else:
+            response[question.id] = generator.choice(["1", "2"])
+    response["comment"] = "Comentario simulado." if generator.random() < 0.3 else ""
+    return response
+
+
 def simulate_responses(questionnaire: Questionnaire, areas: Sequence[Area], seed: int) -> list[dict[str, str]]:
     """Deterministic fictitious responses for the MVP demonstration."""
     generator = random.Random(seed)
-    responses = []
-    for area in areas:
-        for _ in range(area.responses):
-            response = {"area": area.id}
-            for question in questionnaire.questions:
-                if generator.random() < 0.06:
-                    response[question.id] = DONT_KNOW
-                    continue
-                strength = _BASE_STRENGTH.get(question.id, 0.6) + _AREA_OFFSET.get(area.id, 0.0)
-                if generator.random() < strength:
-                    response[question.id] = generator.choice(["3", "4"])
-                else:
-                    response[question.id] = generator.choice(["1", "2"])
-            response["comment"] = "Comentario simulado." if generator.random() < 0.3 else ""
-            responses.append(response)
-    return responses
+    return [
+        simulate_response(generator, questionnaire, area.id, _AREA_OFFSET.get(area.id, 0.0))
+        for area in areas
+        for _ in range(area.responses)
+    ]
 
 
 # --- indicators -------------------------------------------------------------------------

@@ -1,0 +1,62 @@
+{
+  "version": "pilot-scenario-v1",
+  "description": "Escenario sintético y diseñado del piloto de consultoría. Empresas, áreas, campañas, tendencias y personas son ficticias. Sirve para verificar la plataforma; no valida el modelo ni describe ninguna organización real.",
+  "seed": 20261206,
+  "questionnaire_version": "pulse-v2",
+  "segmentation_variables": [
+    {"id": "genero", "label": "Género", "status": "propuesta", "categories": ["Mujer", "Hombre", "Otro o prefiere no decirlo"], "weights": [0.48, 0.48, 0.04]},
+    {"id": "edad", "label": "Rango de edad", "status": "propuesta", "categories": ["Menos de 30", "De 30 a 44", "45 o más"], "weights": [0.25, 0.45, 0.30]},
+    {"id": "antiguedad", "label": "Antigüedad", "status": "propuesta", "categories": ["Menos de 2 años", "De 2 a 5 años", "Más de 5 años"], "weights": [0.30, 0.35, 0.35]},
+    {"id": "nivel", "label": "Nivel jerárquico", "status": "propuesta", "categories": ["Sin personas a cargo", "Mando intermedio", "Dirección"], "weights": [0.75, 0.20, 0.05]},
+    {"id": "modalidad", "label": "Modalidad de trabajo", "status": "propuesta", "categories": ["Presencial", "Híbrida", "Remota"], "weights": [0.50, 0.40, 0.10]}
+  ],
+  "dimension_trends": {
+    "claridad": {"trend": "mejora", "shift": [0.0, 0.04, 0.08]},
+    "congruencia_direccion": {"trend": "estable", "shift": [0.0, 0.0, 0.0]},
+    "congruencia_mando": {"trend": "mejora", "shift": [0.0, 0.05, 0.10]},
+    "viabilidad": {"trend": "empeora", "shift": [0.0, -0.04, -0.08]},
+    "apoyo": {"trend": "mejora", "shift": [0.0, 0.05, 0.10]},
+    "transparencia": {"trend": "estable", "shift": [0.0, 0.0, 0.0]},
+    "capacidad_discusion": {"trend": "mejora", "shift": [0.0, 0.04, 0.08]},
+    "sancionabilidad": {"trend": "empeora", "shift": [0.0, -0.03, -0.06]}
+  },
+  "companies": [
+    {
+      "id": "empresa-1",
+      "name": "Empresa 1 (ficticia)",
+      "areas": [
+        {"id": "operaciones", "label": "Operaciones", "headcount": 75, "offset": 0.03},
+        {"id": "comercial", "label": "Comercial", "headcount": 55, "offset": -0.08},
+        {"id": "tecnologia", "label": "Tecnología", "headcount": 35, "offset": 0.02},
+        {"id": "administracion", "label": "Administración y Finanzas", "headcount": 30, "offset": 0.0},
+        {"id": "rrhh", "label": "Recursos Humanos", "headcount": 20, "offset": 0.05},
+        {"id": "marketing", "label": "Marketing", "headcount": 18, "offset": -0.03},
+        {"id": "legal", "label": "Legal y Compliance", "headcount": 9, "offset": 0.06},
+        {"id": "direccion", "label": "Dirección", "headcount": 8, "offset": 0.02}
+      ],
+      "campaigns": [
+        {"id": "2026-02", "label": "Febrero de 2026", "responses": 180, "trend_step": 0},
+        {"id": "2026-06", "label": "Junio de 2026", "responses": 200, "trend_step": 1},
+        {"id": "2026-11", "label": "Noviembre de 2026", "responses": 215, "trend_step": 2}
+      ]
+    },
+    {
+      "id": "empresa-2",
+      "name": "Empresa 2 (ficticia, solo para probar el aislamiento)",
+      "areas": [
+        {"id": "operaciones", "label": "Operaciones", "headcount": 20, "offset": -0.05},
+        {"id": "administracion", "label": "Administración", "headcount": 12, "offset": 0.0}
+      ],
+      "campaigns": [
+        {"id": "2026-10", "label": "Octubre de 2026", "responses": 24, "trend_step": 0}
+      ]
+    }
+  ],
+  "demo_users": [
+    {"id": "consultora-e1", "label": "Consultora de Ethical Strategists (cartera: Empresa 1)", "role": "consultor", "portfolio": ["empresa-1"]},
+    {"id": "consultor-e2", "label": "Consultor de Ethical Strategists (cartera: Empresa 2)", "role": "consultor", "portfolio": ["empresa-2"]},
+    {"id": "corporativo-e1", "label": "Usuario corporativo de la Empresa 1", "role": "corporativo", "company": "empresa-1"},
+    {"id": "corporativo-e2", "label": "Usuario corporativo de la Empresa 2", "role": "corporativo", "company": "empresa-2"},
+    {"id": "empleado-e1", "label": "Persona empleada de la Empresa 1", "role": "empleado", "company": "empresa-1"}
+  ]
+}

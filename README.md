@@ -22,7 +22,7 @@ La primera versión persigue dos resultados: un panel con indicadores agregados 
 | Pulse | Cuestionario v2, indicadores, participación y reglas de privacidad centrales (`src/cci/privacy.py`): mínimo de 5, protección por diferencia con varios grupos, por pregunta y en los recuentos de comentarios, y alerta de áreas de menos de 10 | Umbral definitivo de publicación pendiente de Ethical Strategists | Cruces, campañas y aplicación en la API por empresa (`add-consultancy-mvp`) |
 | Asistente documental | Modo extractivo con citas verificadas y abstención; API local; 16 de 18 casos (reservados 3 de 5) | Ollama evaluado; el texto generado no se verifica | Copilot con Claude o GPT y verificación de afirmaciones; **no está validado** |
 | Interfaz React | Inicio, Pulse local, resultados del Pulse simulado, referencias y modelo, asistente | Algunas afirmaciones de Inicio exceden lo verificado | Revisión en navegador real; rediseño SaaS ([identidad visual](docs/design/identidad-visual.md)) |
-| Ciclo de consultoría | — | — | Base sintética multiempresa, campañas, segmentación, hallazgos con revisión humana, portal e informe (`add-consultancy-mvp`) |
+| Ciclo de consultoría | Base sintética multiempresa en SQLite (Empresa 1 con tres campañas y Empresa 2 mínima) y API con identidad de demo, roles y aislamiento entre empresas probado | Vista «Consultoría» con identidad de demo que carga cartera y resultados de campaña desde la API | Evolución entre campañas, segmentación protegida, hallazgos con revisión humana, portal e informe (`add-consultancy-mvp`) |
 
 Decisiones abiertas: [gobernanza](docs/governance.md#decisiones-pendientes). Arquitectura: [ADR](docs/adr/README.md).
 
@@ -195,6 +195,20 @@ uv run cci pulse
 - **Protección:** con menos de 5 respuestas no se muestra el resultado; se aplica supresión complementaria si un área oculta pudiera deducirse por diferencia.
 - **Reglas pendientes del cliente:** se eligen por configuración (`--dont-know` y `--dimension-method`).
 - **Separación de datos:** las respuestas se guardan en `data/pulse_simulated/` con su origen y nunca se combinan con datos públicos. La salida no contiene respuestas individuales ni comentarios.
+
+### Piloto de consultoría (datos sintéticos)
+
+Escenario versionado en [`shared/pilot/scenario-v1.json`](shared/pilot/scenario-v1.json): Empresa 1 (250 personas, 8 áreas, campañas de febrero, junio y noviembre de 2026 con 180, 200 y 215 respuestas) y una Empresa 2 mínima para probar el aislamiento. Las tendencias por dimensión son un escenario **diseñado**.
+
+```bash
+uv run cci pilot   # genera la base SQLite en data/pulse_simulated/pilot/ (fuera de Git)
+uv run cci api     # API en http://127.0.0.1:8788/api/v1
+```
+
+- **Generación:** reutiliza el generador y el cuestionario del Pulse; la semilla, el escenario y la versión del generador quedan registrados en la base, y dos generaciones iguales producen el mismo contenido.
+- **Anonimato:** las respuestas no tienen ninguna relación con los usuarios ni campos identificativos; la plantilla se guarda como total por área y campaña.
+- **Acceso:** identidad de demostración en la cabecera `X-Demo-User` (no es autenticación). La consultora ve las empresas de su cartera; el usuario corporativo, solo su empresa y todavía no los resultados, que requieren el flujo de publicación; la persona empleada, ningún dato de empresa. Un recurso de otra empresa responde igual que uno inexistente (404).
+- **Privacidad:** los resultados se calculan con `cci.pulse.aggregate` y las reglas de `cci.privacy`. Las variables de segmentación están solo propuestas y los filtros y cruces no están habilitados.
 
 ### Asistente documental
 

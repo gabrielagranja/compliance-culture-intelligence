@@ -3,6 +3,7 @@ import {
   aggregated,
   dimensionLabel,
   questionText,
+  type AggregatedResults,
   type DimensionResult,
   type GroupResult,
 } from "./pulseData";
@@ -15,19 +16,12 @@ const points = (n: number) =>
   n.toLocaleString("es-ES", { maximumFractionDigits: 1 }) +
   " p.p.";
 
-const minimum = aggregated.privacy.minimum_publication;
-
-const protectedReason: Record<string, string> = {
+const protectedReasons = (minimum: number): Record<string, string> => ({
   grupo_pequeno: `Grupo protegido: tiene menos de ${minimum} respuestas, así que no se muestra ningún resultado.`,
   supresion_complementaria:
     "Grupo protegido para evitar que otro grupo pequeño pueda deducirse por diferencia con el total.",
   sin_respuestas: "Este grupo no tiene respuestas.",
-};
-
-const groups: GroupResult[] = [
-  { id: "all", label: "Toda la empresa", ...aggregated.company },
-  ...aggregated.areas,
-];
+});
 
 const published = (d: DimensionResult) => d.status === "published" && typeof d.strength_percent === "number";
 
@@ -105,17 +99,30 @@ function Priorities({ group }: { group: GroupResult }) {
   );
 }
 
-export default function Results() {
+type ResultsProps = {
+  /** Aggregated, protected output computed by the backend. Defaults to the static demo export. */
+  data?: AggregatedResults;
+  title?: string;
+  source?: string;
+};
+
+export default function Results({
+  data = aggregated,
+  title = "Resultados de la empresa de demostración",
+  source,
+}: ResultsProps) {
   const [id, select] = useState("all");
+  const minimum = data.privacy.minimum_publication;
+  const protectedReason = protectedReasons(minimum);
+  const groups: GroupResult[] = [{ id: "all", label: "Toda la empresa", ...data.company }, ...data.areas];
   const group = groups.find((g) => g.id === id);
   const isArea = id !== "all";
   return (
     <section>
-      <h2>Resultados de la empresa de demostración</h2>
+      <h2>{title}</h2>
       <p>
-        Fuente: Pulse {aggregated.questionnaire_version} con respuestas
-        simuladas · Áreas y plantilla ficticias · Sin periodo real. Las
-        respuestas introducidas en esta sesión no alimentan el panel.
+        {source ??
+          `Fuente: Pulse ${data.questionnaire_version} con respuestas simuladas · Áreas y plantilla ficticias · Sin periodo real. Las respuestas introducidas en esta sesión no alimentan el panel.`}
       </p>
       <label htmlFor="results-area">Población del indicador</label>
       <select
@@ -133,9 +140,9 @@ export default function Results() {
       {!group ? (
         <p role="status">No hay resultados disponibles para esta selección.</p>
       ) : null}
-      {group && aggregated.alerts.some((a) => a.area === group.id) && (
+      {group && data.alerts.some((a) => a.area === group.id) && (
         <p className="privacy-alert">
-          Aviso para el consultor: esta área tiene menos de {aggregated.privacy.small_area_alert} personas en
+          Aviso para el consultor: esta área tiene menos de {data.privacy.small_area_alert} personas en
           plantilla. Valora agruparla con otra. El aviso no cambia qué resultados se publican.
         </p>
       )}

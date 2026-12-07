@@ -1,0 +1,221 @@
+"""Consultancy API (OpenSpec change ``add-consultancy-mvp``, increment 1; ADR 0005).
+
+Every route that returns company data authorises the request in the server
+from the demo identity, never from what the interface shows or hides:
+
+- ``consultor``: the companies of their portfolio, including campaign results;
+- ``corporativo``: their own company, but no campaign results until the
+  publication workflow exists (only published content reaches companies);
+- ``empleado``: no company data; they only answer an open Pulse.
+
+A resource of a company the user cannot access is answered exactly like a
+missing one (404), so the API does not reveal whether it exists.
+
+The identity is a **demo identity** sent in the ``X-Demo-User`` header. It is
+not production authentication and every response says so.
+"""
+
+import json
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Annotated, Any
+
+from fastapi import Depends, FastAPI, Header, HTTPException, Request
+from fastapi.responses import JSONResponse
+from pydantic import BaseModel
+from sqlalchemy import Engine, select
+
+from cci import pilot
+from cci.privacy import PRIVACY_RULES
+from cci.pulse import aggregate, load_questionnaire
+
+API_PREFIX = "/api/v1"
+DEMO_HEADER = "X-Demo-User"
+DEMO_NOTICE = "Identidad de demostración: selecciona un usuario ficticio; no es autenticación de producción."
+NOT_FOUND = "Recurso no encontrado."
+
+
+@dataclass(frozen=True)
+class DemoUser:
+    id: str
+    label: str
+    role: str
+    company_id: str | None
+    portfolio: frozenset[str]
+
+    def companies(self) -> frozenset[str]:
+        """Companies whose data this user may read."""
+        if self.role == "consultor":
+            return self.portfolio
+        if self.role == "corporativo" and self.company_id:
+            return frozenset({self.company_id})
+        return frozenset()
+
+
+class Me(BaseModel):
+    id: str
+    label: str
+    role: str
+    company_id: str | None
+    identity: str = "demo"
+    notice: str = DEMO_NOTICE
+
+
+class DemoUserOut(BaseModel):
+    id: str
+    label: str
+    role: str
+
+
+class CompanyOut(BaseModel):
+    id: str
+    name: str
+    origin: str
+
+
+class AreaOut(BaseModel):
+    id: str
+    label: str
+
+
+class CompanyDetail(CompanyOut):
+    areas: list[AreaOut]
+
+
+class CampaignOut(BaseModel):
+    id: str
+    label: str
+    questionnaire_version: str
+    status: str
+
+
+def create_app(database: Path) -> FastAPI:
+    if not Path(database).is_file():
+        raise pilot.PilotError(f"Pilot database not found: {database}. Generate it with: uv run cci pilot")
+    engine: Engine = pilot.connect(database)
+    questionnaire = load_questionnaire()
+    app = FastAPI(title="Compliance Culture Intelligence API (demo)", docs_url=None, redoc_url=None, openapi_url=None)
+
+    @app.middleware("http")
+    async def _headers(request: Request, call_next):
+        response = await call_next(request)
+        response.headers["Cache-Control"] = "no-store"
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        response.headers["X-Demo-Identity"] = "true"
+        return response
+
+    @app.exception_handler(HTTPException)
+    async def _errors(_request: Request, exc: HTTPException):
+        return JSONResponse({"error": exc.detail}, status_code=exc.status_code)
+
+    # --- identity -------------------------------------------------------------------------
+
+    def current_user(x_demo_user: Annotated[str | None, Header(alias=DEMO_HEADER)] = None) -> DemoUser:
+        if not x_demo_user:
+            raise HTTPException(401, f"Falta la identidad de demostración ({DEMO_HEADER}).")
+        with engine.connect() as conn:
+            row = conn.execute(select(pilot.users).where(pilot.users.c.id == x_demo_user)).first()
+            if row is None:
+                raise HTTPException(401, "Identidad de demostración desconocida.")
+            owned = conn.execute(select(pilot.portfolio.c.company_id).where(pilot.portfolio.c.user_id == row.id)).scalars()
+            return DemoUser(row.id, row.label, row.role, row.company_id, frozenset(owned))
+
+    User = Annotated[DemoUser, Depends(current_user)]
+
+    def company_for(company_id: str, user: DemoUser) -> Any:
+        """The company row if the user may read it; otherwise the same 404 as a missing one."""
+        if company_id not in user.companies():
+            raise HTTPException(404, NOT_FOUND)
+        with engine.connect() as conn:
+            row = conn.execute(select(pilot.companies).where(pilot.companies.c.id == company_id)).first()
+        if row is None:
+            raise HTTPException(404, NOT_FOUND)
+        return row
+
+    def campaign_for(company_id: str, campaign_id: str, user: DemoUser) -> Any:
+        company_for(company_id, user)
+        with engine.connect() as conn:
+            row = conn.execute(
+                select(pilot.campaigns).where(
+                    pilot.campaigns.c.company_id == company_id, pilot.campaigns.c.id == campaign_id
+                )
+            ).first()
+        if row is None:
+            raise HTTPException(404, NOT_FOUND)
+        return row
+
+    # --- routes ---------------------------------------------------------------------------
+
+    @app.get(f"{API_PREFIX}/health")
+    def health() -> dict[str, Any]:
+        with engine.connect() as conn:
+            meta = pilot.generation_metadata(conn)
+        return {"status": "ok", "scenario_version": meta.get("scenario_version"), "identity": "demo"}
+
+    @app.get(f"{API_PREFIX}/demo-users", response_model=list[DemoUserOut])
+    def demo_users() -> list[DemoUserOut]:
+        """Fictitious identities for the demo selector. Not a login."""
+        with engine.connect() as conn:
+            rows = conn.execute(select(pilot.users).order_by(pilot.users.c.id)).all()
+        return [DemoUserOut(id=r.id, label=r.label, role=r.role) for r in rows]
+
+    @app.get(f"{API_PREFIX}/me", response_model=Me)
+    def me(user: User) -> Me:
+        return Me(id=user.id, label=user.label, role=user.role, company_id=user.company_id)
+
+    @app.get(f"{API_PREFIX}/companies", response_model=list[CompanyOut])
+    def list_companies(user: User) -> list[CompanyOut]:
+        allowed = sorted(user.companies())
+        with engine.connect() as conn:
+            rows = conn.execute(select(pilot.companies).where(pilot.companies.c.id.in_(allowed)).order_by(pilot.companies.c.id)).all()
+        return [CompanyOut(id=r.id, name=r.name, origin=r.origin) for r in rows]
+
+    @app.get(f"{API_PREFIX}/companies/{{company_id}}", response_model=CompanyDetail)
+    def get_company(company_id: str, user: User) -> CompanyDetail:
+        row = company_for(company_id, user)
+        with engine.connect() as conn:
+            area_rows = conn.execute(
+                select(pilot.areas).where(pilot.areas.c.company_id == company_id).order_by(pilot.areas.c.position)
+            ).all()
+        return CompanyDetail(id=row.id, name=row.name, origin=row.origin, areas=[AreaOut(id=a.id, label=a.label) for a in area_rows])
+
+    @app.get(f"{API_PREFIX}/companies/{{company_id}}/campaigns", response_model=list[CampaignOut])
+    def list_campaigns(company_id: str, user: User) -> list[CampaignOut]:
+        company_for(company_id, user)
+        with engine.connect() as conn:
+            rows = conn.execute(
+                select(pilot.campaigns).where(pilot.campaigns.c.company_id == company_id).order_by(pilot.campaigns.c.id)
+            ).all()
+        return [CampaignOut(id=r.id, label=r.label, questionnaire_version=r.questionnaire_version, status=r.status) for r in rows]
+
+    @app.get(f"{API_PREFIX}/companies/{{company_id}}/campaigns/{{campaign_id}}/results")
+    def campaign_results(company_id: str, campaign_id: str, user: User) -> dict[str, Any]:
+        """Aggregated, protected results: the Pulse calculation with the central privacy rules."""
+        campaign = campaign_for(company_id, campaign_id, user)
+        if user.role != "consultor":
+            raise HTTPException(403, "Los resultados de la campaña aún no están publicados para la empresa.")
+        with engine.connect() as conn:
+            frame, campaign_areas = pilot.campaign_frame(conn, company_id, campaign_id, questionnaire)
+        output = aggregate(frame, questionnaire, campaign_areas)
+        output["campaign"] = {"company_id": company_id, "id": campaign.id, "label": campaign.label}
+        output["synthetic_notice"] = "Datos sintéticos de un escenario diseñado; no describen ninguna organización real."
+        return output
+
+    @app.get(f"{API_PREFIX}/segmentation-variables")
+    def segmentation(user: User) -> dict[str, Any]:
+        """Catalogue of proposed variables. Crossings stay disabled until their protection exists."""
+        if user.role != "consultor":
+            raise HTTPException(403, "Solo la consultora puede consultar el catálogo.")
+        with engine.connect() as conn:
+            rows = conn.execute(select(pilot.segmentation_variables).order_by(pilot.segmentation_variables.c.id)).all()
+        return {
+            "variables": [
+                {"id": r.id, "label": r.label, "status": r.status, "categories": json.loads(r.categories)} for r in rows
+            ],
+            "filters_enabled": False,
+            "allowed_crossings": PRIVACY_RULES.to_dict()["allowed_crossings"],
+            "notice": "Variables propuestas y pendientes de ratificación. Los filtros y cruces no están habilitados.",
+        }
+
+    app.state.engine = engine
+    return app
