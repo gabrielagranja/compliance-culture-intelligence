@@ -85,9 +85,9 @@ function Shell() {
       >
         Saltar al contenido
       </a>
-      <header>
+      <header className="brand-header">
         <img src={logo} alt="Ethical Strategists" />
-        <p>Compliance Culture Intelligence</p>
+        <p>{view === "pulse" ? "Pulse" : "Compliance Culture Intelligence"}</p>
       </header>
       <nav aria-label="Navegación principal">
         {views.map((v, i) => (
@@ -103,7 +103,7 @@ function Shell() {
           </a>
         ))}
       </nav>
-      <main id="content" tabIndex={-1}>
+      <main id="content" tabIndex={-1} data-view={view}>
         <p className="notice">
           Demostración · Cuestionario en revisión · Utiliza únicamente datos
           ficticios.
@@ -233,35 +233,37 @@ export function Pulse({ visible = true }: { visible?: boolean }) {
   }
   return (
     <>
-      <p className="eyebrow">
+      <p className="eyebrow" hidden={step === 0}>
         {step === 5
           ? "Recorrido completado"
           : Object.keys(answers).length + " de 12 preguntas respondidas"}
       </p>
       <progress
+        hidden={step === 0}
         max={12}
         value={step === 5 ? 12 : Object.keys(answers).length}
         aria-label="Preguntas respondidas"
       />
-      <form onSubmit={submit} noValidate>
+      <form onSubmit={submit} noValidate className={step === 0 ? "pulse-landing-form" : undefined}>
         {sendError && <div role="alert">{sendError}</div>}
         {errorText && (
           <div ref={error} role="alert" tabIndex={-1}>
             {errorText}
           </div>
         )}
-        <h2 ref={heading} tabIndex={-1} className={step === 0 ? "accent-heading display" : undefined}>
-          {step === 0
-            ? "Tu voz importa."
-            : step === 4
+        {step !== 0 && (
+        <h2 ref={heading} tabIndex={-1} >
+          {step === 4
               ? "Revisa tu recorrido"
               : step === 5
                 ? "Gracias por probar el Pulse"
                 : `Bloque ${step} de 3`}
         </h2>
+        )}
         {step === 0 && (
-          <div className="pulse-welcome">
-            <div>
+          <div className="pulse-welcome immersive-hero">
+            <div className="hero-copy">
+            <h2 ref={heading} tabIndex={-1} className="accent-heading display">Tu voz importa.</h2>
             <p className="landing-lead">
               {questionnaire.questions.length} preguntas para conocer cómo vivimos la cultura de cumplimiento.
             </p>
@@ -294,8 +296,10 @@ export function Pulse({ visible = true }: { visible?: boolean }) {
                 </option>
               ))}
             </select>
+            <button type="submit" className="button-primary" disabled={sending}>Comenzar cuestionario <span aria-hidden="true">→</span></button>
+            <p className="fine-print">Participación voluntaria · Respuestas anónimas y agregadas</p>
             </div>
-            <div>
+            <div className="hero-scene">
               <EditorialPhoto slot="pulse" />
               <DotPrompt pose="acompana" title="Antes de responder">
                 <p>
@@ -376,27 +380,22 @@ export function Pulse({ visible = true }: { visible?: boolean }) {
               {live ? "Volver al inicio" : "Volver a probar"}
             </button>
           </>
-        ) : (
+        ) : step !== 0 ? (
           <div className="actions">
             {step > 0 && (
               <button type="button" onClick={() => go(step - 1)}>
                 Volver
               </button>
             )}
-            <button type="submit" disabled={sending} className={step === 0 ? "button-primary" : undefined}>
-              {step === 0 ? (
-                <>
-                  Comenzar cuestionario <span aria-hidden="true">→</span>
-                </>
-              ) : step === 4 ? (
+            <button type="submit" disabled={sending} >
+              {step === 4 ? (
                 live ? (sending ? "Enviando…" : "Enviar respuesta anónima") : "Finalizar la prueba"
               ) : (
                 "Continuar"
               )}
             </button>
-            {step === 0 && <p className="fine-print">Participación voluntaria · Respuestas anónimas y agregadas</p>}
           </div>
-        )}
+        ) : null}
       </form>
     </>
   );
