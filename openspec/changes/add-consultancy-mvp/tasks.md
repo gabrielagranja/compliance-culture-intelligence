@@ -143,13 +143,22 @@ Cada incremento termina integrado, probado y demostrable. Requisitos previos: `h
 - **Campos:** título, descripción, responsable (persona o rol), prioridad (`alta`, `media`, `baja`), plazo (fecha, no pasada al fijarla) y estado (`pendiente`, `en_curso`, `bloqueada`, `completada`, `cancelada`).
 - **Revisiones.** Cada cambio es una revisión nueva con autor, fecha, campos cambiados y nota; `base_revision` evita sobrescrituras (409). Bloquear, cancelar y reabrir una acción cerrada exigen nota. Todo queda en el registro de auditoría (`crear_accion`, `actualizar_accion`).
 - **Seguimiento.** `GET /api/v1/companies/{id}/actions` (filtros por estado y hallazgo) ordena el trabajo abierto por prioridad y plazo, cuenta por estado y marca las acciones vencidas. El detalle del hallazgo incluye sus acciones.
-- **Acceso.** Solo la consultora. La empresa no ve los planes hasta que el portal (5.1) defina qué se comparte; las rutas entran en la batería de aislamiento.
-- **Pendiente de decisión:** si los planes se comparten con la empresa (y con qué aprobación) y si cancelar una acción debe reservarse a Alejandro, como el descarte de hallazgos.
+- **Acceso.** Solo la consultora edita los planes; las rutas entran en la batería de aislamiento.
+- **Decisiones del 7-12-2026 (aplicadas en 5.1):** la empresa ve los planes que Alejandro aprueba y publica expresamente; las personas colaboradoras proponen cancelaciones (`cancelacion_propuesta`, con nota) y solo Alejandro cancela de forma definitiva o reabre una acción cancelada, con justificación y auditoría.
 
 ## 5. Portal corporativo e informe
 
-- [ ] 5.1 Portal con solo contenido publicado; verificar con pruebas de aislamiento y de publicación.
+- [x] 5.1 Portal con solo contenido publicado; verificar con pruebas de aislamiento y de publicación.
 - [ ] 5.2 Informe versionado descargable solo cuando está aprobado.
+
+### Notas de la tarea 5.1
+
+- **Solo lectura y solo instantáneas.** `GET /api/v1/companies/{id}/portal` reúne lo que Alejandro publicó: resultados seleccionados, conclusiones (hallazgos), recomendaciones y planes de acción. El portal nunca calcula nada para la empresa; los resultados en vivo siguen respondiendo 403 al usuario corporativo. Una prueba recorre todas las rutas de escritura con el usuario corporativo: todas responden 403.
+- **Resultados seleccionados** (`cci.portal`). Alejandro publica, por campaña, las dimensiones elegidas (con sus preguntas), con o sin áreas y con o sin la evolución hasta esa campaña. La instantánea sale de las salidas agregadas y protegidas: un área o una pregunta suprimidas conservan solo su estado, y la alerta de áreas con menos de 10 personas viaja con las áreas. Una publicación nueva sustituye a la anterior.
+- **Planes de acción** (`cci.actions`). Alejandro aprueba una revisión concreta y la publica como instantánea. Solo se publica si el hallazgo de origen está publicado y la recomendación forma parte de esa publicación; si se retira el hallazgo, sus acciones dejan de verse. Las revisiones posteriores no cambian lo publicado hasta que se aprueba y publica otra.
+- **Trazabilidad.** Cada instantánea conserva su versión o revisión y sus evidencias; publicar, retirar y los intentos denegados quedan en el registro de auditoría.
+- **Interfaz.** En «Consultoría», el usuario corporativo solo ve el enlace al portal; la consultora ve una vista previa idéntica. Las tablas muestran fortaleza, oportunidad de mejora y evolución; las hipótesis se rotulan como «para contrastar (no son conclusiones)».
+- **Evaluación del LLM preparada (sin ejecutar).** `uv run cci hypotheses-eval --generator claude --model claude-sonnet-5-5 --limit 6 --max-cost-usd 0.5` recorre el mismo camino que el producto, con los mismos controles, sobre una base sintética nueva. El informe (fuera de Git, en `data/hypotheses_eval/`) recoge aceptación, motivos de rechazo, latencia, tokens y coste, y una hoja de calidad para que la consultora valore pertinencia, respaldo y utilidad. Antes de llamar al proveedor estima el coste máximo (0,10 USD para 6 llamadas con Sonnet) y se detiene si supera el límite o si no hay credenciales. Probado solo con un modelo simulado.
 
 ## 6. Pulse del empleado conectado
 

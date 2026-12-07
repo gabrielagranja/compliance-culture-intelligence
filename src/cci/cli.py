@@ -9,6 +9,7 @@
     cci ask "<question>" [--policies policies] [--threshold N]
     cci assistant-eval [--cases evaluation/policy-assistant/cases.yaml] [--threshold N]
     cci serve [--port 8787] [--generator extractive|ollama|claude|openai]
+    cci hypotheses-eval --generator claude --model claude-sonnet-5-5 [--limit 6] [--max-cost-usd 0.5] [--judge]
     cci export-panel [--out shared/panel]
 
 ``load`` stores an immutable raw copy and prints its load record.
@@ -211,6 +212,33 @@ def _assistant_eval(args: argparse.Namespace) -> int:
     return 0
 
 
+def _hypotheses_eval(args: argparse.Namespace) -> int:
+    from cci.hypotheses_eval import estimate_cost, run_evaluation, write_report
+    from cci.llm import LLMError
+
+    model = None if args.generator == "ollama" else (args.model or {"claude": "claude-sonnet-5-5"}.get(args.generator))
+    calls = args.limit * (2 if args.judge else 1)
+    estimate = estimate_cost(model, calls)
+    if estimate is None:
+        print(f"Evaluation not run: no published price for {model!r}, so the cost cannot be bounded.")
+        return 1
+    print(f"Upper cost estimate: {estimate:.4f} USD for {calls} calls (limit {args.max_cost_usd} USD)")
+    if estimate > args.max_cost_usd:
+        print("Evaluation not run: the estimate exceeds --max-cost-usd.")
+        return 1
+    try:
+        generator = _generator(argparse.Namespace(generator=args.generator, model=model or args.model))
+    except LLMError as exc:
+        print(f"Evaluation not run (no authorised credentials or model): {exc}")
+        return 1
+    report = run_evaluation(generator, args.limit, judge=generator if args.judge else None, kind="REAL")
+    folder = write_report(report, args.out)
+    s = report["summary"]
+    print(f"{s['accepted']}/{s['claims']} claims accepted · {s['drafts_created']} drafts · cost {s['cost_usd']} USD")
+    print(f"Report: {folder / 'report.md'}")
+    return 0
+
+
 def _serve(args: argparse.Namespace) -> int:
     from cci.assistant import Assistant
     from cci.llm import LLMError
@@ -338,6 +366,17 @@ def main(argv: list[str] | None = None) -> int:
     assistant_eval.add_argument("--generator", choices=["extractive", "ollama", "claude", "openai"], default="extractive")
     assistant_eval.add_argument("--model", help="Model id (defaults: CCI_OLLAMA_MODEL, CCI_CLAUDE_MODEL or CCI_OPENAI_MODEL)")
     assistant_eval.set_defaults(handler=_assistant_eval)
+
+    from cci.hypotheses_eval import DEFAULT_OUT
+
+    hypotheses_eval = commands.add_parser("hypotheses-eval", help="Bounded evaluation of model hypotheses on synthetic data.")
+    hypotheses_eval.add_argument("--generator", choices=["ollama", "claude", "openai"], default="claude")
+    hypotheses_eval.add_argument("--model", help="Model id (claude default: claude-sonnet-5-5)")
+    hypotheses_eval.add_argument("--limit", type=int, default=6, help="Insights to evaluate (one call each)")
+    hypotheses_eval.add_argument("--judge", action="store_true", help="Also run the support judge (one more call each)")
+    hypotheses_eval.add_argument("--max-cost-usd", type=float, default=0.5)
+    hypotheses_eval.add_argument("--out", type=Path, default=DEFAULT_OUT)
+    hypotheses_eval.set_defaults(handler=_hypotheses_eval)
 
     serve = commands.add_parser("serve", help="Serve the documentary assistant API for the frontend.")
     serve.add_argument("--host", default="127.0.0.1")

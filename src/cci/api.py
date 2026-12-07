@@ -33,6 +33,7 @@ from cci.findings import Resources, build_catalog, findings_report
 from cci.review import ReviewError, Reviewer, ReviewStore
 from cci import hypotheses
 from cci.actions import ActionStore
+from cci.portal import PortalStore
 from cci.privacy import PRIVACY_RULES, PrivacyRules
 from cci.segmentation import align_across_campaigns, crossing
 from cci.pulse import aggregate, load_questionnaire
@@ -163,7 +164,19 @@ class ActionUpdate(BaseModel):
     owner: str | None = None
     priority: Literal["alta", "media", "baja"] | None = None
     due_date: str | None = None
-    status: Literal["pendiente", "en_curso", "bloqueada", "completada", "cancelada"] | None = None
+    status: Literal["pendiente", "en_curso", "bloqueada", "cancelacion_propuesta", "completada", "cancelada"] | None = None
+
+
+class ActionApproval(BaseModel):
+    revision: int
+    note: str = ""
+
+
+class ResultsSelection(BaseModel):
+    dimensions: list[str] = Field(min_length=1)
+    include_areas: bool = False
+    include_evolution: bool = True
+    note: str = ""
 
 
 def create_app(database: Path, rules: PrivacyRules = PRIVACY_RULES, generator: Any = None, judge: Any = None) -> FastAPI:
@@ -341,6 +354,7 @@ def create_app(database: Path, rules: PrivacyRules = PRIVACY_RULES, generator: A
 
     store = ReviewStore(engine, catalog_for)
     plans = ActionStore(store)
+    portal = PortalStore(store)
 
     def readable_company(company_id: str, user: User) -> DemoUser:
         """Runs before the body is read: another company's resource is a 404, like a missing one."""
@@ -445,8 +459,52 @@ def create_app(database: Path, rules: PrivacyRules = PRIVACY_RULES, generator: A
     @app.post(f"{API_PREFIX}/companies/{{company_id}}/actions/{{action_id}}/revisions", status_code=201)
     def update_action(company_id: str, action_id: int, body: ActionUpdate, user: Consultant) -> dict[str, Any]:
         changes = body.model_dump(exclude={"base_revision", "note"}, exclude_none=True)
-        plans.update(user.id, company_id, action_id, body.base_revision, changes, body.note)
+        plans.update(user.reviewer(), company_id, action_id, body.base_revision, changes, body.note)
         return plans.detail(company_id, action_id)
+
+    @app.post(f"{API_PREFIX}/companies/{{company_id}}/actions/{{action_id}}/approve")
+    def approve_action(company_id: str, action_id: int, body: ActionApproval, user: Consultant) -> dict[str, Any]:
+        plans.approve(user.reviewer(), company_id, action_id, body.revision, body.note)
+        return plans.detail(company_id, action_id)
+
+    @app.post(f"{API_PREFIX}/companies/{{company_id}}/actions/{{action_id}}/publish")
+    def publish_action(company_id: str, action_id: int, user: Consultant) -> dict[str, Any]:
+        plans.publish(user.reviewer(), company_id, action_id)
+        return plans.detail(company_id, action_id)
+
+    @app.post(f"{API_PREFIX}/companies/{{company_id}}/actions/{{action_id}}/withdraw")
+    def withdraw_action(company_id: str, action_id: int, user: Consultant) -> dict[str, Any]:
+        plans.withdraw(user.reviewer(), company_id, action_id)
+        return plans.detail(company_id, action_id)
+
+    # --- corporate portal (task 5.1): read-only, built only from published snapshots ------
+
+    @app.post(f"{API_PREFIX}/companies/{{company_id}}/campaigns/{{campaign_id}}/results-publications", status_code=201)
+    def publish_results(company_id: str, campaign_id: str, body: ResultsSelection, user: Consultant) -> dict[str, Any]:
+        """Publish a selection of the campaign's protected results (and their evolution) as a snapshot."""
+        campaign_for(company_id, campaign_id, user)
+        with engine.connect() as conn:
+            rows, outputs = campaign_outputs(conn, company_id)
+        return portal.publish_results(user.reviewer(), company_id, campaign_id, rows, outputs, body.model_dump())
+
+    @app.post(f"{API_PREFIX}/companies/{{company_id}}/campaigns/{{campaign_id}}/results-publications/withdraw")
+    def withdraw_results(company_id: str, campaign_id: str, user: Consultant) -> dict[str, Any]:
+        campaign_for(company_id, campaign_id, user)
+        portal.withdraw_results(user.reviewer(), company_id, campaign_id)
+        return {"company_id": company_id, "campaign_id": campaign_id, "published": False}
+
+    @app.get(f"{API_PREFIX}/companies/{{company_id}}/portal")
+    def corporate_portal(company_id: str, user: Reader) -> dict[str, Any]:
+        """The corporate portal: read-only, only what the approver published, never live data."""
+        company = company_for(company_id, user)
+        return {
+            "company": {"id": company.id, "name": company.name},
+            "results": portal.published_results(company_id),
+            "insights": store.published_for_company(company_id),
+            "actions": plans.published_for_company(company_id),
+            "read_only": True,
+            "notice": "Contenido revisado y publicado por Ethical Strategists. Datos sintéticos de un escenario diseñado.",
+        }
 
     @app.get(f"{API_PREFIX}/companies/{{company_id}}/llm-runs")
     def llm_runs(company_id: str, user: Consultant) -> dict[str, Any]:

@@ -31,6 +31,65 @@ export type EvolutionResult =
       scenario: { designed: boolean; declared_trends: Record<string, string>; notice: string };
     };
 
+// Corporate portal (5.1): snapshots published by the approver, never live data.
+type PortalDimension = {
+  id: string;
+  label: string;
+  status: string;
+  strength_percent?: number;
+  improvement_percent?: number;
+};
+type PortalPopulation = {
+  id?: string;
+  label?: string;
+  status: string;
+  responses?: number;
+  participation_percent?: number;
+  dimensions?: PortalDimension[];
+};
+export type PortalResults = {
+  campaign: { id: string; label: string };
+  dimensions: { id: string; label: string }[];
+  company: PortalPopulation;
+  areas?: PortalPopulation[];
+  evolution?: {
+    campaigns: { id: string; label: string }[];
+    company: { status: string; dimensions?: Record<string, Series> };
+  };
+  synthetic_notice: string;
+  published_at: string;
+};
+export type PortalInsight = {
+  insight_id: number;
+  version: number;
+  title: string;
+  observation: string;
+  hypotheses: { text: string; kind: string }[];
+  limitations: string[];
+  recommendations: string[];
+  evidence: Record<string, unknown>;
+  published_at: string;
+};
+export type PortalAction = {
+  action_id: number;
+  insight_id: number;
+  revision: number;
+  title: string;
+  owner: string;
+  priority: string;
+  due_date: string;
+  status: string;
+  recommendation: string;
+};
+export type PortalContent = {
+  company: { id: string; name: string };
+  results: PortalResults[];
+  insights: PortalInsight[];
+  actions: PortalAction[];
+  read_only: true;
+  notice: string;
+};
+
 export class ApiError extends Error {
   constructor(
     readonly status: number,
@@ -66,6 +125,8 @@ export const api = {
   companies: (user: string) => apiGet<Company[]>("/companies", user),
   campaigns: (user: string, company: string) =>
     apiGet<Campaign[]>(`/companies/${encodeURIComponent(company)}/campaigns`, user),
+  portal: (user: string, company: string) =>
+    apiGet<PortalContent>(`/companies/${encodeURIComponent(company)}/portal`, user),
   evolution: (user: string, company: string) =>
     apiGet<EvolutionResult>(`/companies/${encodeURIComponent(company)}/evolution`, user),
   results: (user: string, company: string, campaign: string) =>
