@@ -46,10 +46,46 @@ Cada incremento termina integrado, probado y demostrable. Requisitos previos: `h
 
 ## 4. Hallazgos y revisión humana
 
-- [ ] 4.1 Motor estadístico y plantillas de hallazgos con evidencia verificada y limitación.
+- [x] 4.1 Motor estadístico y plantillas de hallazgos con evidencia verificada y limitación.
 - [ ] 4.2 Flujo proponer, editar, aprobar o descartar y publicar, con registro de auditoría; verificar que lo descartado nunca llega a la empresa.
 - [ ] 4.3 Hipótesis con LLM opcional limitado a identificadores de evidencia existentes; verificar el rechazo de referencias inventadas.
 - [ ] 4.4 Recomendaciones y acciones.
+
+### Notas de la tarea 4.1
+
+- **Motor y plantillas.** `cci.findings` (motor 1) trabaja solo con las salidas agregadas y protegidas de cada campaña. Las plantillas versionadas están en `shared/findings/templates-v1.json`, pendientes de validar con Ethical Strategists.
+- **Tipos de hallazgo:**
+  - fortalezas y oportunidades por pregunta y bloque;
+  - mejora, deterioro y estabilidad frente a la campaña anterior y la primera, en puntos porcentuales;
+  - áreas que se apartan del resto de la empresa.
+- **Contenido de cada hallazgo:** separa la observación (hechos) de las hipótesis (posibilidades), e incluye limitaciones obligatorias y líneas de intervención.
+- **Estadística:**
+  - intervalos de Wilson para proporciones, y de Newcombe y prueba z de dos proporciones para diferencias;
+  - corrección de Holm por familia;
+  - cada bloque se contrasta con un tamaño efectivo conservador: sus respuestas válidas divididas por su número de preguntas;
+  - solo se declara estabilidad por equivalencia (intervalo dentro de ±5 p.p.); en otro caso, «sin cambio concluyente», que no genera hallazgo;
+  - no se comparan versiones distintas del cuestionario.
+- **Umbrales** (`FindingRules`: fortaleza ≥ 70 %, oportunidad < 50 %, cambio relevante 5 p.p., margen de estabilidad 5 p.p., α = 0,05): propuesta pendiente de ratificar, como el umbral de publicación.
+- **Prioridades** calculadas en el backend con orden reproducible:
+  1. oportunidad con deterioro;
+  2. oportunidad;
+  3. deterioro.
+
+  Dentro de cada grupo, de menor a mayor fortaleza. Cada prioridad se vincula a las preguntas del cliente.
+- **Evidencias.** Un catálogo construido solo con valores publicados (empresa, campaña, población, indicador, valor, denominador e intervalo) y con los cambios entre campañas comparables. `verify_finding` descarta, con su motivo, cualquier hallazgo que:
+  - cite evidencias inexistentes, protegidas o de otra empresa;
+  - formule una hipótesis como causa, predicción o certeza.
+
+  Es el contrato que usarán la revisión humana (4.2) y el LLM opcional (4.3). Esquema JSON en `shared/contracts/findings-v1.schema.json`.
+- **Contexto externo.** Solo a través del mapa versionado de preguntas del cliente y de fuentes declaradas pertinentes.
+  - OSH Pulse (personas asalariadas) sirve de contexto temático, nunca como comparación.
+  - Malasia no se usa en hallazgos sobre la plantilla, porque mide la visión de propietarios-gerentes y contables con muestreo por conveniencia.
+  - Los factores del modelo aparecen como asociaciones en datos públicos, sin probabilidades ni riesgo para la empresa.
+- **API.** `GET /api/v1/companies/{id}/campaigns/{campaña}/findings`, solo para la consultora; todo lo que devuelve tiene estado «propuesto». Los filtros demográficos siguen desactivados.
+- **Resultado en la Empresa 1 (2026-11):**
+  - 7 fortalezas, 3 oportunidades, 4 mejoras y 1 divergencia (Comercial en P03);
+  - prioridades: P11 y P06.
+  - Los descensos diseñados en Viabilidad y Sancionabilidad (≈ −6 a −7 p.p. en el agregado) no son concluyentes con unas 200 respuestas por campaña.
 
 ## 5. Portal corporativo e informe
 

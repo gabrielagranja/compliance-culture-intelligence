@@ -1,0 +1,27 @@
+name: Python dependency audit
+
+# Known vulnerabilities of the versions pinned in uv.lock (PyPI and OSV advisories).
+# Separate from the required checks: a new advisory must not block unrelated work,
+# but it is reported on every dependency change and once a week.
+on:
+  pull_request:
+    branches: [dev]
+    paths: [pyproject.toml, uv.lock, scripts/audit_python_deps.py, .github/workflows/python-audit.yml]
+  schedule:
+    - cron: "17 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    name: Audit Python dependencies
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.11"
+      - run: uv run --no-project python scripts/audit_python_deps.py
