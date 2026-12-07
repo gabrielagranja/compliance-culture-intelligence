@@ -181,9 +181,11 @@ def test_supported_question_is_answered_with_a_verified_citation(assistant, corp
     ],
     ids=["section-not-retrieved", "quote-not-literal", "no-citation"],
 )
-def test_unverifiable_citations_lead_to_abstention(corpus, draft):
+def test_unverifiable_citations_are_never_shown(corpus, draft):
+    """7.1: the model's draft is discarded and the verified extractive answer is given instead, saying so."""
     reply = _assistant_with(corpus, SpyGenerator(draft)).ask("¿Dónde registro un obsequio?")
-    assert reply["status"] == "abstained" and reply["category"] == "cita_no_verificable"
+    assert reply["mode"] == "extractivo_respaldo" and reply["fallback_reason"] == "citas no verificables"
+    assert reply["answer"] != "x" and all(c["quote"] in corpus.section(c["section"]).text for c in reply["citations"])
 
 
 def test_empty_or_too_long_questions_are_rejected(assistant):

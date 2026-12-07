@@ -283,19 +283,24 @@ def _api(args: argparse.Namespace) -> int:
     import uvicorn
 
     from cci.api import API_PREFIX, create_app
+    from cci.llm import LLMError
     from cci.pilot import PilotError
 
     generator = judge = None
     if args.hypotheses_generator != "none":
-        from cci.llm import LLMError
-
         try:
             generator = _generator(argparse.Namespace(generator=args.hypotheses_generator, model=args.hypotheses_model))
             judge = generator if args.judge else None
         except LLMError as exc:
             print(f"Model hypotheses disabled, deterministic hypotheses kept: {exc}")
     try:
-        app = create_app(_pilot_database(args), generator=generator, judge=judge)
+        copilot_generator = None
+        if args.copilot_generator != "extractive":
+            try:
+                copilot_generator = _generator(argparse.Namespace(generator=args.copilot_generator, model=args.copilot_model))
+            except LLMError as exc:
+                print(f"Copilot model disabled, extractive mode kept: {exc}")
+        app = create_app(_pilot_database(args), generator=generator, judge=judge, copilot_generator=copilot_generator)
     except PilotError as exc:
         print(f"API not started: {exc}")
         return 1
@@ -405,6 +410,9 @@ def main(argv: list[str] | None = None) -> int:
                                  help="Model for proposed hypotheses (task 4.3); none keeps the deterministic ones")
             command.add_argument("--hypotheses-model", help="Model id for the hypotheses generator")
             command.add_argument("--judge", action="store_true", help="Also ask the model to check each claim's support")
+            command.add_argument("--copilot-generator", choices=["extractive", "ollama", "claude", "openai"],
+                                 default="extractive", help="Model for the copilot's policy answers (7.1)")
+            command.add_argument("--copilot-model", help="Model id for the copilot (ollama default: qwen2.5:7b-instruct)")
         command.set_defaults(handler=handler)
 
     train = commands.add_parser("train", help="Train and evaluate the harassment factor model.")

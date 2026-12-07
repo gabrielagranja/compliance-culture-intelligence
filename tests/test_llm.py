@@ -78,10 +78,49 @@ def test_malformed_model_output_abstains(evidence, content):
     assert parse_selection(content, numbered_sentences(evidence)).abstain
 
 
-def test_unknown_sentence_id_is_rejected_by_verification(corpus):
+def test_unknown_sentence_id_falls_back_to_the_extractive_answer(corpus):
     generator = _FakeOllama(_selection(["S99"]))
     reply = Assistant(corpus, BM25Retriever(corpus), generator).ask(QUESTION)
-    assert reply["status"] == "abstained" and reply["category"] == "cita_no_verificable"
+    assert reply["status"] == "answered" and reply["mode"] == "extractivo_respaldo"
+    assert reply["fallback_reason"] == "citas no verificables" and reply["generator"] == "extractive-v1"
+
+
+# --- claim verification (add-consultancy-mvp 7.1) -------------------------------------------------
+
+
+@pytest.mark.parametrize("answer, reason", [
+    # A09: a valid quote, but the model's own sentence says something the quote does not.
+    ("Compliance responde a cada comunicación del canal en cuanto se recibe.", "no está respaldada"),
+    ("Se anotan en el registro de regalos en un plazo de 10 días.", "cifras"),
+    ("No se anotan en el registro de regalos.", "niega"),
+])
+def test_unsupported_claims_fall_back_to_the_extractive_answer(corpus, evidence, answer, reason):
+    generator = _FakeOllama(_selection([_sentence_id(evidence, REGISTRY)], answer=answer))
+    reply = Assistant(corpus, BM25Retriever(corpus), generator).ask(QUESTION)
+    assert reply["status"] == "answered" and reply["mode"] == "extractivo_respaldo"
+    assert reply["fallback_reason"] == "afirmaciones no respaldadas"
+    assert any(reason in d for d in reply["fallback_details"]) and reply["answer"] != answer
+    assert reply["requested_generator"] == "ollama:qwen2.5:3b-instruct"
+
+
+def test_supported_paraphrase_is_shown_as_generative(corpus, evidence):
+    answer = "Los obsequios se anotan en el registro de regalos en un plazo de cinco días hábiles."
+    generator = _FakeOllama(_selection([_sentence_id(evidence, REGISTRY)], answer=answer))
+    reply = Assistant(corpus, BM25Retriever(corpus), generator).ask(QUESTION)
+    assert reply["mode"] == "generativo" and reply["answer"] == answer
+
+
+def test_unavailable_provider_falls_back_and_says_so(corpus):
+    class Down(_FakeOllama):
+        def complete_json(self, *args):
+            raise LLMError("sin conexión")
+
+    reply = Assistant(corpus, BM25Retriever(corpus), Down("")).ask(QUESTION)
+    assert reply["mode"] == "extractivo_respaldo" and "proveedor no disponible" in reply["fallback_reason"]
+
+
+def test_extractive_baseline_declares_its_mode(corpus):
+    assert Assistant.default(ROOT / "policies").ask(QUESTION)["mode"] == "extractivo"
 
 
 # --- Ollama -----------------------------------------------------------------------------------------

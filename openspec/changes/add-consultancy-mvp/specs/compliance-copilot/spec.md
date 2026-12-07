@@ -22,8 +22,12 @@ El Copilot SHALL mantener el control de alcance y las abstenciones de `policy-as
 - **THEN** el Copilot indica que el grupo está protegido y no da ningún valor
 
 ### Requirement: Evaluación antes de presentarlo como validado
-El sistema SHALL evaluar cada proveedor generativo con el conjunto versionado de casos, incluidos los reservados, frente a la línea base extractiva, y SHALL presentar el Copilot como capacidad en evaluación hasta que Ethical Strategists revise los resultados.
+El sistema SHALL evaluar cada proveedor generativo con el conjunto versionado de casos, incluidos los reservados, frente a la línea base extractiva, y SHALL presentar el Copilot como capacidad en evaluación hasta que Ethical Strategists revise los resultados. Para la demostración del MVP el proveedor es un modelo local servido por Ollama (decisión del 7-12-2026); Claude y GPT SHALL quedar preparados por configuración para evaluaciones futuras, sin contratar ninguna API comercial ahora.
 
-#### Scenario: Comparación de proveedores
-- **WHEN** se ejecuta la evaluación con Claude y con GPT
-- **THEN** el informe compara cada uno con la línea base en abstenciones correctas, citas esperadas, respuestas sin respaldo y afirmaciones no respaldadas
+#### Scenario: Comparación del modelo local
+- **WHEN** se ejecuta la evaluación con el modelo local de Ollama
+- **THEN** el informe lo compara con la línea base en abstenciones correctas, citas esperadas, respuestas sin respaldo, respuestas generativas mostradas, respaldos extractivos y afirmaciones no respaldadas detectadas
+
+#### Scenario: Proveedor comercial sin credenciales
+- **WHEN** se solicita la evaluación con Claude o con GPT sin credenciales autorizadas
+- **THEN** no se realiza ninguna llamada y la evaluación queda registrada como pendiente

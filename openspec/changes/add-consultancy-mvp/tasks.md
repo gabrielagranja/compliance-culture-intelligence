@@ -174,7 +174,7 @@ Cada incremento termina integrado, probado y demostrable. Requisitos previos: `h
 ## 7. Compliance Intelligence Copilot
 
 - [ ] 7.1 Verificación de afirmaciones de la respuesta generativa y respaldo extractivo.
-- [ ] 7.2 Evaluación con Claude y GPT frente a la línea base (antes tarea 5.2 de `add-policy-assistant`).
+- [ ] 7.2 Evaluación del proveedor generativo frente a la línea base: Ollama local para la demo; Claude y GPT preparados por configuración, con su evaluación pendiente de credenciales autorizadas (antes tarea 5.2 de `add-policy-assistant`).
 - [ ] 7.3 Consulta de resultados agregados publicados de la empresa del usuario.
 
 ## 8. Experiencia de producto
