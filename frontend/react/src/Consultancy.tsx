@@ -147,8 +147,8 @@ function Portfolio({ user }: { user: DemoUser }) {
         const current = list.find((c) => c.id === chosen) ?? list[0];
         return (
           <div className="landing">
-            <div className="landing-hero">
-            <div>
+            <div className="landing-hero immersive-hero">
+            <div className="hero-copy">
             <h2 className="accent-heading display">La cultura se construye.</h2>
             <p className="landing-lead">{list.length > 1 ? "Elige una empresa para comenzar" : "Tu empresa"}</p>
             {list.length > 1 && (
@@ -176,7 +176,7 @@ function Portfolio({ user }: { user: DemoUser }) {
             )}
             <p className="fine-print landing-note">Entorno de demostración · Datos sintéticos</p>
             </div>
-            <div>
+            <div className="hero-scene">
               <EditorialPhoto slot="cartera" />
               <DotPrompt pose="original" title="Observa, pregunta, contrasta, actúa.">
                 <p>
@@ -305,6 +305,7 @@ function EvolutionView({ user }: { user: string }) {
       <p>
         <Link href="/consultoria">Volver a las empresas</Link>
       </p>
+      <div className="analysis-banner"><EditorialPhoto slot="resultados" /></div>
       <WithCopilot user={user} company={company}>
         <Status load={evolution}>
           {(data: EvolutionResult) => (
