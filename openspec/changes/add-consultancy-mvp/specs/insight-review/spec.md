@@ -45,8 +45,16 @@ El sistema SHALL mantener cada hallazgo en estado propuesto hasta que el consult
 - **THEN** se publica la versión editada y se conserva la propuesta original solo para el consultor
 
 ### Requirement: Recomendaciones y plan de acción
-El sistema SHALL permitir al consultor convertir hallazgos aprobados en recomendaciones y acciones con responsable, prioridad y plazo.
+El sistema SHALL permitir al consultor convertir hallazgos aprobados en recomendaciones y acciones con responsable, prioridad, plazo y estado. Los cambios de una acción SHALL registrarse como revisiones con autor, fecha y nota, sin crear versiones del hallazgo ni devolverlo a revisión.
 
 #### Scenario: Acción a partir de una recomendación
 - **WHEN** el consultor crea una acción desde una recomendación aprobada
 - **THEN** la acción queda vinculada a la recomendación y a sus evidencias
+
+#### Scenario: Seguimiento de una acción
+- **WHEN** el consultor cambia el responsable, la prioridad, el plazo o el estado de una acción
+- **THEN** se guarda una revisión nueva en el registro de auditoría, el hallazgo aprobado no cambia y las acciones abiertas con el plazo vencido se señalan como vencidas
+
+#### Scenario: Recomendación no aprobada
+- **WHEN** se intenta crear una acción desde un hallazgo no aprobado o desde una recomendación inexistente en la versión aprobada
+- **THEN** la acción se rechaza
