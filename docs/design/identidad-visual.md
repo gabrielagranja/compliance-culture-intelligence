@@ -28,7 +28,7 @@
 
 ## Dot como identidad del Copilot
 
-- **Restricción vigente:** el manifiesto de activos limita Dot a la bienvenida y al inicio del Pulse, «nunca en resultados, casos sensibles, acoso, denuncias ni como asistente» (`frontend/assets/manifest.json`). Esa restricción procede del material de marca del cliente, no del blueprint, así que el ADR 0008 no la anula por sí solo.
+- **Restricción vigente:** el manifiesto de activos limita Dot a la bienvenida, la bienvenida de consultoría (aprobada el 7-12-2026) y el inicio del Pulse, «nunca en resultados, casos sensibles, acoso, denuncias ni como asistente» (`frontend/assets/manifest.json`). Esa restricción procede del material de marca del cliente, no del blueprint, así que el ADR 0008 no la anula por sí solo.
 - **Propuesta para Ethical Strategists:**
   - usar Dot como avatar del Copilot solo en la cabecera de la conversación, a tamaño reducido y sin expresiones;
   - retirarlo cuando la conversación trate resultados sensibles, acoso o denuncias, y usar entonces una identidad neutra.
@@ -36,10 +36,11 @@
 
 ## Activos
 
-La autorización y la política de almacenamiento están en [autorización de activos de marca](autorizacion-activos-marca.md). No se añaden activos nuevos hasta que esté resuelta.
+La autorización y la política de almacenamiento están en [autorización de activos de marca](autorizacion-activos-marca.md). No se añade ningún activo sin una autorización registrada allí.
 
 ## Dirección creativa B, «Human Culture» (aprobada el 7-12-2026)
 
 - **Composición.** Navegación horizontal, composición editorial y fotografía editorial de entornos de trabajo, con una diversidad natural y creíble.
 - **Lo que se conserva.** Colores corporativos, logotipo y Dot originales.
-- **Fotografía.** Cada imagen necesita licencia y autorización registradas antes de versionarse; mientras falten, `EditorialPhoto` no muestra nada. El texto alternativo describe la escena sin atribuir rasgos a las personas, y el pie de foto indica la autoría y la licencia. No se usan imágenes generadas ni las propias referencias visuales.
+- **Fotografía.** Tres imágenes generadas para el piloto, con su uso registrado en [autorización de activos de marca](autorizacion-activos-marca.md): bienvenida de consultoría, inicio del Pulse y banda de resultados y del portal. El inicio no lleva fotografía. El texto alternativo describe la escena sin atribuir rasgos a las personas. El pie indica que la imagen es generada y la escena ficticia; no se les atribuye una licencia de stock. Cualquier imagen nueva necesita el mismo registro previo.
+- **Logotipo.** El original, en positivo, sobre fondo claro. No hay versión en negativo, así que no hay cabecera azul.

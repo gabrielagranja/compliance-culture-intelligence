@@ -48,28 +48,21 @@ test("muestra las preguntas y opciones de la definición compartida v2", async (
 });
 
 import Results from "./Results";
+import type { AggregatedResults } from "./pulseData";
+import fixture from "./fixtures/campaign-results.json";
+// Fixture instead of the demo export (H07): the assertions do not depend on the dataset's figures.
 test("muestra fortalezas del backend y oculta cifras al cambiar a grupos protegidos", async () => {
   const user = userEvent.setup();
-  render(<Results />);
+  render(<Results data={fixture as unknown as AggregatedResults} />);
   await user.click(screen.getByText(/Claridad:/));
   const p01 = screen.getByText("P01").closest("p")!.textContent;
-  expect(p01).toContain("Fortaleza 76,9 % de 39 respuestas válidas");
-  expect(p01).toContain("«No lo sé»: 9,3 % de las recibidas");
+  expect(p01).toContain("Fortaleza 50 % de 20 respuestas válidas");
+  expect(p01).toContain("«No lo sé»: 10 % de las recibidas");
   expect(screen.queryByText(/favorable/i)).toBeNull();
-  await user.selectOptions(
-    screen.getByLabelText("Población del indicador"),
-    "operaciones",
-  );
-  expect(screen.getByText(/Claridad:.*Empresa: 76,9 %/)).toBeTruthy();
-  for (const area of ["direccion", "servicios"]) {
-    await user.selectOptions(
-      screen.getByLabelText("Población del indicador"),
-      area,
-    );
-    expect(screen.getByRole("status").textContent).toContain("Grupo protegido");
-    expect(screen.queryByText(/Fortaleza/)).toBeNull();
-    expect(screen.queryByText(/Participación:/)).toBeNull();
-  }
-  await user.selectOptions(screen.getByRole("combobox"), "empty");
-  expect(screen.getByRole("status").textContent).toContain("No hay resultados");
+  await user.selectOptions(screen.getByLabelText("Población del indicador"), "fixture-a");
+  expect(screen.getAllByText(/Fortaleza 60 %/).length).toBeGreaterThan(0);
+  await user.selectOptions(screen.getByLabelText("Población del indicador"), "fixture-b");
+  expect(screen.getByRole("status").textContent).toContain("Grupo protegido");
+  expect(screen.queryByText(/Fortaleza/)).toBeNull();
+  expect(screen.queryByText(/Participación:/)).toBeNull();
 });

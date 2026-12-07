@@ -1,6 +1,6 @@
 # Autorización y almacenamiento de activos de marca
 
-**Estado:** autorización pendiente de confirmación · **Fecha:** 6-12-2026
+**Estado:** uso en el piloto autorizado (7-12-2026); publicación fuera del piloto pendiente · **Fecha:** 6-12-2026, actualizado el 7-12-2026
 
 ## Situación
 
@@ -11,6 +11,9 @@
 | `frontend/assets/logos/wordmark-positive.png` | `0bf523fe…` | PNG del frontend anterior y vista previa v0.2 |
 | `frontend/assets/dot/dot-original.png` | `41000fbd…` | Incrustado en `Ethical_Strategists_UI_preview_v0.2.html` |
 | `frontend/assets/dot/dot-acompana.png` | `6cbf11fa…` | Incrustado en la misma vista previa |
+| `frontend/assets/photos/cartera.webp` | `08aea7a9…` | Imagen generada con ChatGPT para el piloto (7-12-2026) |
+| `frontend/assets/photos/analisis.webp` | `8eb6e2cd…` | Imagen generada con ChatGPT para el piloto (7-12-2026) |
+| `frontend/assets/photos/pulse.webp` | `89914b93…` | Imagen generada con ChatGPT para el piloto (7-12-2026) |
 
 **Carpeta `blueprint/`** (excluida en `.gitignore` desde el 6-12-2026): blueprint v0.2 en Markdown, vista previa HTML de 2 MB y una imagen. Se considera confidencial de forma provisional. El blueprint cita los manuales originales de identidad y de Dot.
 
@@ -31,4 +34,11 @@
 
 | Fecha | Activo | Autoriza | Alcance (repositorio privado, público, presentación) |
 | --- | --- | --- | --- |
-| — | — | Pendiente | — |
+| 7-12-2026 | Dirección creativa B, «Human Culture» | Gabriela y Alejandro | Piloto y repositorio privado |
+| 7-12-2026 | `photos/cartera.webp`, `photos/analisis.webp`, `photos/pulse.webp` | Gabriela | Piloto y repositorio privado. **No** autoriza el uso público. |
+| 7-12-2026 | Dot original (`dot-original.png`, `dot-acompana.png`) en la bienvenida, la bienvenida de consultoría y el inicio del Pulse | Gabriela | Piloto y repositorio privado. Se mantienen las prohibiciones del manifiesto: nunca en resultados, casos sensibles, acoso, denuncias ni como asistente. |
+| 7-12-2026 | Logotipo original (`wordmark-positive.png`) sobre fondo claro | Gabriela | Piloto y repositorio privado. Sin versión en negativo. |
+
+**Procedencia de las fotografías.** Son imágenes fotorrealistas generadas con ChatGPT para el MVP. Muestran escenas ficticias: no son empleados ni instalaciones reales, y no contienen logotipo, Dot, texto ni componentes de interfaz. **No tienen licencia de stock** y no se presentan como fotografía real; el pie de cada imagen dice «Imagen generada para el piloto · escena ficticia». Ubicación según el README de los activos: `cartera.webp` en la bienvenida de consultoría, `analisis.webp` como banda de resultados y del portal, y `pulse.webp` en el inicio del Pulse. Ese README y las imágenes llegaron adjuntos en la sesión del 7-12-2026; la carpeta `blueprint/human-culture-assets/` no estaba en el disco, y `blueprint/` sigue excluida de Git. Las huellas SHA-256 completas están en `frontend/assets/manifest.json`.
+
+**Pendiente:** autorización para cualquier uso fuera del piloto (presentación pública, repositorio público), y el arte final del logotipo y de Dot.

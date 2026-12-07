@@ -15,7 +15,7 @@
       "height": 605,
       "source": "Imagen «Dot original tridimensional» incrustada en Ethical_Strategists_UI_preview_v0.2.html (blueprint v0.2 aportado por la usuaria), bytes sin cambios",
       "status": "Render original de Dot como referencia de interfaz (blueprint §9); fondo crema sin transparencia; arte final RGBA pendiente",
-      "allowed_use": "Bienvenida e inicio del Pulse, a 96 px o más; nunca en resultados, casos sensibles, acoso, denuncias ni como asistente"
+      "allowed_use": "Bienvenida, bienvenida de consultoría e inicio del Pulse (aprobado el 7-12-2026), a 96 px o más; nunca en resultados, casos sensibles, acoso, denuncias ni como asistente"
     },
     {
       "path": "dot/dot-acompana.png",
@@ -24,7 +24,34 @@
       "height": 230,
       "source": "Imagen «Dot acompaña» incrustada en Ethical_Strategists_UI_preview_v0.2.html (blueprint v0.2 aportado por la usuaria), bytes sin cambios",
       "status": "Render original de Dot como referencia de interfaz (blueprint §9); fondo crema sin transparencia; arte final RGBA pendiente",
-      "allowed_use": "Bienvenida e inicio del Pulse, a 96 px o más; nunca en resultados, casos sensibles, acoso, denuncias ni como asistente"
+      "allowed_use": "Bienvenida, bienvenida de consultoría e inicio del Pulse (aprobado el 7-12-2026), a 96 px o más; nunca en resultados, casos sensibles, acoso, denuncias ni como asistente"
+    },
+    {
+      "path": "photos/cartera.webp",
+      "sha256": "08aea7a95948b51bb612b2a17c29d4df737ff07931ddf03266a7349b26ab76b1",
+      "width": 1672,
+      "height": 941,
+      "source": "Imagen fotorrealista generada con ChatGPT para el piloto (Human Culture, 7-12-2026); escena ficticia, sin personas ni instalaciones reales, sin logotipo, Dot ni texto",
+      "status": "Uso autorizado en el piloto y el repositorio privado; sin licencia de stock ni autorización de uso público",
+      "allowed_use": "Bienvenida de consultoría; nunca como captura de pantalla ni como imagen de personas reales"
+    },
+    {
+      "path": "photos/analisis.webp",
+      "sha256": "8eb6e2cd63445a3636d752cdcf3dfc4cc1eb1303c196d4c236d9dc804182444d",
+      "width": 1672,
+      "height": 941,
+      "source": "Imagen fotorrealista generada con ChatGPT para el piloto (Human Culture, 7-12-2026); escena ficticia, sin personas ni instalaciones reales, sin logotipo, Dot ni texto",
+      "status": "Uso autorizado en el piloto y el repositorio privado; sin licencia de stock ni autorización de uso público",
+      "allowed_use": "Banda editorial de resultados y del portal; nunca como captura de pantalla ni como imagen de personas reales"
+    },
+    {
+      "path": "photos/pulse.webp",
+      "sha256": "89914b93cf2ac8c7f31f873b2aab6d6d9ce373c10a7093185efca8024a9bc43f",
+      "width": 1672,
+      "height": 941,
+      "source": "Imagen fotorrealista generada con ChatGPT para el piloto (Human Culture, 7-12-2026); escena ficticia, sin personas ni instalaciones reales, sin logotipo, Dot ni texto",
+      "status": "Uso autorizado en el piloto y el repositorio privado; sin licencia de stock ni autorización de uso público",
+      "allowed_use": "Inicio del Pulse; nunca como captura de pantalla ni como imagen de personas reales"
     }
   ]
 }

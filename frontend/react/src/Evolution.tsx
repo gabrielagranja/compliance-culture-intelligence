@@ -77,6 +77,7 @@ function DimensionChart({
         <ResponsiveContainer>
           <LineChart
             data={data}
+            accessibilityLayer={false}
             margin={{ top: 16, right: 24, bottom: 8, left: 0 }}
           >
             <CartesianGrid stroke="var(--border)" vertical={false} />
@@ -142,7 +143,7 @@ function CultureDotPlot({
   const height = top + row * dimensions.length + 8;
   const x = (v: number) => left + (v / 100) * plot;
   return (
-    <figure className="dot-plot">
+    <figure className="dot-plot" tabIndex={0}>
       <svg
         viewBox={`0 0 ${width} ${height}`}
         role="img"
@@ -326,7 +327,7 @@ export default function Evolution({
             campaigns={labels}
             series={selected.dimensions[dimension]}
           />
-          <div className="table-scroll">
+          <div className="table-scroll" tabIndex={0} role="region" aria-label="Tabla (desplazable en horizontal)">
             <table>
               <caption>
                 Fortaleza por dimensión y campaña, y cambio entre la primera y

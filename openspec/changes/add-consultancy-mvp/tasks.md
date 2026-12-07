@@ -202,8 +202,8 @@ Cada incremento termina integrado, probado y demostrable. Requisitos previos: `h
 
 ## 8. Experiencia de producto
 
-- [ ] 8.1 Arquitectura de información por roles y rediseño visual con logotipo, Dot y paleta.
-- [ ] 8.2 Revisión de accesibilidad WCAG 2.2 AA en navegador real.
+- [x] 8.1 Arquitectura de información por roles y rediseño visual con logotipo, Dot y paleta.
+- [x] 8.2 Revisión de accesibilidad WCAG 2.2 AA en navegador real. Queda una excepción, el lector de pantalla: ver «Cierre de 8.1 y 8.2».
 
 ### Avance de 8.1: integración visual de la revisión y los planes
 
@@ -260,3 +260,36 @@ Se recibieron las tres imágenes adjuntas en la sesión. La carpeta `blueprint/r
 - En móvil no hay desbordamiento horizontal: el gráfico de puntos y la tabla se desplazan dentro de su propio contenedor.
 - Sin errores de consola.
 
+### Cierre de 8.1 y 8.2 (7-12-2026)
+
+Este apartado sustituye a los «Pendiente» y «No aplicado» de los avances anteriores.
+
+**8.1, decisiones aprobadas y aplicadas:**
+- **Fotografías generadas para el piloto,** registradas en `docs/design/autorizacion-activos-marca.md` y en el manifiesto de activos, sin licencia de stock:
+  - `cartera.webp` en la bienvenida de consultoría;
+  - `pulse.webp` en el inicio del Pulse;
+  - `analisis.webp` como banda de resultados y del portal.
+- **El inicio queda sin fotografía.** El README de los activos no le asigna ninguna.
+- **Dot original** en la bienvenida de consultoría, además de la bienvenida y el inicio del Pulse. No aparece en ninguna pantalla de análisis (`Consultancy.test.tsx`).
+- **Logotipo original** en positivo sobre fondo claro.
+- **Pulse y campaña abierta.** El Pulse vuelve a consultar si hay una campaña abierta cada vez que se muestra antes de empezar. Antes, una campaña abierta durante la demo no se veía hasta recargar la página (`Pulse.campaign.test.tsx`).
+
+**8.2, revisión en Microsoft Edge 158 sin interfaz,** dirigido por el protocolo DevTools:
+- **WCAG 2.2 A y AA automáticas.** axe-core 4.14 sin infracciones en las diez vistas: inicio, Pulse, resultados, referencias, asistente, entrada de consultoría, evolución, campaña, revisión y portal; a 1440 y 320 px. La revisión corrigió tres fallos:
+  - el gráfico de Recharts se podía enfocar dentro de un contenedor `aria-hidden`;
+  - el gráfico de puntos y las tablas con desplazamiento no se alcanzaban con el teclado; ahora son regiones enfocables con nombre;
+  - la tabla de revisión desbordaba a 320 px.
+- **Reflujo y zoom.** Sin desplazamiento horizontal de la página a 320, 360 y 640 px. 640 px equivalen a un 200 % de zoom en una ventana de 1280 px.
+- **Teclado.**
+  - El Pulse completo se responde solo con el teclado, desde la elección del área hasta «Finalizar la prueba».
+  - En la entrada de consultoría el orden de tabulación sigue el visual.
+  - El copiloto se abre con Intro.
+  - Todos los elementos enfocados muestran foco visible.
+- **Recorrido completo con datos sintéticos:**
+  - Alejandro abre una campaña desde la interfaz;
+  - el Pulse la muestra sin recargar y envía una respuesta anónima, con confirmación;
+  - antes de la prueba se hizo una copia de la base de demostración, que después se restauró (SHA-256 `fcf305a2…`, idéntica).
+  - El cierre de la campaña está cubierto por las pruebas de la API (`tests/test_pulse_campaign.py`).
+- **Sin errores de consola.** Las capturas quedan fuera de Git.
+
+**No verificado: lector de pantalla.** No hay NVDA ni JAWS en el equipo, y el Narrador no se puede dirigir sin interfaz. La estructura que usa un lector está comprobada (nombres accesibles, regiones, encabezados y estados con `role="status"`), pero falta una prueba con lector real hecha por una persona. Se recomienda hacerla antes del piloto con empresas.

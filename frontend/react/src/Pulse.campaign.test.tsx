@@ -63,3 +63,24 @@ test("without the API the journey stays a local practice that sends nothing", as
   expect(screen.getByText(/Solo prueba local: sin envío ni almacenamiento/)).toBeTruthy();
   expect(screen.getByLabelText("Área ficticia")).toBeTruthy();
 });
+
+test("a campaign opened while the app is running is picked up when the Pulse is shown again", async () => {
+  let open = false;
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (url: string) => {
+      const json = (body: unknown, status = 200) =>
+        new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
+      if (url.endsWith("/demo-users")) return json([{ id: "empleado-fixture", label: "Persona empleada", role: "empleado" }]);
+      if (url.endsWith("/pulse/campaign")) return open ? json(campaign) : json({ detail: "Sin campaña abierta" }, 404);
+      return json({}, 404);
+    }),
+  );
+  const { rerender } = render(<Pulse visible={false} />);
+  rerender(<Pulse visible />);
+  expect(await screen.findByLabelText("Área ficticia")).toBeTruthy();
+  open = true; // the consultancy opens a campaign in another view
+  rerender(<Pulse visible={false} />);
+  rerender(<Pulse visible />);
+  expect(await screen.findByText(/Campaña abierta: Marzo de 2027 · Empresa de prueba/)).toBeTruthy();
+});
