@@ -37,10 +37,10 @@ test("labels a fallback answer and keeps its literal citation", async () => {
 });
 
 test("shows an abstention reason without values", async () => {
-  reply({ status: "abstained", reason: "Aún no hay resultados publicados de tu empresa.", source: "resultados_publicados" });
+  reply({ status: "abstained", reason: "Aún no hay resultados publicados de tu empresa.", source: "resultados_publicados", mode: "determinista" });
   render(<CopilotPanel user="corporativo-e1" company="empresa-1" />);
   await userEvent.type(screen.getByLabelText("Pregunta"), "¿Qué resultado tenemos?");
   await userEvent.click(screen.getByRole("button", { name: "Preguntar" }));
   expect(await screen.findByText("Aún no hay resultados publicados de tu empresa.")).toBeTruthy();
-  expect(screen.getByText(/resultados publicados · modo: abstención/)).toBeTruthy();
+  expect(screen.getByText(/resultados publicados · modo: abstención, sin valores/)).toBeTruthy();
 });

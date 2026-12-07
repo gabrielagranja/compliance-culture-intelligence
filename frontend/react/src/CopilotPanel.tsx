@@ -20,7 +20,17 @@ const modes: Record<string, string> = {
   extractivo_respaldo: "respaldo extractivo: la respuesta del modelo no superó la verificación o no estaba disponible",
 };
 
-export default function CopilotPanel({ user, company }: { user: string; company: string }) {
+// The company reads it in its portal; Alejandro keeps it beside the analysis (8.1). In both cases the
+// result answers come only from what is already published, never from live or unpublished data.
+export default function CopilotPanel({
+  user,
+  company,
+  audience = "empresa",
+}: {
+  user: string;
+  company: string;
+  audience?: "empresa" | "consultora";
+}) {
   const [question, setQuestion] = useState("");
   const [reply, setReply] = useState<Reply | null>(null);
   const [error, setError] = useState("");
@@ -41,8 +51,9 @@ export default function CopilotPanel({ user, company }: { user: string; company:
     <section className="portal-block" aria-labelledby="copilot-title">
       <h2 id="copilot-title">Compliance Intelligence Copilot (en evaluación)</h2>
       <p className="source">
-        Responde con las políticas autorizadas y con los resultados publicados de tu empresa. No accede a respuestas
-        individuales ni a grupos protegidos.
+        {audience === "consultora"
+          ? "Consulta las políticas de la empresa y lo que ya está publicado mientras analizas. Las cifras se copian de la última publicación; los resultados en análisis no salen de esta pantalla. Sin respuestas individuales ni grupos protegidos."
+          : "Responde con las políticas autorizadas y con los resultados publicados de tu empresa. No accede a respuestas individuales ni a grupos protegidos."}
       </p>
       <form onSubmit={submit}>
         <label htmlFor="copilot-question">Pregunta</label>
@@ -61,7 +72,7 @@ export default function CopilotPanel({ user, company }: { user: string; company:
           <p>{reply.status === "answered" ? reply.answer : reply.reason}</p>
           <p className="source">
             Fuente: {reply.source === "politicas" ? "políticas" : "resultados publicados"} · modo:{" "}
-            {modes[reply.mode ?? ""] ?? reply.mode ?? "abstención"}
+            {reply.status === "abstained" ? "abstención, sin valores" : (modes[reply.mode ?? ""] ?? reply.mode)}
           </p>
           {reply.citations?.map((c, i) => (
             <blockquote key={i}>

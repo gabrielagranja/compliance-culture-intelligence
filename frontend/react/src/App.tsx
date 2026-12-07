@@ -4,6 +4,7 @@ import Home from "./Home";
 import PublicIndicators from "./PublicIndicators";
 import Results from "./Results";
 import Consultancy from "./Consultancy";
+import EditorialPhoto from "./EditorialPhoto";
 import { Router } from "wouter";
 import { useHashLocation } from "wouter/use-hash-location";
 import { useEffect, useRef, useState, type FormEvent } from "react";
@@ -40,6 +41,15 @@ const descriptions: Record<View, string> = {
     "Consulta las políticas con citas literales y observa qué ocurre cuando falta evidencia.",
   consultoria:
     "El ciclo de consultoría con datos sintéticos: la cartera de cada identidad y los resultados de cada campaña, calculados y protegidos en el servidor.",
+};
+// 8.1: who each part of the product is for.
+const audiences: Record<View, string> = {
+  resumen: "Para todos",
+  pulse: "Para la persona empleada",
+  resultados: "Para Compliance · demostración",
+  fuentes: "Para la consultora",
+  asistente: "Para la plantilla y Compliance",
+  consultoria: "Para Ethical Strategists y la empresa cliente",
 };
 const valid = (value: string | undefined) => answerValues.includes(value ?? "");
 // Hash routes: "#pulse" (older links) and "#/pulse" both resolve to "/pulse".
@@ -100,7 +110,7 @@ function Shell() {
         </p>
         <header className="page-heading">
           <p className="eyebrow">
-            Cuaderno de cultura ética · 0{views.indexOf(view) + 1} / 0{views.length}
+            {audiences[view]} · 0{views.indexOf(view) + 1} / 0{views.length}
           </p>
           <h1 ref={heading} tabIndex={-1}>
             {labels[views.indexOf(view)]}
@@ -111,7 +121,12 @@ function Shell() {
           <Pulse />
         </section>
         {view === "resumen" && <Home />}
-        {view === "resultados" && <Results />}
+        {view === "resultados" && (
+          <>
+            <EditorialPhoto slot="resultados" />
+            <Results />
+          </>
+        )}
         {view === "fuentes" && <PublicIndicators />}
         {view === "asistente" && <Assistant />}
         {view === "consultoria" && <Consultancy />}
@@ -242,6 +257,7 @@ export function Pulse() {
         </h2>
         {step === 0 && (
           <>
+            <EditorialPhoto slot="pulse" />
             <p>{questionnaire.introduction}</p>
             {live ? (
               <p className="notice" role="note">
