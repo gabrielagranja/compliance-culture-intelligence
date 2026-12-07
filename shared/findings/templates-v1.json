@@ -1,0 +1,98 @@
+{
+  "version": "findings-templates-v1",
+  "status": "Propuesta de trabajo pendiente de validar con Ethical Strategists",
+  "notice": "Los hechos proceden del cálculo agregado y protegido. Las hipótesis son posibilidades que la consultora debe contrastar; no son conclusiones ni causas.",
+  "types": {
+    "fortaleza": {
+      "title": "Fortaleza en {indicator}",
+      "observation": "En {population}, {value} de las respuestas válidas (n = {denominator}) son favorables en {indicator}, campaña {campaign}.",
+      "limitations": ["Una fortaleza agregada puede ocultar diferencias entre grupos que no se publican por privacidad."]
+    },
+    "oportunidad": {
+      "title": "Oportunidad de mejora en {indicator}",
+      "observation": "En {population}, solo {value} de las respuestas válidas (n = {denominator}) son favorables en {indicator}, campaña {campaign}.",
+      "limitations": ["El indicador describe percepciones declaradas, no hechos ni incumplimientos."]
+    },
+    "mejora": {
+      "title": "Mejora en {indicator}",
+      "observation": "En {population}, {indicator} pasa de {value_from} (n = {denominator_from}) en {campaign_from} a {value_to} (n = {denominator_to}) en {campaign_to}: {change} (IC 95 %: {interval}).",
+      "limitations": ["Las campañas son muestras transversales: no siguen a las mismas personas y la composición de quienes responden puede cambiar."]
+    },
+    "deterioro": {
+      "title": "Deterioro en {indicator}",
+      "observation": "En {population}, {indicator} pasa de {value_from} (n = {denominator_from}) en {campaign_from} a {value_to} (n = {denominator_to}) en {campaign_to}: {change} (IC 95 %: {interval}).",
+      "limitations": ["Las campañas son muestras transversales: no siguen a las mismas personas y la composición de quienes responden puede cambiar."]
+    },
+    "estabilidad": {
+      "title": "Estabilidad en {indicator}",
+      "observation": "En {population}, {indicator} se mantiene entre {campaign_from} ({value_from}) y {campaign_to} ({value_to}): el intervalo de confianza del 95 % del cambio ({interval}) queda dentro de ±{margin} puntos.",
+      "limitations": ["La estabilidad agregada no excluye cambios compensados entre grupos."]
+    },
+    "divergencia": {
+      "title": "{population} se aparta del resto de la empresa en {indicator}",
+      "observation": "En {indicator}, {population} obtiene {value} (n = {denominator}) frente a {reference_value} en la empresa, campaña {campaign}: {change} respecto al resto de la empresa (IC 95 %: {interval}).",
+      "limitations": ["Las diferencias entre áreas pueden reflejar su función, su tamaño o su participación, no solo su cultura."]
+    }
+  },
+  "common_limitations": [
+    "Datos sintéticos de un escenario diseñado: no describen ninguna organización real ni validan la metodología.",
+    "Los hallazgos describen asociaciones y diferencias agregadas; no establecen causas.",
+    "Los umbrales de fortaleza, oportunidad y cambio relevante son una propuesta pendiente de ratificar."
+  ],
+  "dimensions": {
+    "claridad": {
+      "hypotheses": ["Podría haber situaciones frecuentes (regalos, conflictos de interés) sin pautas aplicables al día a día."],
+      "interventions": ["Revisar con los equipos los casos dudosos más habituales y si las pautas los cubren."],
+      "limitations": []
+    },
+    "congruencia_direccion": {
+      "hypotheses": ["Es posible que algunas decisiones de la dirección se perciban sin explicación de cómo encajan con los valores."],
+      "interventions": ["Explorar en grupos de discusión qué decisiones concretas se perciben como incoherentes."],
+      "limitations": []
+    },
+    "congruencia_mando": {
+      "hypotheses": ["La presión por resultados podría estar llevando a algunos mandos a priorizar objetivos sobre normas."],
+      "interventions": ["Contrastar con mandos intermedios cómo gestionan los conflictos entre objetivos y normas."],
+      "limitations": []
+    },
+    "viabilidad": {
+      "hypotheses": ["Los objetivos, el tiempo o los medios podrían percibirse como difíciles de cumplir siguiendo los procedimientos."],
+      "interventions": ["Revisar con las áreas afectadas si los objetivos y los recursos permiten cumplir los procedimientos."],
+      "limitations": []
+    },
+    "apoyo": {
+      "hypotheses": ["Puede que las personas no sepan a quién acudir ante una duda o que no identifiquen a Compliance como referente."],
+      "interventions": ["Comprobar la difusión y la accesibilidad de los referentes y canales de consulta."],
+      "limitations": ["Un descenso no demuestra represalias ni identifica causas."]
+    },
+    "transparencia": {
+      "hypotheses": ["Podría percibirse que las conductas incorrectas pasan inadvertidas."],
+      "interventions": ["Revisar cómo se comunican, de forma agregada y sin identificar a nadie, los casos gestionados."],
+      "limitations": ["Un descenso no demuestra represalias ni identifica causas."]
+    },
+    "capacidad_discusion": {
+      "hypotheses": ["Es posible que hablar de errores o plantear preocupaciones se perciba como arriesgado en algunos equipos."],
+      "interventions": ["Explorar con los equipos qué facilitaría hablar de errores y dilemas sin temor."],
+      "limitations": ["Un descenso no demuestra represalias ni identifica causas."]
+    },
+    "sancionabilidad": {
+      "hypotheses": ["Podría percibirse que las consecuencias dependen del puesto o que el buen comportamiento no se reconoce."],
+      "interventions": ["Revisar la coherencia percibida de las consecuencias y los mecanismos de reconocimiento."],
+      "limitations": []
+    }
+  },
+  "external_sources": {
+    "osh_pulse_2025": {
+      "pertinent": true,
+      "respondents": "Personas asalariadas (Flash Eurobarometer OSH Pulse 2025)",
+      "reason": "Encuesta a personas trabajadoras, como el Pulse: sirve de contexto temático agregado para España y la UE-27, no de referencia comparable."
+    },
+    "malaysia_sme_ethics": {
+      "pertinent": false,
+      "respondents": "Propietarios-gerentes y contables de pymes de Malasia, muestreo por conveniencia",
+      "reason": "Mide la visión de la dirección y de quienes elaboran la información financiera, no la percepción de la plantilla, en otra población: no se usa como contexto de hallazgos sobre la plantilla."
+    }
+  },
+  "context_statement": "Contexto de la pregunta del cliente «{client_question}» según el mapa {map_version} (pendiente de validar). No es una correspondencia entre preguntas ni una comparación con la empresa.",
+  "model_statement": "En OSH Pulse 2025, el modelo {model} identifica «{factor}» entre los factores asociados a la exposición declarada a acoso o intimidación. El mapa relaciona este factor con {questions} por su contenido. Es una asociación en datos públicos de otra población: no estima ningún riesgo para la empresa ni indica causas."
+}

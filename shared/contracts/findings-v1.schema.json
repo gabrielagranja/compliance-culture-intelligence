@@ -1,0 +1,539 @@
+{
+  "$id": "findings-v1",
+  "title": "Hallazgos propuestos con evidencias verificables",
+  "$defs": {
+    "Finding": {
+      "$defs": {
+        "Context": {
+          "properties": {
+            "kind": {
+              "enum": [
+                "publico",
+                "modelo"
+              ],
+              "title": "Kind",
+              "type": "string"
+            },
+            "statement": {
+              "title": "Statement",
+              "type": "string"
+            },
+            "evidence": {
+              "items": {
+                "type": "string"
+              },
+              "title": "Evidence",
+              "type": "array"
+            },
+            "limitations": {
+              "items": {
+                "type": "string"
+              },
+              "title": "Limitations",
+              "type": "array"
+            }
+          },
+          "required": [
+            "kind",
+            "statement",
+            "evidence"
+          ],
+          "title": "Context",
+          "type": "object"
+        },
+        "Hypothesis": {
+          "properties": {
+            "kind": {
+              "const": "hipotesis",
+              "default": "hipotesis",
+              "title": "Kind",
+              "type": "string"
+            },
+            "text": {
+              "title": "Text",
+              "type": "string"
+            },
+            "verify_with": {
+              "default": "Contrastar con la consultora y con grupos de discusión antes de presentarla.",
+              "title": "Verify With",
+              "type": "string"
+            }
+          },
+          "required": [
+            "text"
+          ],
+          "title": "Hypothesis",
+          "type": "object"
+        },
+        "Indicator": {
+          "properties": {
+            "type": {
+              "enum": [
+                "pregunta",
+                "bloque"
+              ],
+              "title": "Type",
+              "type": "string"
+            },
+            "id": {
+              "title": "Id",
+              "type": "string"
+            },
+            "label": {
+              "title": "Label",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "id",
+            "label"
+          ],
+          "title": "Indicator",
+          "type": "object"
+        },
+        "Population": {
+          "properties": {
+            "type": {
+              "enum": [
+                "empresa",
+                "area"
+              ],
+              "title": "Type",
+              "type": "string"
+            },
+            "id": {
+              "title": "Id",
+              "type": "string"
+            },
+            "label": {
+              "title": "Label",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "id",
+            "label"
+          ],
+          "title": "Population",
+          "type": "object"
+        }
+      },
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "type": {
+          "enum": [
+            "fortaleza",
+            "oportunidad",
+            "mejora",
+            "deterioro",
+            "estabilidad",
+            "divergencia"
+          ],
+          "title": "Type",
+          "type": "string"
+        },
+        "status": {
+          "const": "propuesto",
+          "default": "propuesto",
+          "title": "Status",
+          "type": "string"
+        },
+        "origin": {
+          "default": "motor_estadistico",
+          "enum": [
+            "motor_estadistico",
+            "llm"
+          ],
+          "title": "Origin",
+          "type": "string"
+        },
+        "templates_version": {
+          "title": "Templates Version",
+          "type": "string"
+        },
+        "company_id": {
+          "title": "Company Id",
+          "type": "string"
+        },
+        "campaign_id": {
+          "title": "Campaign Id",
+          "type": "string"
+        },
+        "compared_campaign_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Compared Campaign Id"
+        },
+        "population": {
+          "$ref": "#/$defs/Population"
+        },
+        "indicator": {
+          "$ref": "#/$defs/Indicator"
+        },
+        "title": {
+          "title": "Title",
+          "type": "string"
+        },
+        "observation": {
+          "title": "Observation",
+          "type": "string"
+        },
+        "evidence": {
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Evidence",
+          "type": "array"
+        },
+        "statistics": {
+          "additionalProperties": true,
+          "title": "Statistics",
+          "type": "object"
+        },
+        "hypotheses": {
+          "items": {
+            "$ref": "#/$defs/Hypothesis"
+          },
+          "title": "Hypotheses",
+          "type": "array"
+        },
+        "context": {
+          "items": {
+            "$ref": "#/$defs/Context"
+          },
+          "title": "Context",
+          "type": "array"
+        },
+        "limitations": {
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Limitations",
+          "type": "array"
+        },
+        "interventions": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Interventions",
+          "type": "array"
+        },
+        "client_questions": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Client Questions",
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "type",
+        "templates_version",
+        "company_id",
+        "campaign_id",
+        "population",
+        "indicator",
+        "title",
+        "observation",
+        "evidence",
+        "statistics",
+        "hypotheses",
+        "limitations"
+      ],
+      "title": "Finding",
+      "type": "object"
+    },
+    "Evidence": {
+      "$defs": {
+        "Indicator": {
+          "properties": {
+            "type": {
+              "enum": [
+                "pregunta",
+                "bloque"
+              ],
+              "title": "Type",
+              "type": "string"
+            },
+            "id": {
+              "title": "Id",
+              "type": "string"
+            },
+            "label": {
+              "title": "Label",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "id",
+            "label"
+          ],
+          "title": "Indicator",
+          "type": "object"
+        },
+        "Population": {
+          "properties": {
+            "type": {
+              "enum": [
+                "empresa",
+                "area"
+              ],
+              "title": "Type",
+              "type": "string"
+            },
+            "id": {
+              "title": "Id",
+              "type": "string"
+            },
+            "label": {
+              "title": "Label",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "id",
+            "label"
+          ],
+          "title": "Population",
+          "type": "object"
+        }
+      },
+      "description": "One published value, or a public source item, that a finding may cite.",
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "indicador_pulse",
+            "cambio_pulse",
+            "indicador_publico",
+            "factor_modelo"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "company_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Company Id"
+        },
+        "campaign_ids": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Campaign Ids",
+          "type": "array"
+        },
+        "population": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Population"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "indicator": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Indicator"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "measure": {
+          "title": "Measure",
+          "type": "string"
+        },
+        "value": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Value"
+        },
+        "denominator": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Denominator"
+        },
+        "denominator_unit": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Denominator Unit"
+        },
+        "interval95": {
+          "anyOf": [
+            {
+              "maxItems": 2,
+              "minItems": 2,
+              "prefixItems": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                }
+              ],
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Interval95"
+        },
+        "source": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source"
+        }
+      },
+      "required": [
+        "id",
+        "kind",
+        "measure"
+      ],
+      "title": "Evidence",
+      "type": "object"
+    },
+    "Priority": {
+      "$defs": {
+        "Indicator": {
+          "properties": {
+            "type": {
+              "enum": [
+                "pregunta",
+                "bloque"
+              ],
+              "title": "Type",
+              "type": "string"
+            },
+            "id": {
+              "title": "Id",
+              "type": "string"
+            },
+            "label": {
+              "title": "Label",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "id",
+            "label"
+          ],
+          "title": "Indicator",
+          "type": "object"
+        }
+      },
+      "properties": {
+        "rank": {
+          "title": "Rank",
+          "type": "integer"
+        },
+        "indicator": {
+          "$ref": "#/$defs/Indicator"
+        },
+        "strength_percent": {
+          "title": "Strength Percent",
+          "type": "number"
+        },
+        "improvement_percent": {
+          "title": "Improvement Percent",
+          "type": "number"
+        },
+        "criteria": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Criteria",
+          "type": "array"
+        },
+        "finding_ids": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Finding Ids",
+          "type": "array"
+        },
+        "client_questions": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Client Questions",
+          "type": "array"
+        }
+      },
+      "required": [
+        "rank",
+        "indicator",
+        "strength_percent",
+        "improvement_percent",
+        "criteria",
+        "finding_ids",
+        "client_questions"
+      ],
+      "title": "Priority",
+      "type": "object"
+    }
+  }
+}

@@ -27,6 +27,7 @@ from sqlalchemy import Engine, select
 
 from cci import pilot
 from cci.analytics import campaign_evolution
+from cci.findings import Resources, findings_report
 from cci.privacy import PRIVACY_RULES, PrivacyRules
 from cci.segmentation import align_across_campaigns, crossing
 from cci.pulse import aggregate, load_questionnaire
@@ -96,6 +97,7 @@ def create_app(database: Path, rules: PrivacyRules = PRIVACY_RULES) -> FastAPI:
         raise pilot.PilotError(f"Pilot database not found: {database}. Generate it with: uv run cci pilot")
     engine: Engine = pilot.connect(database)
     questionnaire = load_questionnaire()
+    resources = Resources.load()
     app = FastAPI(title="Compliance Culture Intelligence API (demo)", docs_url=None, redoc_url=None, openapi_url=None)
 
     @app.middleware("http")
@@ -203,6 +205,17 @@ def create_app(database: Path, rules: PrivacyRules = PRIVACY_RULES) -> FastAPI:
         output["synthetic_notice"] = "Datos sintéticos de un escenario diseñado; no describen ninguna organización real."
         return output
 
+    def campaign_outputs(conn, company_id: str) -> tuple[list[Any], list[dict[str, Any]]]:
+        """Every campaign of the company, in order, with its protected aggregated output."""
+        rows = conn.execute(
+            select(pilot.campaigns).where(pilot.campaigns.c.company_id == company_id).order_by(pilot.campaigns.c.id)
+        ).all()
+        outputs = []
+        for row in rows:
+            frame, campaign_areas = pilot.campaign_frame(conn, company_id, row.id, questionnaire)
+            outputs.append(aggregate(frame, questionnaire, campaign_areas, rules=rules))
+        return rows, outputs
+
     @app.get(f"{API_PREFIX}/companies/{{company_id}}/evolution")
     def evolution(company_id: str, user: User) -> dict[str, Any]:
         """Aggregated comparison of the company's campaigns, from their protected outputs."""
@@ -210,13 +223,7 @@ def create_app(database: Path, rules: PrivacyRules = PRIVACY_RULES) -> FastAPI:
         if user.role != "consultor":
             raise HTTPException(403, "La evolución entre campañas aún no está publicada para la empresa.")
         with engine.connect() as conn:
-            rows = conn.execute(
-                select(pilot.campaigns).where(pilot.campaigns.c.company_id == company_id).order_by(pilot.campaigns.c.id)
-            ).all()
-            outputs = []
-            for row in rows:
-                frame, campaign_areas = pilot.campaign_frame(conn, company_id, row.id, questionnaire)
-                outputs.append(aggregate(frame, questionnaire, campaign_areas, rules=rules))
+            rows, outputs = campaign_outputs(conn, company_id)
             meta = pilot.generation_metadata(conn)
         if not rows:
             raise HTTPException(404, NOT_FOUND)
@@ -227,6 +234,19 @@ def create_app(database: Path, rules: PrivacyRules = PRIVACY_RULES) -> FastAPI:
             "notice": "Datos sintéticos y tendencia diseñada en el escenario del piloto: no son hallazgos reales.",
         }
         return result
+
+    @app.get(f"{API_PREFIX}/companies/{{company_id}}/campaigns/{{campaign_id}}/findings")
+    def campaign_findings(company_id: str, campaign_id: str, user: User) -> dict[str, Any]:
+        """Proposed findings and priorities, verified against published evidence; consultancy only."""
+        campaign_for(company_id, campaign_id, user)
+        if user.role != "consultor":
+            raise HTTPException(403, "Los hallazgos propuestos solo los ve la consultora hasta su revisión y publicación.")
+        with engine.connect() as conn:
+            rows, outputs = campaign_outputs(conn, company_id)
+        campaigns = [{"id": r.id, "label": r.label} for r in rows]
+        report = findings_report(company_id, campaigns, outputs, campaign_id, questionnaire, resources)
+        report["synthetic_notice"] = "Datos sintéticos de un escenario diseñado; no describen ninguna organización real."
+        return report
 
     def enabled(variable_id: str, status: str) -> bool:
         """A demographic crossing is served only if it is allowed and the variable is ratified."""
