@@ -22,7 +22,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Annotated, Any, Literal
 
-from fastapi import Depends, FastAPI, Header, HTTPException, Request
+from fastapi import Body, Depends, FastAPI, Header, HTTPException, Request
 from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel, Field
 from sqlalchemy import Engine, select
@@ -37,6 +37,7 @@ from cci.portal import PortalStore
 from cci.campaign_report import ReportStore
 from cci.assistant import Assistant, AssistantError
 from cci.copilot import Copilot
+from cci.pulse_campaign import OPEN, PulseCampaigns
 from cci.privacy import PRIVACY_RULES, PrivacyRules
 from cci.segmentation import align_across_campaigns, crossing
 from cci.pulse import aggregate, load_questionnaire
@@ -180,6 +181,11 @@ class CopilotQuestion(BaseModel):
     question: str = Field(min_length=1, max_length=600)
 
 
+class CampaignIn(BaseModel):
+    id: str
+    label: str
+
+
 class ResultsSelection(BaseModel):
     dimensions: list[str] = Field(min_length=1)
     include_areas: bool = False
@@ -252,6 +258,8 @@ def create_app(database: Path, rules: PrivacyRules = PRIVACY_RULES, generator: A
             ).first()
         if row is None:
             raise HTTPException(404, NOT_FOUND)
+        if row.status == OPEN:
+            raise HTTPException(409, "La campaña sigue abierta: sus resultados se calculan al cerrarla.")
         return row
 
     # --- routes ---------------------------------------------------------------------------
@@ -315,7 +323,8 @@ def create_app(database: Path, rules: PrivacyRules = PRIVACY_RULES, generator: A
     def campaign_outputs(conn, company_id: str) -> tuple[list[Any], list[dict[str, Any]]]:
         """Every campaign of the company, in order, with its protected aggregated output."""
         rows = conn.execute(
-            select(pilot.campaigns).where(pilot.campaigns.c.company_id == company_id).order_by(pilot.campaigns.c.id)
+            select(pilot.campaigns).where(pilot.campaigns.c.company_id == company_id, pilot.campaigns.c.status != OPEN)
+            .order_by(pilot.campaigns.c.id)
         ).all()
         outputs = []
         for row in rows:
@@ -608,7 +617,8 @@ def create_app(database: Path, rules: PrivacyRules = PRIVACY_RULES, generator: A
         variable = variable_for(variable_id, user)
         with engine.connect() as conn:
             rows = conn.execute(
-                select(pilot.campaigns).where(pilot.campaigns.c.company_id == company_id).order_by(pilot.campaigns.c.id)
+                select(pilot.campaigns).where(pilot.campaigns.c.company_id == company_id, pilot.campaigns.c.status != OPEN)
+                .order_by(pilot.campaigns.c.id)
             ).all()
             versions = {r.questionnaire_version for r in rows}
             if len(versions) > 1:
@@ -640,6 +650,46 @@ def create_app(database: Path, rules: PrivacyRules = PRIVACY_RULES, generator: A
             "notice": "Los cruces se habilitan solo con variables ratificadas por Ethical Strategists y permitidas en la configuración de privacidad."
             if any_enabled else "Variables propuestas y pendientes de ratificación. Los filtros y cruces no están habilitados.",
         }
+
+    # --- Pulse connected to campaigns (6.1) -------------------------------------------------
+    pulse_campaigns = PulseCampaigns(store, questionnaire)
+
+    @app.post(f"{API_PREFIX}/companies/{{company_id}}/campaigns", status_code=201)
+    def open_campaign(company_id: str, body: CampaignIn, user: Consultant) -> dict[str, Any]:
+        return pulse_campaigns.open(user.id, company_id, body.id, body.label)
+
+    @app.post(f"{API_PREFIX}/companies/{{company_id}}/campaigns/{{campaign_id}}/close")
+    def close_campaign(company_id: str, campaign_id: str, user: Consultant) -> dict[str, Any]:
+        return pulse_campaigns.close(user.id, company_id, campaign_id)
+
+    def employee(user: User) -> DemoUser:
+        if user.role != "empleado" or not user.company_id:
+            raise HTTPException(403, "Solo las personas empleadas responden el Pulse.")
+        return user
+
+    Employee = Annotated[DemoUser, Depends(employee)]
+
+    @app.get(f"{API_PREFIX}/pulse/campaign")
+    def pulse_campaign(user: Employee) -> dict[str, Any]:
+        """The open campaign of the employee's company: what the Pulse needs, and nothing else."""
+        campaign = pulse_campaigns.open_campaign(user.company_id)
+        if campaign is None:
+            raise HTTPException(404, "No hay ninguna campaña abierta para tu empresa.")
+        with engine.connect() as conn:
+            company = conn.execute(select(pilot.companies).where(pilot.companies.c.id == user.company_id)).one()
+        return {
+            "company": {"id": company.id, "name": company.name},
+            "campaign": {"id": campaign.id, "label": campaign.label},
+            "questionnaire_version": campaign.questionnaire_version,
+            "areas": [{"id": a.id, "label": a.label} for a in pulse_campaigns.areas(user.company_id, campaign.id)],
+            "notice": "Respuesta anónima: no se guarda tu identidad, la hora ni ningún dato de tu equipo. "
+                      "Los resultados solo se muestran agregados y protegidos.",
+        }
+
+    @app.post(f"{API_PREFIX}/pulse/responses", status_code=201)
+    def pulse_response(user: Employee, body: Annotated[dict[str, Any], Body()]) -> dict[str, str]:
+        pulse_campaigns.submit(user.company_id, body)
+        return {"status": "recibida"}
 
     app.state.engine = engine
     app.state.review = store

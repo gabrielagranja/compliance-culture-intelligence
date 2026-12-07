@@ -165,6 +165,14 @@ export const reportPath = (c: string, k: string, v: number) =>
   `/companies/${encodeURIComponent(c)}/campaigns/${encodeURIComponent(k)}/reports/${v}/pdf`;
 export const reportFile = (c: string, k: string, v: number) => `informe-${c}-${k}-v${v}.pdf`;
 
+// Pulse connected to campaigns (6.1): only the open campaign and its areas, never data.
+export type PulseCampaign = {
+  company: { id: string; name: string };
+  campaign: { id: string; label: string };
+  questionnaire_version: string;
+  areas: { id: string; label: string }[];
+  notice: string;
+};
 export type Me = DemoUser & { company_id: string | null; permissions: string[] };
 export type Origin = "motor_estadistico" | "manual" | "llm";
 export type InsightSummary = {
