@@ -1,0 +1,396 @@
+// Professional review of insights and their action plans (add-consultancy-mvp 4.2, 4.4 and 5.1).
+// The interface only offers what the identity may do; the server checks every action anyway.
+import { useEffect, useState, type FormEvent } from "react";
+import {
+  ApiError,
+  review,
+  type ActionPlan,
+  type InsightDetail,
+  type InsightSummary,
+  type LlmRun,
+  type Me,
+} from "./consultancyApi";
+
+const statusLabels: Record<string, string> = {
+  propuesto: "Propuesto",
+  en_revision: "En revisión",
+  requiere_investigacion: "Requiere investigación",
+  descarte_propuesto: "Descarte propuesto",
+  aprobado: "Aprobado",
+  descartado: "Descartado",
+  pendiente: "Pendiente",
+  en_curso: "En curso",
+  bloqueada: "Bloqueada",
+  cancelacion_propuesta: "Cancelación propuesta",
+  completada: "Completada",
+  cancelada: "Cancelada",
+};
+const originLabels: Record<string, string> = { motor_estadistico: "Motor", manual: "Manual", llm: "Modelo (borrador)" };
+const label = (s: string) => statusLabels[s] ?? s;
+
+function useAction(onDone: () => void) {
+  const [message, setMessage] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const run = async (action: () => Promise<unknown>, ok: string) => {
+    setBusy(true);
+    setMessage(null);
+    try {
+      await action();
+      setMessage({ kind: "ok", text: ok });
+      onDone();
+    } catch (error) {
+      setMessage({ kind: "error", text: error instanceof ApiError ? error.message : "Error inesperado." });
+    } finally {
+      setBusy(false);
+    }
+  };
+  return { message, busy, run };
+}
+
+function Feedback({ message }: { message: { kind: "ok" | "error"; text: string } | null }) {
+  if (!message) return null;
+  return message.kind === "error" ? <p role="alert">{message.text}</p> : <p role="status">{message.text}</p>;
+}
+
+function ActionRow({ me, company, action, onDone }: { me: Me; company: string; action: ActionPlan; onDone: () => void }) {
+  const approver = me.permissions.includes("aprobar");
+  const [status, setStatus] = useState(action.status);
+  const [note, setNote] = useState("");
+  const { message, busy, run } = useAction(onDone);
+  const options = ["pendiente", "en_curso", "bloqueada", "completada", approver ? "cancelada" : "cancelacion_propuesta"];
+  return (
+    <li className="review-action">
+      <strong>{action.title}</strong> · {action.owner} · prioridad {action.priority} · plazo{" "}
+      {new Date(`${action.due_date}T00:00:00`).toLocaleDateString("es-ES")} · {label(action.status)}
+      {action.overdue && <span className="badge-warning"> Vencida</span>}
+      <br />
+      <small>
+        Revisión {action.revision} · aprobada {action.approved_revision ?? "—"} · publicada {action.published_revision ?? "—"}
+        {!action.recommendation_current && " · la recomendación ya no está en la versión vigente del hallazgo"}
+      </small>
+      <form
+        onSubmit={(e: FormEvent) => {
+          e.preventDefault();
+          void run(
+            () => review.updateAction(me.id, company, action.id, { base_revision: action.revision, status, note }),
+            "Acción actualizada.",
+          );
+        }}
+      >
+        <label>
+          Estado de «{action.title}»
+          <select value={status} onChange={(e) => setStatus(e.target.value)}>
+            {[...new Set([action.status, ...options])].map((s) => (
+              <option key={s} value={s}>
+                {label(s)}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          Nota de «{action.title}»
+          <input value={note} onChange={(e) => setNote(e.target.value)} />
+        </label>
+        <button disabled={busy || status === action.status}>Actualizar</button>
+      </form>
+      {approver && action.approved_revision !== action.revision && (
+        <button
+          disabled={busy}
+          onClick={() => run(() => review.approveAction(me.id, company, action.id, action.revision), "Revisión aprobada.")}
+        >
+          Aprobar revisión {action.revision} de «{action.title}»
+        </button>
+      )}
+      {me.permissions.includes("publicar") &&
+        action.approved_revision === action.revision &&
+        action.published_revision !== action.revision && (
+          <button disabled={busy} onClick={() => run(() => review.publishAction(me.id, company, action.id), "Acción publicada.")}>
+            Publicar «{action.title}»
+          </button>
+        )}
+      <Feedback message={message} />
+    </li>
+  );
+}
+
+function NewAction({ me, company, insight, onDone }: { me: Me; company: string; insight: InsightDetail; onDone: () => void }) {
+  const soon = new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10);
+  const [form, setForm] = useState({ recommendation: 0, title: "", owner: "", priority: "media", due_date: soon });
+  const { message, busy, run } = useAction(onDone);
+  if (insight.status !== "aprobado" || !insight.content.recommendations.length) {
+    return <p>Las acciones se planifican desde las recomendaciones de un hallazgo aprobado.</p>;
+  }
+  return (
+    <form
+      onSubmit={(e: FormEvent) => {
+        e.preventDefault();
+        void run(() => review.createAction(me.id, company, insight.id, form), "Acción creada.");
+      }}
+    >
+      <fieldset>
+        <legend>Nueva acción</legend>
+        <label>
+          Recomendación
+          <select value={form.recommendation} onChange={(e) => setForm({ ...form, recommendation: Number(e.target.value) })}>
+            {insight.content.recommendations.map((r, i) => (
+              <option key={r.text} value={i}>
+                {r.text}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          Acción
+          <input required value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} />
+        </label>
+        <label>
+          Responsable (persona o rol)
+          <input required value={form.owner} onChange={(e) => setForm({ ...form, owner: e.target.value })} />
+        </label>
+        <label>
+          Prioridad
+          <select value={form.priority} onChange={(e) => setForm({ ...form, priority: e.target.value })}>
+            <option value="alta">Alta</option>
+            <option value="media">Media</option>
+            <option value="baja">Baja</option>
+          </select>
+        </label>
+        <label>
+          Plazo
+          <input type="date" required value={form.due_date} onChange={(e) => setForm({ ...form, due_date: e.target.value })} />
+        </label>
+        <button disabled={busy}>Crear acción</button>
+      </fieldset>
+      <Feedback message={message} />
+    </form>
+  );
+}
+
+function InsightPanel({ me, company, id, onChanged }: { me: Me; company: string; id: number; onChanged: () => void }) {
+  const [insight, setInsight] = useState<InsightDetail | null>(null);
+  const [error, setError] = useState("");
+  const [version, setVersion] = useState(0);
+  const reload = () => {
+    setVersion((v) => v + 1);
+    onChanged();
+  };
+  const { message, busy, run } = useAction(reload);
+  const [status, setStatus] = useState("en_revision");
+  const [note, setNote] = useState("");
+  const [comment, setComment] = useState("");
+  const [llm, setLlm] = useState<LlmRun | null>(null);
+  useEffect(() => {
+    let active = true;
+    review.detail(me.id, company, id).then(
+      (data) => active && (setInsight(data), setError("")),
+      (e: unknown) => active && setError(e instanceof ApiError ? e.message : "Error inesperado."),
+    );
+    return () => {
+      active = false;
+    };
+  }, [me.id, company, id, version]);
+  if (error) return <p role="alert">{error}</p>;
+  if (!insight) return <p role="status">Cargando el hallazgo…</p>;
+  const approver = me.permissions.includes("aprobar");
+  const publisher = me.permissions.includes("publicar");
+  const states = ["propuesto", "en_revision", "requiere_investigacion", "descarte_propuesto", ...(approver ? ["descartado"] : [])];
+  return (
+    <article className="review-panel" aria-labelledby="insight-title">
+      <h3 id="insight-title">{insight.content.title}</h3>
+      <p>
+        {label(insight.status)} · {originLabels[insight.origin]} · versión {insight.current_version} · aprobada{" "}
+        {insight.approved_version ?? "—"} · publicada {insight.published_version ?? "—"}
+      </p>
+      <p>{insight.content.observation}</p>
+      <h4>Hipótesis</h4>
+      <ul>
+        {insight.content.hypotheses.map((h) => (
+          <li key={h.text}>
+            {h.text} <small>({originLabels[h.origin]})</small>
+          </li>
+        ))}
+      </ul>
+      <h4>Limitaciones</h4>
+      <ul>
+        {insight.content.limitations.map((l) => (
+          <li key={l}>{l}</li>
+        ))}
+      </ul>
+      <p className="source">{insight.content.evidence.length} evidencias verificadas</p>
+
+      <h4>Revisión</h4>
+      <form
+        onSubmit={(e: FormEvent) => {
+          e.preventDefault();
+          void run(
+            () => review.status(me.id, company, insight.id, { status, base_version: insight.current_version, note }),
+            "Estado actualizado.",
+          );
+        }}
+      >
+        <label>
+          Nuevo estado
+          <select value={status} onChange={(e) => setStatus(e.target.value)}>
+            {states.map((s) => (
+              <option key={s} value={s}>
+                {label(s)}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          Nota o justificación
+          <input value={note} onChange={(e) => setNote(e.target.value)} />
+        </label>
+        <button disabled={busy}>Cambiar estado</button>
+      </form>
+      <form
+        onSubmit={(e: FormEvent) => {
+          e.preventDefault();
+          void run(() => review.comment(me.id, company, insight.id, comment), "Observación añadida.").then(() =>
+            setComment(""),
+          );
+        }}
+      >
+        <label>
+          Observación
+          <textarea value={comment} onChange={(e) => setComment(e.target.value)} />
+        </label>
+        <button disabled={busy || !comment.trim()}>Añadir observación</button>
+      </form>
+      <button
+        disabled={busy}
+        onClick={() =>
+          run(async () => setLlm(await review.llm(me.id, company, insight.id)), "Ejecución del modelo registrada.")
+        }
+      >
+        Proponer hipótesis con el modelo
+      </button>
+      {llm && (
+        <p role="note">
+          {llm.mode === "determinista"
+            ? `Sin modelo: ${llm.reason}`
+            : llm.created_insight_id
+              ? `Borrador nuevo n.º ${llm.created_insight_id} con ${llm.claims?.filter((c) => c.accepted).length} hipótesis verificadas; requiere revisión.`
+              : `Ninguna hipótesis superó la verificación (${llm.claims?.length ?? 0} rechazadas).`}
+        </p>
+      )}
+      {approver && insight.status !== "aprobado" && insight.status !== "descartado" && (
+        <button
+          disabled={busy}
+          onClick={() => run(() => review.approve(me.id, company, insight.id, insight.current_version), "Hallazgo aprobado.")}
+        >
+          Aprobar versión {insight.current_version}
+        </button>
+      )}
+      {publisher && insight.status === "aprobado" && insight.published_version !== insight.approved_version && (
+        <button disabled={busy} onClick={() => run(() => review.publish(me.id, company, insight.id), "Hallazgo publicado.")}>
+          Publicar versión {insight.approved_version}
+        </button>
+      )}
+      {publisher && insight.published_version !== null && (
+        <button disabled={busy} onClick={() => run(() => review.withdraw(me.id, company, insight.id), "Publicación retirada.")}>
+          Retirar publicación
+        </button>
+      )}
+      <Feedback message={message} />
+
+      <h4>Recomendaciones y planes de acción</h4>
+      <ul>
+        {insight.content.recommendations.map((r) => (
+          <li key={r.text}>{r.text}</li>
+        ))}
+      </ul>
+      <ul className="review-actions">
+        {insight.actions.map((a) => (
+          <ActionRow key={`${a.id}:${a.revision}`} me={me} company={company} action={a} onDone={reload} />
+        ))}
+      </ul>
+      <NewAction me={me} company={company} insight={insight} onDone={reload} />
+
+      <details>
+        <summary>Historial ({insight.versions.length} versiones, {insight.comments.length} observaciones)</summary>
+        <ul>
+          {insight.versions.map((v) => (
+            <li key={v.version}>
+              Versión {v.version} · {v.change_kind} · {v.author}
+              {v.note && ` · ${v.note}`}
+            </li>
+          ))}
+          {insight.comments.map((c) => (
+            <li key={c.id}>
+              {c.author}: {c.text}
+            </li>
+          ))}
+        </ul>
+      </details>
+    </article>
+  );
+}
+
+export default function Review({ user, company, campaign }: { user: string; company: string; campaign: string }) {
+  const [me, setMe] = useState<Me | null>(null);
+  const [items, setItems] = useState<InsightSummary[] | null>(null);
+  const [selected, setSelected] = useState<number | null>(null);
+  const [error, setError] = useState("");
+  const [version, setVersion] = useState(0);
+  const refresh = () => setVersion((v) => v + 1);
+  const { message, busy, run } = useAction(refresh);
+  useEffect(() => {
+    let active = true;
+    Promise.all([review.me(user), review.list(user, company, campaign)]).then(
+      ([who, list]) => active && (setMe(who), setItems(list), setError("")),
+      (e: unknown) => active && setError(e instanceof ApiError ? e.message : "Error inesperado."),
+    );
+    return () => {
+      active = false;
+    };
+  }, [user, company, campaign, version]);
+  if (error) return <p role="alert">{error}</p>;
+  if (!me || !items) return <p role="status">Cargando la revisión…</p>;
+  return (
+    <section aria-labelledby="review-title">
+      <h2 id="review-title">Revisión de hallazgos</h2>
+      <p className="notice">
+        Las propuestas del motor y del modelo son borradores: nada llega a la empresa sin la aprobación y la publicación
+        de Alejandro.
+      </p>
+      <button disabled={busy} onClick={() => run(() => review.import(user, company, campaign), "Propuestas importadas.")}>
+        Importar propuestas del motor
+      </button>
+      <Feedback message={message} />
+      {items.length === 0 ? (
+        <p role="status">Todavía no hay hallazgos en revisión para esta campaña.</p>
+      ) : (
+        <table>
+          <caption>Hallazgos de la campaña</caption>
+          <thead>
+            <tr>
+              <th scope="col">Hallazgo</th>
+              <th scope="col">Tipo</th>
+              <th scope="col">Origen</th>
+              <th scope="col">Estado</th>
+              <th scope="col">Publicado</th>
+            </tr>
+          </thead>
+          <tbody>
+            {items.map((i) => (
+              <tr key={i.id} aria-selected={selected === i.id}>
+                <th scope="row">
+                  <button className="link-button" onClick={() => setSelected(i.id)}>
+                    {i.title}
+                  </button>
+                </th>
+                <td>{i.type}</td>
+                <td>{originLabels[i.origin]}</td>
+                <td>{label(i.status)}</td>
+                <td>{i.published_version ? `Versión ${i.published_version}` : "No"}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+      {selected !== null && <InsightPanel key={selected} me={me} company={company} id={selected} onChanged={refresh} />}
+    </section>
+  );
+}
