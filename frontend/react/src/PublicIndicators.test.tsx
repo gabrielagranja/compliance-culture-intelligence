@@ -80,3 +80,12 @@ test("el modelo muestra la referencia sin modelo y los usos excluidos", () => {
   expect(screen.getByText("Referencia sin modelo")).toBeTruthy();
   expect(screen.getByText(/Puntuar, clasificar o señalar a personas/)).toBeTruthy();
 });
+
+test("la ficha del modelo muestra los avisos de calibración y de muestra insuficiente, sin probabilidades como riesgo", () => {
+  render(<PublicIndicators />);
+  const notes = screen.getByRole("note", { name: "Avisos metodológicos del modelo" });
+  expect(notes.textContent).toContain("no son estimaciones de riesgo individual");
+  expect(notes.textContent).toContain("España");
+  expect(notes.textContent).toContain("muestra insuficiente");
+  expect(notes.textContent).toContain("Nunca una probabilidad para valorar a una persona");
+});

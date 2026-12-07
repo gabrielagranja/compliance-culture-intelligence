@@ -270,6 +270,11 @@ function InsightPanel({ me, company, id, onChanged }: { me: Me; company: string;
       >
         Proponer hipótesis con el modelo
       </button>
+      <p className="fine-print">
+        Capacidad en evaluación, no validada: en la prueba con el modelo local, 5 de 18 afirmaciones superaron la
+        verificación y 4 de ellas atribuían causas, por lo que la verificación se endureció. Se ejecuta en diferido (varios minutos por hallazgo con Ollama) y lo aceptado queda
+        como borrador para tu revisión.
+      </p>
       {llm && (
         <p role="note">
           {llm.mode === "determinista"

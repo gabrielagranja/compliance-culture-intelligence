@@ -375,8 +375,49 @@ def evaluate(y: np.ndarray, probabilities: np.ndarray, threshold: float, config:
     }
 
 
+CALIBRATION_CAUSE = "la ponderación de clases equilibrada del entrenamiento"
+
+
+def calibration_summary(n: int, positives: int, brier: float, mean_probability: float, train_prevalence: float) -> dict[str, Any]:
+    """Calibration against a reference predictor that gives every case the training prevalence.
+
+    The reference Brier on the evaluated set depends only on its counts, so it is exact from
+    aggregates: rate·(1−p)² + (1−rate)·p². Nothing here fits anything on the evaluated set.
+    """
+    def es(value: float, digits: int) -> str:
+        return f"{value:.{digits}f}".replace(".", ",")
+
+    rate = positives / n
+    reference = rate * (1 - train_prevalence) ** 2 + (1 - rate) * train_prevalence**2
+    worse = brier > reference
+    ratio = mean_probability / rate if rate else None
+    notice = (
+        f"Las probabilidades del modelo no son estimaciones de riesgo individual. Su Brier ({es(brier, 4)}) es peor que el de asignar "
+        f"a todos la prevalencia de entrenamiento ({es(reference, 4)}), y su probabilidad media ({es(mean_probability, 3)}) "
+        f"multiplica por {es(ratio, 1)} la tasa observada ({es(rate, 3)}) por {CALIBRATION_CAUSE}. Solo se usan el orden "
+        "relativo y los factores asociados."
+        if worse and ratio
+        else "Calibración no peor que la referencia; aun así, las probabilidades no se usan para valorar a nadie."
+    )
+    return {
+        "train_prevalence": train_prevalence,
+        "brier": brier,
+        "brier_reference": reference,
+        "brier_skill_score": 1 - brier / reference if reference else None,
+        "mean_probability": mean_probability,
+        "observed_rate": rate,
+        "worse_than_reference": worse,
+        "notice": notice,
+    }
+
+
+def insufficient_sample(positives: int, min_positives: int) -> bool:
+    """The same rule the fairness comparison applies: fewer positives than ``min_positives``."""
+    return positives < min_positives
+
+
 def group_metrics(
-    y: np.ndarray, probabilities: np.ndarray, threshold: float, groups: pd.Series, minimum: int
+    y: np.ndarray, probabilities: np.ndarray, threshold: float, groups: pd.Series, minimum: int, min_positives: int = 20
 ) -> list[dict[str, Any]]:
     """Per-group error profile; groups smaller than ``minimum`` are not reported."""
     predicted = (probabilities >= threshold).astype(int)
@@ -391,6 +432,7 @@ def group_metrics(
                 "group": value,
                 "n": int(mask.sum()),
                 "positives": positives,
+                "insufficient_sample": insufficient_sample(positives, min_positives),
                 "recall": float(recall_score(y[mask], predicted[mask], zero_division=0)) if positives else None,
                 "precision": float(precision_score(y[mask], predicted[mask], zero_division=0)) if predicted[mask].sum() else None,
                 "predicted_rate": float(predicted[mask].mean()),
@@ -506,14 +548,17 @@ def run_training(
     test["baseline_pr_auc"] = float(average_precision_score(y_test, _probabilities(candidates[BASELINE].estimator, X_test)))
     spain_mask = (meta_test[config.spain_column] == config.spain_value).to_numpy()
     spain = evaluate(y_test[spain_mask], p_test[spain_mask], threshold, config) if spain_mask.any() else {"n": 0}
+    test["calibration"] = calibration_summary(test["n"], test["positives"], test["brier"], float(p_test.mean()),
+                                              float(prepared.y[split.train].mean()))
+    spain["insufficient_sample"] = insufficient_sample(spain.get("positives", 0), config.min_positives)
 
     errors = {
-        label: group_metrics(y_test, p_test, threshold, meta_test[column], config.min_group_size)
+        label: group_metrics(y_test, p_test, threshold, meta_test[column], config.min_group_size, config.min_positives)
         for label, column in config.error_groups.items()
     }
     fairness = {}
     for column in config.evaluation_only:
-        rows = group_metrics(y_test, p_test, threshold, meta_test[column], config.min_group_size)
+        rows = group_metrics(y_test, p_test, threshold, meta_test[column], config.min_group_size, config.min_positives)
         fairness[column] = {"groups": rows, **fairness_flags(rows, config)}
 
     factors = permutation_factors(model, X_val, y_val, config) if selected != BASELINE else []

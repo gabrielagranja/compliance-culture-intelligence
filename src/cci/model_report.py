@@ -129,9 +129,66 @@ def _limitations(result: "TrainingResult") -> list[str]:
                 f"Diferencia entre grupos de `{column}` mayor que el margen declarado "
                 f"(recall {_fmt(info['recall_gap'], 2)}, calibración {_fmt(info['calibration_gap'], 2)})."
             )
+    calibration = result.test.get("calibration")
+    if calibration and calibration["worse_than_reference"]:
+        notes.append(calibration["notice"])
+    if result.spain.get("insufficient_sample"):
+        notes.append(SPAIN_NOTICE.format(n=result.spain.get("n", 0), positives=result.spain.get("positives", 0),
+                                         minimum=MIN_POSITIVES_LABEL))
     if result.selected == "baseline":
         notes.append("Ningún modelo superó a la línea base en validación.")
     return notes
+
+
+MIN_POSITIVES_LABEL = "del mínimo de positivos fijado para comparar grupos"
+SPAIN_NOTICE = ("Muestra insuficiente en España ({n} casos, {positives} positivos, por debajo {minimum}): sus "
+                "métricas no permiten conclusiones.")
+ALLOWED_READING = ("Lectura permitida: capacidad de discriminación y orden relativo de los factores asociados, en "
+                   "conjunto. Nunca una probabilidad para valorar a una persona, un área o una empresa.")
+
+
+def panel_notices(calibration: dict, min_positives: int) -> dict:
+    """What the panel may show of the calibration, and the reading it allows (no probability as risk)."""
+    keys = ("brier", "brier_reference", "brier_skill_score", "mean_probability", "observed_rate", "worse_than_reference", "notice")
+    return {"calibration": {k: calibration[k] for k in keys}, "min_positives": min_positives, "allowed_reading": ALLOWED_READING}
+
+
+def backfill_notices(run_dir: Path, train_positives: int) -> dict:
+    """Add the calibration and sample-size notices to an existing run **without retraining**.
+
+    Exact from the stored aggregates: the reference Brier from the test counts and the training
+    prevalence (``train_positives`` over the stored training size); the mean probability from the
+    per-country groups, which must cover the whole test set. Discrimination metrics are untouched.
+    """
+    from cci.model import calibration_summary, insufficient_sample
+
+    run_dir = Path(run_dir)
+    metrics = json.loads((run_dir / "metrics.json").read_text(encoding="utf-8"))
+    config = json.loads((run_dir / "config.json").read_text(encoding="utf-8"))
+    panel = json.loads((run_dir / "panel.json").read_text(encoding="utf-8"))
+    test, minimum = metrics["test"], int(config["fairness"]["min_positives"])
+    countries = metrics["errors"]["country"]
+    if sum(r["n"] for r in countries) != test["n"]:
+        raise ValueError("Los grupos por país no cubren todo el conjunto de prueba: no se puede calcular la media exacta.")
+    mean_probability = sum(r["n"] * r["mean_probability"] for r in countries) / test["n"]
+    train_n = int(config["split_sizes"]["train"])
+    test["calibration"] = calibration_summary(test["n"], test["positives"], test["brier"], mean_probability,
+                                              train_positives / train_n)
+    metrics["spain"]["insufficient_sample"] = insufficient_sample(metrics["spain"].get("positives", 0), minimum)
+    for rows in [*metrics["errors"].values(), *(f["groups"] for f in metrics["fairness"].values())]:
+        for row in rows:
+            row["insufficient_sample"] = insufficient_sample(row["positives"], minimum)
+    panel["spain"]["insufficient_sample"] = metrics["spain"]["insufficient_sample"]
+    panel.update(panel_notices(test["calibration"], minimum))
+    notes = [n for n in panel["limitations"] if not n.startswith(("Las probabilidades del modelo", "Muestra insuficiente"))]
+    if test["calibration"]["worse_than_reference"]:
+        notes.append(test["calibration"]["notice"])
+    if metrics["spain"]["insufficient_sample"]:
+        notes.append(SPAIN_NOTICE.format(n=metrics["spain"]["n"], positives=metrics["spain"]["positives"], minimum=MIN_POSITIVES_LABEL))
+    panel["limitations"] = notes
+    for name, payload in (("metrics.json", metrics), ("panel.json", panel)):
+        _json(run_dir / name, payload)
+    return test["calibration"]
 
 
 def write_artifacts(
@@ -179,7 +236,8 @@ def write_artifacts(
         "excluded_uses": _excluded_uses(),
         "selected_model": MODEL_LABELS[result.selected],
         "metrics": {key: result.test[key] for key in ("pr_auc", "pr_auc_ci95", "roc_auc", "prevalence", "baseline_pr_auc", "n", "positives")},
-        "spain": {key: result.spain.get(key) for key in ("pr_auc", "roc_auc", "prevalence", "n", "positives")},
+        "spain": {key: result.spain.get(key) for key in ("pr_auc", "roc_auc", "prevalence", "n", "positives", "insufficient_sample")},
+        **panel_notices(result.test["calibration"], config.min_positives),
         "associated_factors": [
             {"factor": FEATURE_LABELS.get(row["feature"], row["feature"]), "importance": row["importance"]}
             for row in result.factors[:10]
@@ -352,7 +410,11 @@ def _model_card(result: "TrainingResult", config: "ModelConfig", limitations: li
         f"- PR-AUC {_fmt(test.get('pr_auc'))}" + (f" (IC 95 % {ci[0]:.3f}–{ci[1]:.3f})" if ci else "") +
         f" frente a {test['baseline_pr_auc']:.3f} de la línea base; ROC-AUC {_fmt(test.get('roc_auc'))}.",
         f"- Con el umbral: precisión {_fmt(test.get('precision'))}, recall {_fmt(test.get('recall'))}, F1 {_fmt(test.get('f1'))}.",
-        f"- España: PR-AUC {_fmt(result.spain.get('pr_auc'))} con {result.spain.get('n', 0)} casos ({result.spain.get('positives', 0)} positivos).",
+        f"- España: PR-AUC {_fmt(result.spain.get('pr_auc'))} con {result.spain.get('n', 0)} casos ({result.spain.get('positives', 0)} positivos)"
+        + (" · **muestra insuficiente**." if result.spain.get("insufficient_sample") else "."),
+        f"- Calibración: Brier {_fmt(test['calibration']['brier'], 4)} frente a {_fmt(test['calibration']['brier_reference'], 4)} de la "
+        f"referencia (Brier skill score {_fmt(test['calibration']['brier_skill_score'], 2)}); probabilidad media "
+        f"{_fmt(test['calibration']['mean_probability'])} frente a una tasa observada de {_fmt(test['calibration']['observed_rate'])}.",
         "",
         "## Equidad",
         "",

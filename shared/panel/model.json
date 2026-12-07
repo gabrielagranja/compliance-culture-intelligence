@@ -28,7 +28,8 @@
     "roc_auc": 0.6269571136827774,
     "prevalence": 0.10317460317460317,
     "n": 126,
-    "positives": 13
+    "positives": 13,
+    "insufficient_sample": true
   },
   "associated_factors": [
     {
@@ -87,7 +88,20 @@
   "limitations": [
     "Encuesta transversal y autodeclarada: las asociaciones no son causas y la variable objetivo y las variables de entrada comparten método (sesgo de método común).",
     "El modelo describe a la muestra de asalariados de la encuesta (sin ponderar), no a una organización concreta.",
-    "Los modelos con pesos de clase equilibrados sobreestiman la probabilidad: el valor absoluto no es un riesgo individual y la calibración se muestra solo como diagnóstico."
+    "Los modelos con pesos de clase equilibrados sobreestiman la probabilidad: el valor absoluto no es un riesgo individual y la calibración se muestra solo como diagnóstico.",
+    "Las probabilidades del modelo no son estimaciones de riesgo individual. Su Brier (0,1505) es peor que el de asignar a todos la prevalencia de entrenamiento (0,0693), y su probabilidad media (0,345) multiplica por 4,6 la tasa observada (0,075) por la ponderación de clases equilibrada del entrenamiento. Solo se usan el orden relativo y los factores asociados.",
+    "Muestra insuficiente en España (126 casos, 13 positivos, por debajo del mínimo de positivos fijado para comparar grupos): sus métricas no permiten conclusiones."
   ],
-  "source_citation": "Flash Eurobarometer OSH Pulse 2025, GESIS ZA9142, versión 2.0.0, DOI 10.4232/1.14869."
+  "source_citation": "Flash Eurobarometer OSH Pulse 2025, GESIS ZA9142, versión 2.0.0, DOI 10.4232/1.14869.",
+  "calibration": {
+    "brier": 0.15050769945350498,
+    "brier_reference": 0.06932511873014299,
+    "brier_skill_score": -1.1710413513949498,
+    "mean_probability": 0.34511818080075224,
+    "observed_rate": 0.07493685096828516,
+    "worse_than_reference": true,
+    "notice": "Las probabilidades del modelo no son estimaciones de riesgo individual. Su Brier (0,1505) es peor que el de asignar a todos la prevalencia de entrenamiento (0,0693), y su probabilidad media (0,345) multiplica por 4,6 la tasa observada (0,075) por la ponderación de clases equilibrada del entrenamiento. Solo se usan el orden relativo y los factores asociados."
+  },
+  "min_positives": 20,
+  "allowed_reading": "Lectura permitida: capacidad de discriminación y orden relativo de los factores asociados, en conjunto. Nunca una probabilidad para valorar a una persona, un área o una empresa."
 }

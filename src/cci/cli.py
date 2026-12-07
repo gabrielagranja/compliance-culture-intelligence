@@ -152,6 +152,16 @@ def _train(args: argparse.Namespace) -> int:
     return 0
 
 
+def _model_notices(args: argparse.Namespace) -> int:
+    from cci.model_report import backfill_notices  # lazy: matplotlib and scikit-learn
+
+    calibration = backfill_notices(args.run, args.train_positives)
+    print(f"Brier {calibration['brier']:.4f} vs reference {calibration['brier_reference']:.4f} "
+          f"(skill score {calibration['brier_skill_score']:.2f}); mean probability {calibration['mean_probability']:.3f} "
+          f"vs observed {calibration['observed_rate']:.3f}. Discrimination metrics unchanged; now run `cci export-panel`.")
+    return 0
+
+
 def _export_panel(args: argparse.Namespace) -> int:
     from cci.panel import PanelError, export_panel
 
@@ -424,6 +434,12 @@ def main(argv: list[str] | None = None) -> int:
     train.add_argument("--out", type=Path, help="Model runs root (default: data/models)")
     train.add_argument("--encoding", default="utf-8")
     train.set_defaults(handler=_train)
+
+    notices = commands.add_parser("model-notices", help="Add calibration and sample-size notices to a model run without retraining.")
+    notices.add_argument("--run", type=Path, required=True, help="Model run directory (data/models/<run_id>)")
+    notices.add_argument("--train-positives", type=int, required=True,
+                         help="Positives in the training split (aggregate count; see docs/model/harassment-v1-evaluacion.md)")
+    notices.set_defaults(handler=_model_notices)
 
     from cci.panel import PANEL_DIR, SOURCES_DIR
 

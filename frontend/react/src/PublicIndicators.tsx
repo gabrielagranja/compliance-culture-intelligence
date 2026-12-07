@@ -355,9 +355,25 @@ function Model({ model }: { model: ModelSummary }) {
       </dl>
       <p>
         El modelo ({model.selected_model.toLowerCase()}) distingue mejor que el azar, pero de forma moderada: sirve para
-        ordenar factores en conjunto, no para valorar a nadie. En la submuestra española ({model.spain.n} casos,{" "}
-        {model.spain.positives} con exposición) las cifras son orientativas.
+        ordenar factores en conjunto, no para valorar a nadie.
       </p>
+      {(model.calibration?.worse_than_reference || model.spain.insufficient_sample) && (
+        <div className="status-note" role="note" aria-label="Avisos metodológicos del modelo">
+          {model.calibration?.worse_than_reference && (
+            <p>
+              <strong>Calibración</strong>: {model.calibration.notice}
+            </p>
+          )}
+          {model.spain.insufficient_sample ? (
+            <p>
+              <strong>España</strong>: muestra insuficiente ({model.spain.n} casos, {model.spain.positives} con
+              exposición, por debajo del mínimo de {model.min_positives} positivos). No se muestran sus métricas ni se
+              extraen conclusiones.
+            </p>
+          ) : null}
+          {model.allowed_reading && <p>{model.allowed_reading}</p>}
+        </div>
+      )}
       <h4>Factores más asociados y cómo los mide el Pulse</h4>
       <p>
         Importancia por permutación: cuánto empeora el modelo si se desordena ese factor. Los factores que mide el Pulse
