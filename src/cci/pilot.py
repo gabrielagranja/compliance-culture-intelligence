@@ -47,7 +47,8 @@ from cci.pulse import (
 )
 from cci.storage import REPOSITORY_ROOT, DataLayout, Origin
 
-GENERATOR_VERSION = "pilot-generator-1"
+# 2: records the declared dimension trends in the generation metadata.
+GENERATOR_VERSION = "pilot-generator-2"
 SCENARIO_PATH = REPOSITORY_ROOT / "shared" / "pilot" / "scenario-v1.json"
 ROLES = ("consultor", "corporativo", "empleado")
 VARIABLE_STATUSES = ("propuesta", "ratificada")
@@ -236,6 +237,7 @@ def generate(
             {"key": "scenario_sha256", "value": scenario_digest},
             {"key": "generator_version", "value": GENERATOR_VERSION},
             {"key": "questionnaire_version", "value": questionnaire.version},
+            {"key": "dimension_trends", "value": json.dumps({d: t["trend"] for d, t in scenario["dimension_trends"].items()}, ensure_ascii=False)},
         ])
         conn.execute(segmentation_variables.insert(), [
             {"id": v["id"], "label": v["label"], "status": v["status"], "categories": json.dumps(v["categories"], ensure_ascii=False)}

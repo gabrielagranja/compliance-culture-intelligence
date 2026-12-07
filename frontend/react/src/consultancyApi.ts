@@ -14,6 +14,23 @@ export type CampaignResults = AggregatedResults & {
   synthetic_notice: string;
 };
 
+export type Series = { values: (number | null)[]; change_points: (number | null)[]; total_change_points: number | null };
+type GroupEvolution =
+  | { status: "published"; participation_percent: number[]; dimensions: Record<string, Series> }
+  | { status: "protected"; reason: string };
+export type EvolutionResult =
+  | { status: "not_comparable"; reason: string; campaigns: { id: string; label: string }[] }
+  | {
+      status: "comparable";
+      campaigns: { id: string; label: string }[];
+      questionnaire_version: string;
+      privacy: { minimum_publication: number };
+      dimensions: { id: string; label: string }[];
+      company: GroupEvolution;
+      areas: ({ id: string; label: string } & GroupEvolution)[];
+      scenario: { designed: boolean; declared_trends: Record<string, string>; notice: string };
+    };
+
 export class ApiError extends Error {
   constructor(
     readonly status: number,
@@ -49,6 +66,8 @@ export const api = {
   companies: (user: string) => apiGet<Company[]>("/companies", user),
   campaigns: (user: string, company: string) =>
     apiGet<Campaign[]>(`/companies/${encodeURIComponent(company)}/campaigns`, user),
+  evolution: (user: string, company: string) =>
+    apiGet<EvolutionResult>(`/companies/${encodeURIComponent(company)}/evolution`, user),
   results: (user: string, company: string, campaign: string) =>
     apiGet<CampaignResults>(
       `/companies/${encodeURIComponent(company)}/campaigns/${encodeURIComponent(campaign)}/results`,

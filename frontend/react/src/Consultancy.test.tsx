@@ -17,6 +17,8 @@ const routes: Record<string, (user: string | null) => [number, unknown]> = {
   "/api/v1/companies/empresa-fixture/campaigns": (user) =>
     user === "consultora" ? [200, [{ id: "2026-01", label: "Enero de 2026", questionnaire_version: "pulse-v2", status: "cerrada" }]] : [404, {}],
   "/api/v1/companies/empresa-fixture/campaigns/2026-01/results": (user) => (user === "consultora" ? [200, results] : [404, {}]),
+  "/api/v1/companies/empresa-fixture/evolution": (user) =>
+    user === "consultora" ? [200, { status: "not_comparable", reason: "Comparación de prueba (fixture).", campaigns: [] }] : [404, {}],
 };
 const calls: { url: string; user: string | null }[] = [];
 
@@ -71,4 +73,14 @@ test("si la API no responde se indica cómo arrancarla", async () => {
   });
   render(<App />);
   expect((await screen.findByRole("alert")).textContent).toContain("uv run cci api");
+});
+
+test("la ruta de evolución carga la comparación desde la API y no la confunde con una campaña", async () => {
+  const user = userEvent.setup();
+  render(<App />);
+  await user.selectOptions(await screen.findByLabelText("Identidad de demostración"), "consultora");
+  location.hash = "#/consultoria/empresa-fixture/evolucion";
+  expect((await screen.findByText("Comparación de prueba (fixture).")).textContent).toBeTruthy();
+  expect(calls.some((c) => c.url.endsWith("/evolution") && c.user === "consultora")).toBe(true);
+  expect(calls.some((c) => c.url.includes("/campaigns/evolucion"))).toBe(false);
 });

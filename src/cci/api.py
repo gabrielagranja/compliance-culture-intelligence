@@ -26,6 +26,7 @@ from pydantic import BaseModel
 from sqlalchemy import Engine, select
 
 from cci import pilot
+from cci.analytics import campaign_evolution
 from cci.privacy import PRIVACY_RULES
 from cci.pulse import aggregate, load_questionnaire
 
@@ -200,6 +201,31 @@ def create_app(database: Path) -> FastAPI:
         output["campaign"] = {"company_id": company_id, "id": campaign.id, "label": campaign.label}
         output["synthetic_notice"] = "Datos sintéticos de un escenario diseñado; no describen ninguna organización real."
         return output
+
+    @app.get(f"{API_PREFIX}/companies/{{company_id}}/evolution")
+    def evolution(company_id: str, user: User) -> dict[str, Any]:
+        """Aggregated comparison of the company's campaigns, from their protected outputs."""
+        company_for(company_id, user)
+        if user.role != "consultor":
+            raise HTTPException(403, "La evolución entre campañas aún no está publicada para la empresa.")
+        with engine.connect() as conn:
+            rows = conn.execute(
+                select(pilot.campaigns).where(pilot.campaigns.c.company_id == company_id).order_by(pilot.campaigns.c.id)
+            ).all()
+            outputs = []
+            for row in rows:
+                frame, campaign_areas = pilot.campaign_frame(conn, company_id, row.id, questionnaire)
+                outputs.append(aggregate(frame, questionnaire, campaign_areas))
+            meta = pilot.generation_metadata(conn)
+        if not rows:
+            raise HTTPException(404, NOT_FOUND)
+        result = campaign_evolution([{"id": r.id, "label": r.label} for r in rows], outputs)
+        result["scenario"] = {
+            "designed": True,
+            "declared_trends": json.loads(meta.get("dimension_trends", "{}")),
+            "notice": "Datos sintéticos y tendencia diseñada en el escenario del piloto: no son hallazgos reales.",
+        }
+        return result
 
     @app.get(f"{API_PREFIX}/segmentation-variables")
     def segmentation(user: User) -> dict[str, Any]:
