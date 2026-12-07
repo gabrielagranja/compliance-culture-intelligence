@@ -20,7 +20,15 @@ Cada incremento termina integrado, probado y demostrable. Requisitos previos: `h
 ## 2. Evolución entre campañas
 
 - [x] 2.1 Generar las tres campañas; verificar la participación del 72 %, 80 % y 86 % y las tendencias del escenario.
-- [ ] 2.2 Comparación temporal agregada con gráfico y tabla equivalente; verificar la protección entre campañas.
+- [x] 2.2 Comparación temporal agregada con gráfico y tabla equivalente; verificar la protección entre campañas.
+
+### Notas del incremento 2
+
+- `cci.analytics.campaign_evolution` compara solo las salidas agregadas y protegidas de cada campaña: no lee respuestas ni sigue a nadie entre campañas, y no compara versiones distintas del cuestionario.
+- Un grupo protegido en alguna campaña se protege en toda la comparación; un valor no publicado es un hueco, nunca un número.
+- `GET /api/v1/companies/{id}/evolution`, solo para la consultora; la batería de aislamiento la cubre automáticamente.
+- La base registra la tendencia declarada de cada dimensión (`pilot-generator-2`) y la vista la muestra como escenario diseñado.
+- Frontend: Recharts 3.11.3 (con `react-is` 19.3.1) cargado de forma diferida; una sola serie, color validado, y tabla equivalente con todos los valores.
 
 ## 3. Segmentación protegida
 

@@ -1,7 +1,17 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useState, type ReactNode } from "react";
 import { Link, Route, Switch, useParams } from "wouter";
 import Results from "./Results";
-import { api, ApiError, type Campaign, type CampaignResults, type Company, type DemoUser } from "./consultancyApi";
+// Recharts is only downloaded when the comparison is opened.
+const Evolution = lazy(() => import("./Evolution"));
+import {
+  api,
+  ApiError,
+  type Campaign,
+  type CampaignResults,
+  type Company,
+  type DemoUser,
+  type EvolutionResult,
+} from "./consultancyApi";
 
 type Load<T> = { state: "loading" } | { state: "error"; message: string } | { state: "ready"; data: T };
 
@@ -47,6 +57,11 @@ function CompanyCampaigns({ user, company }: { user: string; company: Company })
                 <Link href={`/consultoria/${company.id}/${c.id}`}>Campaña de {c.label.toLowerCase()}</Link>
               </li>
             ))}
+            {list.length > 1 && (
+              <li>
+                <Link href={`/consultoria/${company.id}/evolucion`}>Evolución entre campañas</Link>
+              </li>
+            )}
           </ul>
         )}
       </Status>
@@ -98,6 +113,25 @@ function CampaignView({ user }: { user: string }) {
   );
 }
 
+function EvolutionView({ user }: { user: string }) {
+  const { company = "" } = useParams<{ company: string }>();
+  const evolution = useLoad(() => api.evolution(user, company), [user, company]);
+  return (
+    <>
+      <p>
+        <Link href="/consultoria">Volver a las empresas</Link>
+      </p>
+      <Status load={evolution}>
+        {(data: EvolutionResult) => (
+          <Suspense fallback={<p role="status">Cargando el gráfico…</p>}>
+            <Evolution key={company} data={data} />
+          </Suspense>
+        )}
+      </Status>
+    </>
+  );
+}
+
 export default function Consultancy() {
   const [user, setUser] = useState("");
   const users = useLoad(() => api.demoUsers(), []);
@@ -123,6 +157,9 @@ export default function Consultancy() {
       </Status>
       {user && (
         <Switch>
+          <Route path="/consultoria/:company/evolucion">
+            <EvolutionView user={user} />
+          </Route>
           <Route path="/consultoria/:company/:campaign">
             <CampaignView user={user} />
           </Route>
