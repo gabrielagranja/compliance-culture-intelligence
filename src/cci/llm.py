@@ -12,6 +12,10 @@ All providers share the same contract so they can be compared fairly:
 Choosing sentences by number instead of copying them keeps quotes literal even
 with small local models, which tend to paraphrase long quotes.
 
+Providers also offer ``complete_json(system, user, schema, name)``: any structured
+task (for example the grounded hypotheses of ``cci.grounding``) reuses the same
+adapters and gets back a ``Completion`` with the text, latency and token usage.
+
 Providers:
 
 - ``OllamaGenerator`` (this module): local model, nothing leaves the computer.
@@ -26,8 +30,10 @@ from __future__ import annotations
 
 import json
 import os
+import time
 import urllib.error
 import urllib.request
+from dataclasses import dataclass, field
 from typing import Any, Callable, Sequence
 
 from cci.assistant import Draft, Section, sentences
@@ -108,14 +114,30 @@ def parse_selection(content: str, numbered: dict[str, tuple[str, str]]) -> Draft
     return Draft(abstain=False, answer=answer, citations=citations)
 
 
+@dataclass
+class Completion:
+    """Text of a structured completion and what it cost, when the provider reports it."""
+
+    text: str
+    model: str
+    latency_ms: float
+    input_tokens: int | None = None
+    output_tokens: int | None = None
+    refused: bool = False
+    extra: dict[str, Any] = field(default_factory=dict)
+
+
 class SentenceSelectionGenerator:
-    """Common flow for every provider; subclasses implement ``complete`` and ``check``."""
+    """Common flow for every provider; subclasses implement ``complete_json`` and ``check``."""
 
     name = "llm"
     model = ""
 
-    def complete(self, system: str, user: str) -> str:  # pragma: no cover - provider specific
+    def complete_json(self, system: str, user: str, schema: dict[str, Any], name: str) -> Completion:  # pragma: no cover
         raise NotImplementedError
+
+    def complete(self, system: str, user: str) -> str:
+        return self.complete_json(system, user, RESPONSE_SCHEMA, "evidence_selection").text
 
     def check(self) -> None:  # pragma: no cover - provider specific
         raise NotImplementedError
@@ -181,16 +203,19 @@ class OllamaGenerator(SentenceSelectionGenerator):
         return {"generator": self.name, "model": self.model, "model_digest": self.digest,
                 "temperature": 0, "seed": SEED}
 
-    def complete(self, system: str, user: str) -> str:
+    def complete_json(self, system: str, user: str, schema: dict[str, Any], name: str) -> Completion:
         payload = {
             "model": self.model,
             "stream": False,
-            "format": RESPONSE_SCHEMA,
+            "format": schema,
             "options": {"temperature": 0, "seed": SEED},
             "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
         }
+        start = time.perf_counter()
         response = self._post(f"{self.url}/api/chat", payload, self.timeout)
+        latency = (time.perf_counter() - start) * 1000
         try:
-            return str(response["message"]["content"])
+            text = str(response["message"]["content"])
         except (KeyError, TypeError):
-            return ""
+            text = ""
+        return Completion(text, self.model, latency, response.get("prompt_eval_count"), response.get("eval_count"))

@@ -48,7 +48,7 @@ Cada incremento termina integrado, probado y demostrable. Requisitos previos: `h
 
 - [x] 4.1 Motor estadístico y plantillas de hallazgos con evidencia verificada y limitación.
 - [x] 4.2 Flujo proponer, editar, aprobar o descartar y publicar, con registro de auditoría; verificar que lo descartado nunca llega a la empresa.
-- [ ] 4.3 Hipótesis con LLM opcional limitado a identificadores de evidencia existentes; verificar el rechazo de referencias inventadas.
+- [x] 4.3 Hipótesis con LLM opcional limitado a identificadores de evidencia existentes; verificar el rechazo de referencias inventadas.
 - [ ] 4.4 Recomendaciones y acciones.
 
 ### Notas de la tarea 4.1
@@ -96,11 +96,11 @@ Cada incremento termina integrado, probado y demostrable. Requisitos previos: `h
 - **Contrato y verificación.** Las propuestas del motor, las creaciones manuales y las futuras propuestas del copiloto (`ReviewStore.save_proposal`, `change_kind="propuesta_llm"`) usan el mismo contrato y la misma verificación de 4.1.
   - Una propuesta rechazada no se guarda y su motivo queda en el registro.
   - Importar las propuestas del motor es idempotente.
-- **Estados:** propuesto, en revisión, requiere investigación, aprobado y descartado.
+- **Estados:** propuesto, en revisión, requiere investigación, descarte propuesto, aprobado y descartado.
   - Editar un hallazgo aprobado lo devuelve a revisión.
   - No se aprueba lo que requiere investigación.
   - Un hallazgo publicado no se descarta sin retirar antes la publicación.
-- **Roles.** Las personas colaboradoras preparan, editan, comentan, agrupan, cambian el estado de revisión y descartan. Solo Alejandro (identidad de demostración `alejandro`, permisos `aprobar` y `publicar`) aprueba, publica y retira publicaciones. Los intentos denegados también quedan en el registro.
+- **Roles.** Las personas colaboradoras preparan, editan, comentan, agrupan, cambian el estado de revisión y proponen descartes justificados (estado `descarte_propuesto`, nota obligatoria). Solo Alejandro descarta de forma definitiva y reabre lo descartado (decisión del 7-12-2026, aplicada en 4.3). Solo Alejandro (identidad de demostración `alejandro`, permisos `aprobar` y `publicar`) aprueba, publica y retira publicaciones. Los intentos denegados también quedan en el registro.
 - **Aprobación y publicación son acciones distintas.**
   - La aprobación fija una versión.
   - La publicación congela una instantánea de esa versión con los valores de sus evidencias.
@@ -111,6 +111,27 @@ Cada incremento termina integrado, probado y demostrable. Requisitos previos: `h
 - **Malasia** se conserva en el catálogo como evidencia externa independiente: puede citarse aparte, como contexto independiente, pero la verificación impide que sustente hechos sobre la plantilla.
 - **Recomendaciones y propuestas de intervención** forman parte del hallazgo y se versionan con él. Las acciones con responsable, prioridad y plazo quedan para 4.4.
 - **Pendiente:** la interfaz de revisión y la vista corporativa (8.1).
+
+### Notas de la tarea 4.3
+
+- **Alcance.** El modelo solo propone hipótesis; los hechos (observación, estadística, limitaciones) siguen siendo los del motor de 4.1. `POST /api/v1/companies/{id}/insights/{insight}/llm-hypotheses` (solo consultora) guarda las hipótesis verificadas como un **borrador nuevo** (`origin: llm`, `change_kind: propuesta_llm`) mediante `ReviewStore.save_proposal`; el hallazgo original no cambia y nada se publica sin la revisión de 4.2.
+- **Reutilizable por el copiloto.** `cci.grounding` concentra el contexto, el contrato de salida y la verificación; `cci.hypotheses` solo aporta las instrucciones y la tarea. Los adaptadores existentes (`cci.llm`, `cci.llm_claude`, `cci.llm_openai`) ganan `complete_json` con esquema y métricas, sin duplicar clientes.
+- **Contexto autorizado.** Solo evidencias del catálogo de la empresa seleccionada (las del hallazgo, su contexto y los valores de empresa de los mismos indicadores en otras campañas) con alias `E1`, `E2`… Nunca otra empresa ni valores protegidos. Malasia aparece marcada como INDEPENDIENTE.
+- **Verificación de cada afirmación**, antes de guardar nada:
+  - al menos una cita, todas existentes en el contexto y al menos un resultado de la empresa;
+  - ninguna cifra que no sea un valor de las evidencias citadas;
+  - sin causalidad (tampoco vínculos atenuados como «lo que podría explicar»), predicciones, riesgo o probabilidad para la empresa, ni comparaciones entre la empresa y estudios públicos;
+  - formulada como posibilidad; las afirmaciones de tipo «hecho» se rechazan;
+  - **coherencia semántica**: una referencia válida no basta. La afirmación debe tratar del indicador, bloque o área citados, no mencionar áreas no citadas y concordar con la dirección del cambio y el nivel del valor.
+  - Un juez opcional (segunda llamada al modelo, `--judge`) solo puede rechazar, nunca rescatar.
+- **Registro.** Cada ejecución queda en `llm_runs` y en el registro de auditoría (`hipotesis_llm`) con las afirmaciones, sus motivos de rechazo, latencia, tokens y coste estimado (0 en local; precio publicado para Claude; desconocido se deja vacío). `GET /api/v1/companies/{id}/llm-runs`.
+- **Respaldo determinista.** Sin modelo configurado o si el proveedor falla, se registra la ejecución en modo `determinista` y se mantienen las hipótesis del motor. Por defecto `cci api` no usa ningún modelo (`--hypotheses-generator none`).
+- **Pruebas simuladas** (`tests/test_grounding.py`, modelo falso): rechazo de referencias inventadas, cifras, causalidad, predicciones y comparaciones; coherencia semántica; métricas; respaldo; borrador sin publicar; 403 para el usuario corporativo.
+- **Prueba real** (`tests/test_grounding_real.py`, marcador `real_llm`, solo con `CCI_REAL_LLM`; nunca en CI). Ejecutada el 7-12-2026 con Ollama local `qwen2.5:3b-instruct` y datos sintéticos (nada sale del equipo), sobre tres hallazgos de Empresa 1:
+  - Primera ejecución: 3 afirmaciones en un hallazgo; 2 aceptadas contenían «lo que podría explicar» y una comparación con el contexto público. Se endureció la verificación y se añadieron como casos de regresión.
+  - Segunda ejecución: dos abstenciones y tres afirmaciones rechazadas (causalidad, cifras de OSH Pulse inventadas para la empresa, sin resultado de la empresa); ningún borrador guardado. Latencia de 36 a 81 s por llamada, unos 1.300 tokens de entrada y de 66 a 537 de salida, coste 0.
+  - Claude y OpenAI **no se han verificado con un proveedor real**: no hay credenciales autorizadas en este entorno.
+- **Limitación.** Un modelo local de 3B aporta pocas hipótesis útiles; la verificación evita que lleguen errores, no suple la calidad. Valorar un modelo mayor cuando haya credenciales autorizadas.
 
 ## 5. Portal corporativo e informe
 

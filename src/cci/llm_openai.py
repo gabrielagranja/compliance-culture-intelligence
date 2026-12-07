@@ -13,11 +13,12 @@ Configuration (environment variables; never stored in the repository):
 from __future__ import annotations
 
 import os
+import time
 from typing import Any
 
 import openai
 
-from cci.llm import RESPONSE_SCHEMA, LLMError, SentenceSelectionGenerator
+from cci.llm import Completion, LLMError, SentenceSelectionGenerator
 
 ENV_MODEL = "CCI_OPENAI_MODEL"
 
@@ -47,14 +48,14 @@ class OpenAIGenerator(SentenceSelectionGenerator):
         except (openai.AuthenticationError, openai.OpenAIError) as exc:
             raise LLMError("No hay credenciales válidas de OpenAI. Define la variable de entorno OPENAI_API_KEY.") from exc
 
-    def complete(self, system: str, user: str) -> str:
+    def complete_json(self, system: str, user: str, schema: dict[str, Any], name: str) -> Completion:
+        start = time.perf_counter()
         try:
             response = self.client.responses.create(
                 model=self.model,
                 instructions=system,
                 input=user,
-                text={"format": {"type": "json_schema", "name": "evidence_selection",
-                                 "schema": RESPONSE_SCHEMA, "strict": True}},
+                text={"format": {"type": "json_schema", "name": name, "schema": schema, "strict": True}},
             )
         except openai.AuthenticationError as exc:
             raise LLMError("La clave de OpenAI no es válida (OPENAI_API_KEY).") from exc
@@ -62,4 +63,7 @@ class OpenAIGenerator(SentenceSelectionGenerator):
             raise LLMError(f"El modelo {self.model!r} no existe; revisa {ENV_MODEL}.") from exc
         except openai.APIConnectionError as exc:
             raise LLMError("No se puede conectar con la API de OpenAI.") from exc
-        return response.output_text or ""
+        usage = getattr(response, "usage", None)
+        return Completion(response.output_text or "", getattr(response, "model", None) or self.model,
+                          (time.perf_counter() - start) * 1000,
+                          getattr(usage, "input_tokens", None), getattr(usage, "output_tokens", None))

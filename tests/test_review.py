@@ -183,12 +183,23 @@ def test_states_and_discarded_insights(client, imported):
     call(client, "POST", _path(insight["id"], "status"), COLLABORATOR, {"status": "requiere_investigacion", "base_version": version})
     assert call(client, "POST", _path(insight["id"], "approve"), APPROVER, {"version": version}).status_code == 409
     assert call(client, "POST", _path(insight["id"], "status"), COLLABORATOR, {"status": "aprobado", "base_version": version}).status_code == 422
-    call(client, "POST", _path(insight["id"], "status"), COLLABORATOR, {"status": "descartado", "base_version": version, "note": "Duplicado"})
+    status = _path(insight["id"], "status")
+    # Collaborators propose the discard, with a justification; only the approver discards for good.
+    assert call(client, "POST", status, COLLABORATOR, {"status": "descartado", "base_version": version}).status_code == 403
+    assert call(client, "POST", status, COLLABORATOR, {"status": "descarte_propuesto", "base_version": version}).status_code == 422
+    proposed = call(client, "POST", status, COLLABORATOR,
+                    {"status": "descarte_propuesto", "base_version": version, "note": "Duplica otro hallazgo"}).json()
+    assert proposed["status"] == "descarte_propuesto"
+    discarded = call(client, "POST", status, APPROVER, {"status": "descartado", "base_version": version, "note": "Duplicado"}).json()
+    assert discarded["status"] == "descartado"
+    assert call(client, "POST", status, COLLABORATOR, {"status": "en_revision", "base_version": version}).status_code == 403
     assert call(client, "POST", _path(insight["id"], "publish"), APPROVER).status_code == 409
     assert insight["id"] not in {p["insight_id"] for p in _published(client)}
-    decision = [a for a in call(client, "GET", "/companies/empresa-1/audit", COLLABORATOR).json()
-                if a["insight_id"] == insight["id"] and a["action"] == "cambiar_estado"]
-    assert decision[-1]["detail"]["status"] == "descartado" and decision[-1]["detail"]["note"] == "Duplicado"
+    log = [a for a in call(client, "GET", "/companies/empresa-1/audit", COLLABORATOR).json() if a["insight_id"] == insight["id"]]
+    changes = [a for a in log if a["action"] == "cambiar_estado"]
+    assert changes[-2]["user"] == COLLABORATOR and changes[-2]["detail"]["note"] == "Duplica otro hallazgo"
+    assert changes[-1]["user"] == APPROVER and changes[-1]["detail"]["status"] == "descartado"
+    assert any(a["action"] == "accion_denegada" and a["detail"]["requested"] == "descartar" for a in log)
 
 
 def test_published_insight_must_be_withdrawn_before_discarding(client, imported):

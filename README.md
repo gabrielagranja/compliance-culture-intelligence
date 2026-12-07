@@ -209,6 +209,7 @@ uv run cci api     # API en http://127.0.0.1:8788/api/v1
 - **Anonimato:** las respuestas no tienen ninguna relación con los usuarios ni campos identificativos; la plantilla se guarda como total por área y campaña.
 - **Acceso:** identidad de demostración en la cabecera `X-Demo-User` (no es autenticación). La consultora ve las empresas de su cartera; el usuario corporativo, solo su empresa y todavía no los resultados, que requieren el flujo de publicación; la persona empleada, ningún dato de empresa. Un recurso de otra empresa responde igual que uno inexistente (404).
 - **Privacidad:** los resultados se calculan con `cci.pulse.aggregate` y las reglas de `cci.privacy`. Las variables de segmentación están solo propuestas y los filtros y cruces no están habilitados.
+- **Hipótesis con modelo (opcional):** `uv run cci api --hypotheses-generator ollama|claude|openai [--hypotheses-model ...] [--judge]`. El modelo solo ve evidencias agregadas de la empresa y referencias públicas pertinentes, cada afirmación se verifica (citas, cifras, causalidad, predicciones y coherencia con la evidencia) y lo aceptado se guarda como borrador pendiente de revisión. Sin modelo se mantienen las hipótesis del motor. Prueba con proveedor real, fuera de CI: `CCI_REAL_LLM=ollama:qwen2.5:3b-instruct uv run pytest -m real_llm -s tests/test_grounding_real.py`.
 
 ### Asistente documental
 
