@@ -47,9 +47,9 @@ Registro de los requisitos de Ethical Strategists para el MVP del ciclo de consu
 | H01 | OpenSpec sin fuente de verdad | 4 cambios corregidos y archivados; 2 sustituidos; `add-react-experience` actualizado | Hecho (F1) | Sí |
 | H02 | Documentación desfasada | README, gobernanza, documentos de frontend, dependencias y evaluación actualizados; actas con notas | Hecho (F1) | Sí |
 | H03 | Afirmaciones de Inicio que exceden lo verificado | `add-react-experience` tarea 2.2 | Pendiente (F3) | Sí |
-| H04 | Supresión complementaria incompleta | `harden-privacy-controls` | Especificado | Sí |
+| H04 | Supresión complementaria incompleta | `harden-privacy-controls` (`src/cci/privacy.py`) | Implementado; pendiente de integrar | Sí |
 | H05 | Segmentación frente a la regla «solo área» | REQ-06a/b/c; nota en `docs/pulse/cuestionario-v2.md` | Especificado; ratificación pendiente | Sí |
-| H06 | Umbrales y priorización en el frontend; sin alerta < 10 | `privacy-controls`, `campaign-analytics` | Especificado | Sí |
+| H06 | Umbrales y priorización en el frontend; sin alerta < 10 | Umbrales y alerta: `harden-privacy-controls` (implementado). Priorización: `campaign-analytics` | Parcial | Sí |
 | H07 | Pruebas ligadas a cifras del dataset | `add-react-experience` tarea 2.3 | Pendiente (F3) | Sí |
 | H08 | Verificación y CI incompletos | README con las tres verificaciones; alineación de CI propuesta | Parcial (ver decisiones) | Sí |
 | H09 | PR #44 sin integrar | Integrada en `dev` el 6-12-2026 (`2a412d3`) con los tres checks del CI en verde, verificado con `gh`. Las ramas apiladas sobre ella se integran en `dev` sin rebase | Hecho | Sí |
@@ -66,7 +66,7 @@ Registro de los requisitos de Ethical Strategists para el MVP del ciclo de consu
 | H21 | Participación de OSH con 28.204 respuestas junto a indicadores de España y la UE-27 | Corregir el texto en el panel | Pendiente (F3) | Sí |
 | H22 | API sin autenticación | `tenant-access-control`, ADR 0005 (aceptada) | Especificado | Sí |
 | H23 | Revisión en navegador real | `add-react-experience` tarea 2.4 | Pendiente (F3) | Sí |
-| H24 | Recuentos de comentarios bajo el mínimo | `privacy-controls` | Especificado | Sí |
+| H24 | Recuentos de comentarios bajo el mínimo | `harden-privacy-controls` | Implementado; pendiente de integrar | Sí |
 | H25 | Vulnerabilidades de herramientas de desarrollo | `docs/development-dependency-review.md` actualizado | Documentado | No |
 | H26 | Riesgo de plazo | ADR 0003, incrementos en `add-consultancy-mvp` | Seguimiento | Sí |
 | H27 | Prueba intermitente `test_server[415]` en Windows (`ConnectionAborted`, 1 de cada 3 ejecuciones aisladas) | Confirmado con un diagnóstico de 300 peticiones: sin leer el cuerpo, 23 fallos (415) y 75 (cuerpo de 64 KiB); leyéndolo, 0. El servidor descarta el cuerpo rechazado hasta 64 KiB y cierra la conexión si es mayor; prueba de regresión repetida | Corregido; pendiente de integrar | Sí |

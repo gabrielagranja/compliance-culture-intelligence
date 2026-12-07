@@ -733,3 +733,9 @@ h2,
 .analysis {
   margin-top: 2rem;
 }
+.privacy-alert {
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius);
+  background: var(--warning-bg);
+  color: var(--warning-text);
+}

@@ -9,8 +9,9 @@ simulates the MVP records and computes the aggregated panel output:
 - dimension indicator: strengths over all valid answers of its questions
   (``pooled``), or the mean of the question percentages (``mean_of_questions``);
 - participation: responses received / area headcount * 100, apart;
-- minimum group size of five, with complementary suppression, applied here,
-  before anything reaches the browser.
+- the privacy rules of ``cci.privacy`` (minimum of five, suppression of any
+  count deducible by difference, small-area alert), applied here, before
+  anything reaches the browser.
 
 The two rules the client has not confirmed yet ("No lo sé" and the dimension
 method) are configuration. The output never contains individual responses,
@@ -31,6 +32,7 @@ import pandas as pd
 
 from cci.ingest import write_text_once
 from cci.origin import ORIGIN_COLUMN, require_origin, tag_origin
+from cci.privacy import PRIVACY_RULES, SMALL_GROUP, PrivacyRules, small_area_alerts, suppress_partition
 from cci.storage import REPOSITORY_ROOT, DataLayout, Origin
 
 SHARED_DIR = REPOSITORY_ROOT / "shared" / "pulse"
@@ -219,16 +221,13 @@ def simulate_responses(questionnaire: Questionnaire, areas: Sequence[Area], seed
 
 @dataclass(frozen=True)
 class PulseConfig:
+    """Calculation rules still pending client confirmation. Privacy thresholds live in ``cci.privacy``."""
+
     dont_know: DontKnowMode = DontKnowMode.SEPARATE_OVER_RECEIVED
     dimension_method: DimensionMethod = DimensionMethod.POOLED
-    minimum_group_size: int = 5
 
     def to_dict(self) -> dict[str, Any]:
-        return {
-            "dont_know": self.dont_know.value,
-            "dimension_method": self.dimension_method.value,
-            "minimum_group_size": self.minimum_group_size,
-        }
+        return {"dont_know": self.dont_know.value, "dimension_method": self.dimension_method.value}
 
 
 @dataclass(frozen=True)
@@ -264,48 +263,68 @@ def dimension_percent(counts: Sequence[QuestionCounts], method: DimensionMethod)
     return sum(percents) / len(percents)
 
 
+INSUFFICIENT = "insufficient"
+
+
 def protected_areas(received: Mapping[str, int], minimum: int) -> dict[str, str]:
     """Areas to hide and why: no responses, small groups, plus complementary suppression.
 
     An area with no responses has nothing to protect, so it does not trigger
-    complementary suppression; a single small group with responses does.
+    complementary suppression. Small areas do, one or several, until the hidden
+    areas add up to the minimum (``cci.privacy.suppress_partition``).
     """
-    hidden = {area: "sin_respuestas" for area, n in received.items() if n == 0}
-    small = {area: "grupo_pequeno" for area, n in received.items() if 0 < n < minimum}
-    hidden.update(small)
-    if len(small) == 1:
-        candidates = sorted((n, area) for area, n in received.items() if area not in hidden)
-        if candidates:
-            hidden[candidates[0][1]] = "supresion_complementaria"
-    return hidden
+    return suppress_partition(received, minimum)
+
+
+def _hidden_cells(counts: Mapping[str, int], minimum: int, hidden_areas: Mapping[str, str]) -> dict[str, str]:
+    """Cells of published areas to hide for one count (valid answers of a question, comments).
+
+    Hidden areas still add to what the company total reveals by difference.
+    """
+    initial = dict(hidden_areas)
+    initial.update({a: INSUFFICIENT for a, n in counts.items() if a not in hidden_areas and n < minimum})
+    return {a: reason for a, reason in suppress_partition(counts, minimum, initial).items() if a not in hidden_areas}
 
 
 def _block(
-    frame: pd.DataFrame,
+    counts: Mapping[str, QuestionCounts],
+    hidden: Mapping[str, str],
     questionnaire: Questionnaire,
     config: PulseConfig,
     reference: Mapping[str, Any] | None,
 ) -> dict[str, Any]:
-    """Questions and dimensions of one published group, with the company as reference."""
-    counts = {q.id: question_counts(frame, q.id, questionnaire.strength_values) for q in questionnaire.questions}
+    """Questions and dimensions of one published group, with the company as reference.
+
+    ``hidden`` maps the questions that cannot be published to their reason. A
+    dimension is published only when all its questions are, so it never adds
+    information about a hidden question.
+    """
     questions = []
     for question in questionnaire.questions:
         c = counts[question.id]
-        enough = c.valid >= config.minimum_group_size
-        item: dict[str, Any] = {"id": question.id, "dimension": question.dimension, "status": "published" if enough else "insufficient"}
-        if enough:
-            item["strength_percent"] = c.strength_percent
-            item["improvement_percent"] = 100 - c.strength_percent
-            item["valid"] = c.valid
-            if config.dont_know is DontKnowMode.SEPARATE_OVER_RECEIVED:
-                item["dont_know_percent"] = c.dont_know / c.received * 100 if c.received else None
-            _compare(item, reference, "questions")
+        item: dict[str, Any] = {"id": question.id, "dimension": question.dimension}
+        if question.id in hidden:
+            if hidden[question.id] == INSUFFICIENT:
+                item["status"] = INSUFFICIENT
+            else:
+                item.update(status="protected", reason=hidden[question.id])
+            questions.append(item)
+            continue
+        item.update(
+            status="published",
+            strength_percent=c.strength_percent,
+            improvement_percent=100 - c.strength_percent,
+            valid=c.valid,
+        )
+        if config.dont_know is DontKnowMode.SEPARATE_OVER_RECEIVED:
+            item["dont_know_percent"] = c.dont_know / c.received * 100 if c.received else None
+        _compare(item, reference, "questions")
         questions.append(item)
     dimensions = []
     for dimension_id, label in questionnaire.dimensions.items():
         members = questionnaire.questions_of(dimension_id)
-        enough = all(counts[q.id].valid >= config.minimum_group_size for q in members)
-        item = {"id": dimension_id, "label": label, "status": "published" if enough else "insufficient"}
+        enough = all(q.id not in hidden for q in members)
+        item = {"id": dimension_id, "label": label, "status": "published" if enough else INSUFFICIENT}
         if enough:
             value = dimension_percent([counts[q.id] for q in members], config.dimension_method)
             item["strength_percent"] = value
@@ -329,51 +348,75 @@ def aggregate(
     questionnaire: Questionnaire,
     areas: Sequence[Area],
     config: PulseConfig = PulseConfig(),
+    rules: PrivacyRules = PRIVACY_RULES,
 ) -> dict[str, Any]:
-    """Aggregated, protected panel output. Never includes responses, comments or ids."""
+    """Aggregated, protected panel output. Never includes responses, comments or ids.
+
+    Every count below the publication minimum is hidden, and so is any count
+    that could be deduced by subtracting the published areas from the company:
+    areas, the valid answers of each question and the number of comments.
+    """
     require_origin(frame, Origin.PULSE_SIMULATED)
-    received = {area.id: int((frame["area"] == area.id).sum()) for area in areas}
+    minimum = rules.minimum_publication
+    has_comment = frame["comment"].astype(str).str.strip() != ""
+    subsets = {area.id: frame[frame["area"] == area.id] for area in areas}
+    received = {area_id: int(len(subset)) for area_id, subset in subsets.items()}
+    comments = {area_id: int(has_comment[frame["area"] == area_id].sum()) for area_id in subsets}
+    strength = questionnaire.strength_values
+    counts = {
+        area_id: {q.id: question_counts(subset, q.id, strength) for q in questionnaire.questions}
+        for area_id, subset in subsets.items()
+    }
+    company_counts = {q.id: question_counts(frame, q.id, strength) for q in questionnaire.questions}
     total = int(len(frame))
     headcount = sum(area.headcount for area in areas)
-    comments = frame["comment"].astype(str).str.strip() != ""
 
-    company: dict[str, Any] = {"status": "published" if total >= config.minimum_group_size else "protected"}
+    hidden_areas = protected_areas(received, minimum)
+    hidden_questions: dict[str, dict[str, str]] = {area_id: {} for area_id in subsets}
+    for question in questionnaire.questions:
+        valid = {area_id: counts[area_id][question.id].valid for area_id in subsets}
+        for area_id, reason in _hidden_cells(valid, minimum, hidden_areas).items():
+            hidden_questions[area_id][question.id] = reason
+    hidden_comments = _hidden_cells(comments, minimum, hidden_areas)
+
+    company: dict[str, Any] = {"status": "published" if total >= minimum else "protected"}
     if company["status"] == "published":
-        company.update(
-            responses=total,
-            headcount=headcount,
-            participation_percent=total / headcount * 100,
-            comments=int(comments.sum()),
-            **_block(frame, questionnaire, config, None),
-        )
+        company.update(responses=total, headcount=headcount, participation_percent=total / headcount * 100)
+        total_comments = int(has_comment.sum())
+        if total_comments >= minimum:
+            company["comments"] = total_comments
+        company_hidden = {q: INSUFFICIENT for q, c in company_counts.items() if c.valid < minimum}
+        company.update(_block(company_counts, company_hidden, questionnaire, config, None))
+    else:
+        company["reason"] = SMALL_GROUP
 
-    hidden = protected_areas(received, config.minimum_group_size)
     reference = company if company["status"] == "published" else None
     published_areas = []
     for area in areas:
-        if area.id in hidden:
-            published_areas.append({"id": area.id, "label": area.label, "status": "protected", "reason": hidden[area.id]})
+        if area.id in hidden_areas:
+            published_areas.append({"id": area.id, "label": area.label, "status": "protected", "reason": hidden_areas[area.id]})
             continue
-        subset = frame[frame["area"] == area.id]
-        published_areas.append(
-            {
-                "id": area.id,
-                "label": area.label,
-                "status": "published",
-                "responses": received[area.id],
-                "headcount": area.headcount,
-                "participation_percent": received[area.id] / area.headcount * 100,
-                "comments": int(comments[frame["area"] == area.id].sum()),
-                **_block(subset, questionnaire, config, reference),
-            }
-        )
+        item: dict[str, Any] = {
+            "id": area.id,
+            "label": area.label,
+            "status": "published",
+            "responses": received[area.id],
+            "headcount": area.headcount,
+            "participation_percent": received[area.id] / area.headcount * 100,
+        }
+        if area.id not in hidden_comments:
+            item["comments"] = comments[area.id]
+        item.update(_block(counts[area.id], hidden_questions[area.id], questionnaire, config, reference))
+        published_areas.append(item)
 
     return {
         "questionnaire_version": questionnaire.version,
         "config": config.to_dict(),
+        "privacy": rules.to_dict(),
         "origin": Origin.PULSE_SIMULATED.value,
         "vocabulary": {"strength": "fortaleza", "improvement": "oportunidad de mejora"},
         "dimensions": [{"id": k, "label": v} for k, v in questionnaire.dimensions.items()],
+        "alerts": small_area_alerts({area.id: area.headcount for area in areas}, rules),
         "company": company,
         "areas": published_areas,
     }
@@ -393,6 +436,7 @@ class PulseRun:
 def run_pulse(
     seed: int = 20261203,
     config: PulseConfig = PulseConfig(),
+    rules: PrivacyRules = PRIVACY_RULES,
     layout: DataLayout | None = None,
     questionnaire_path: Path = QUESTIONNAIRE_PATH,
     areas_path: Path = DEMO_AREAS_PATH,
@@ -402,13 +446,14 @@ def run_pulse(
     questionnaire = load_questionnaire(questionnaire_path)
     areas = load_areas(areas_path)
     frame = responses_frame(simulate_responses(questionnaire, areas, seed), questionnaire, areas)
-    output = aggregate(frame, questionnaire, areas, config)
+    output = aggregate(frame, questionnaire, areas, config, rules)
 
     records = frame.drop(columns=[ORIGIN_COLUMN]).to_dict(orient="records")
     records_text = json.dumps({"origin": Origin.PULSE_SIMULATED.value, "seed": seed, "responses": records},
                               ensure_ascii=False, indent=2) + "\n"
     output_text = json.dumps(output, ensure_ascii=False, indent=2, default=float) + "\n"
-    key = hashlib.sha256((records_text + json.dumps(config.to_dict(), sort_keys=True)).encode("utf-8")).hexdigest()[:12]
+    settings = {**config.to_dict(), **rules.to_dict()}
+    key = hashlib.sha256((records_text + json.dumps(settings, sort_keys=True)).encode("utf-8")).hexdigest()[:12]
     directory = layout.pulse_dir / f"{questionnaire.version}-seed{seed}"
     responses_path = directory / "responses.json"
     output_path = directory / f"aggregated-{key}.json"

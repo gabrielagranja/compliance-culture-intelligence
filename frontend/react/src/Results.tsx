@@ -15,9 +15,10 @@ const points = (n: number) =>
   n.toLocaleString("es-ES", { maximumFractionDigits: 1 }) +
   " p.p.";
 
+const minimum = aggregated.privacy.minimum_publication;
+
 const protectedReason: Record<string, string> = {
-  grupo_pequeno:
-    "Grupo protegido: tiene menos de cinco respuestas, así que no se muestra ningún resultado.",
+  grupo_pequeno: `Grupo protegido: tiene menos de ${minimum} respuestas, así que no se muestra ningún resultado.`,
   supresion_complementaria:
     "Grupo protegido para evitar que otro grupo pequeño pueda deducirse por diferencia con el total.",
   sin_respuestas: "Este grupo no tiene respuestas.",
@@ -131,7 +132,14 @@ export default function Results() {
       </select>
       {!group ? (
         <p role="status">No hay resultados disponibles para esta selección.</p>
-      ) : group.status === "protected" ? (
+      ) : null}
+      {group && aggregated.alerts.some((a) => a.area === group.id) && (
+        <p className="privacy-alert">
+          Aviso para el consultor: esta área tiene menos de {aggregated.privacy.small_area_alert} personas en
+          plantilla. Valora agruparla con otra. El aviso no cambia qué resultados se publican.
+        </p>
+      )}
+      {!group ? null : group.status === "protected" ? (
         <p role="status">
           {protectedReason[group.reason ?? "grupo_pequeno"]}
         </p>
@@ -176,14 +184,18 @@ export default function Results() {
                         (typeof q.dont_know_percent === "number"
                           ? ` · «No lo sé»: ${pct(q.dont_know_percent)} de las recibidas`
                           : "")
-                      : "Base insuficiente: menos de cinco respuestas válidas."}
+                      : q.status === "protected"
+                        ? "Oculto para evitar que otro valor pequeño se deduzca por diferencia."
+                        : `Base insuficiente: menos de ${minimum} respuestas válidas.`}
                   </p>
                 ))}
             </details>
           ))}
           <p>
-            Comentarios abiertos recibidos: {group.comments ?? 0}. Su texto no
-            se publica en el panel.
+            {typeof group.comments === "number"
+              ? `Comentarios abiertos recibidos: ${group.comments}.`
+              : "El número de comentarios abiertos no se muestra para proteger el anonimato."}{" "}
+            Su texto no se publica en el panel.
           </p>
         </>
       )}

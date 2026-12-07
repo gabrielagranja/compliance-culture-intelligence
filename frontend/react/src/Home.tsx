@@ -15,7 +15,7 @@ const steps = [
   },
   {
     title: "Resultados agregados y protegidos",
-    text: `Por empresa y por área, con un mínimo de ${aggregated.config.minimum_group_size} respuestas y supresión complementaria para que nadie pueda ser identificado.`,
+    text: `Por empresa y por área, con un mínimo de ${aggregated.privacy.minimum_publication} respuestas y supresión complementaria para que nadie pueda ser identificado.`,
     link: "#resultados",
     action: "Ver resultados",
   },

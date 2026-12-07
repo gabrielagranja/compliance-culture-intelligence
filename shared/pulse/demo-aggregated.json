@@ -2,8 +2,13 @@
   "questionnaire_version": "pulse-v2",
   "config": {
     "dont_know": "separate_over_received",
-    "dimension_method": "pooled",
-    "minimum_group_size": 5
+    "dimension_method": "pooled"
+  },
+  "privacy": {
+    "minimum_publication": 5,
+    "minimum_publication_status": "pendiente_de_decision",
+    "small_area_alert": 10,
+    "allowed_crossings": []
   },
   "origin": "pulse_simulated",
   "vocabulary": {
@@ -42,6 +47,13 @@
     {
       "id": "sancionabilidad",
       "label": "Sancionabilidad"
+    }
+  ],
+  "alerts": [
+    {
+      "area": "direccion",
+      "type": "agrupacion_recomendada",
+      "below": 10
     }
   ],
   "company": {
@@ -444,7 +456,6 @@
       "responses": 14,
       "headcount": 20,
       "participation_percent": 70.0,
-      "comments": 3,
       "questions": [
         {
           "id": "P01",

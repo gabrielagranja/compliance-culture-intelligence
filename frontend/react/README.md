@@ -12,7 +12,7 @@ Etapa 4: Resultados muestra participación, comparación con empresa y detalle p
 
 - `questionnaire-v2.json`: las 12 preguntas, las cuatro opciones de cada una y «No lo sé» aparte.
 - `demo-areas.json`: las áreas ficticias y su plantilla.
-- `demo-aggregated.json`: la salida agregada y ya protegida (mínimo de cinco y supresión complementaria) que calcula el backend con respuestas simuladas. Se regenera desde la raíz con `uv run cci pulse --export shared/pulse/demo-aggregated.json`, y una prueba de Python comprueba que está sincronizada.
+- `demo-aggregated.json`: la salida agregada y ya protegida (reglas de `src/cci/privacy.py`: mínimo de publicación, protección por diferencia y alerta de áreas pequeñas, cuyos valores recibe la interfaz en el bloque `privacy`) que calcula el backend con respuestas simuladas. Se regenera desde la raíz con `uv run cci pulse --export shared/pulse/demo-aggregated.json`, y una prueba de Python comprueba que está sincronizada.
 
 El navegador nunca recibe respuestas individuales ni conteos de grupos protegidos. `vite.config.ts` permite al servidor de desarrollo leer la raíz del repositorio para importar esos JSON.
 
