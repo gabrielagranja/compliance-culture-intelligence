@@ -99,16 +99,27 @@ class Evidence(BaseModel):
     denominator_unit: str | None = None
     interval95: tuple[float, float] | None = None
     source: str | None = None
+    independent: bool = False  # external evidence that never supports facts about the company's staff
+    scope: str | None = None
+
+
+Origin = Literal["motor_estadistico", "manual", "llm"]
 
 
 class Hypothesis(BaseModel):
     kind: Literal["hipotesis"] = "hipotesis"
     text: str
     verify_with: str = "Contrastar con la consultora y con grupos de discusión antes de presentarla."
+    origin: Origin = "motor_estadistico"
+
+
+class Recommendation(BaseModel):
+    text: str
+    origin: Origin = "manual"
 
 
 class Context(BaseModel):
-    kind: Literal["publico", "modelo"]
+    kind: Literal["publico", "modelo", "independiente"]
     statement: str
     evidence: list[str]
     limitations: list[str] = Field(default_factory=list)
@@ -116,23 +127,24 @@ class Context(BaseModel):
 
 class Finding(BaseModel):
     id: str
-    type: Literal["fortaleza", "oportunidad", "mejora", "deterioro", "estabilidad", "divergencia"]
+    type: Literal["fortaleza", "oportunidad", "mejora", "deterioro", "estabilidad", "divergencia", "otro"]
     status: Literal["propuesto"] = "propuesto"
-    origin: Literal["motor_estadistico", "llm"] = "motor_estadistico"
+    origin: Origin = "motor_estadistico"
     templates_version: str
     company_id: str
     campaign_id: str
     compared_campaign_id: str | None = None
-    population: Population
-    indicator: Indicator
-    title: str
-    observation: str
+    population: Population | None = None  # manual insights may span several populations
+    indicator: Indicator | None = None
+    title: str = Field(min_length=1)
+    observation: str = Field(min_length=1)
     evidence: list[str] = Field(min_length=1)
-    statistics: dict[str, Any]
+    statistics: dict[str, Any] = Field(default_factory=dict)
     hypotheses: list[Hypothesis]
     context: list[Context] = Field(default_factory=list)
     limitations: list[str] = Field(min_length=1)
     interventions: list[str] = Field(default_factory=list)
+    recommendations: list[Recommendation] = Field(default_factory=list)
     client_questions: list[str] = Field(default_factory=list)
 
 
@@ -363,17 +375,19 @@ def build_catalog(
 
 
 def _public_evidence(resources: Resources, evidence: dict[str, Evidence]) -> None:
-    pertinent = {s for s, info in resources.templates["external_sources"].items() if info["pertinent"]}
+    policy = resources.templates["external_sources"]
     sources = {s["source_id"]: s for s in resources.public["sources"]}
     for item in resources.public["indicators"]:
         source = sources.get(item["source_id"], {})
-        if item["source_id"] not in pertinent or item.get("status") != "available" or source.get("status") != "available":
+        if item["source_id"] not in policy or item.get("status") != "available" or source.get("status") != "available":
             continue
+        rules = policy[item["source_id"]]
         key = f"publico:{item['indicator_id']}"
         evidence[key] = Evidence(
             id=key, kind="indicador_publico", measure="porcentaje_favorable", value=item["value_percent"],
             denominator=item["valid_responses"], denominator_unit="respuestas válidas (sin ponderar)",
             source=f"{source['name']} · {item.get('population') or 'muestra completa'} · {item['question']}",
+            independent=not rules["pertinent"], scope=rules["respondents"],
         )
     factors = {f["factor"] for f in resources.model["associated_factors"]}
     for link in resources.client_questions["model_links"]:
@@ -420,6 +434,13 @@ def verify_finding(finding: Finding | Mapping[str, Any], catalog: Catalog) -> li
     except ValueError as error:
         return [f"contrato inválido: {error.errors()[0]['msg'] if hasattr(error, 'errors') else error}"]
     reasons = []
+    for evidence_id in item.evidence:
+        if evidence_id in catalog and catalog.evidence[evidence_id].independent:
+            reasons.append(f"una evidencia externa independiente no puede sustentar hechos sobre la plantilla: {evidence_id}")
+    for context in item.context:
+        for evidence_id in context.evidence:
+            if evidence_id in catalog and catalog.evidence[evidence_id].independent and context.kind != "independiente":
+                reasons.append(f"una evidencia externa independiente debe citarse aparte, como contexto independiente: {evidence_id}")
     cited = list(item.evidence) + [e for c in item.context for e in c.evidence]
     for evidence_id in cited:
         if evidence_id in catalog.protected:
@@ -475,7 +496,8 @@ class _Builder:
         for question in self.related_client_questions(indicator):
             ids = [
                 key for key, item in evidence_ids.items()
-                if item.kind == "indicador_publico" and self._public_dimension(key) in question["public_dimensions"]
+                if item.kind == "indicador_publico" and not item.independent
+                and self._public_dimension(key) in question["public_dimensions"]
             ]
             if ids:
                 statement = self.templates["context_statement"].format(

@@ -11,9 +11,10 @@ from cci import pilot
 from cci.api import API_PREFIX, DEMO_HEADER, create_app
 from cci.pulse import aggregate, load_questionnaire
 
-USERS = ("consultora-e1", "consultor-e2", "corporativo-e1", "corporativo-e2", "empleado-e1")
+USERS = ("alejandro", "consultora-e1", "consultor-e2", "corporativo-e1", "corporativo-e2", "empleado-e1")
 COMPANIES = {"empresa-1": "2026-02", "empresa-2": "2026-10"}
 READABLE = {
+    "alejandro": {"empresa-1", "empresa-2"},
     "consultora-e1": {"empresa-1"},
     "consultor-e2": {"empresa-2"},
     "corporativo-e1": {"empresa-1"},
@@ -35,19 +36,22 @@ def client(database):
     app.state.engine.dispose()
 
 
-def get(client, path, user=None):
+def get(client, path, user=None, method="GET"):
     headers = {DEMO_HEADER: user} if user else {}
-    return client.get(API_PREFIX + path, headers=headers)
+    if method == "GET":
+        return client.get(API_PREFIX + path, headers=headers)
+    return client.request(method, API_PREFIX + path, headers=headers, json={})
 
 
 def company_routes(client):
-    """Every route that returns company data: the battery must cover all of them."""
-    return [r.path for r in client.app.routes if isinstance(r, APIRoute) and "{company_id}" in r.path]
+    """Every route and method that touches company data: the battery must cover all of them."""
+    return [(r.path, method) for r in client.app.routes if isinstance(r, APIRoute) and "{company_id}" in r.path
+            for method in sorted(r.methods)]
 
 
 def fill(path, company_id):
     return (path.replace("{company_id}", company_id).replace("{campaign_id}", COMPANIES[company_id])
-            .replace("{variable_id}", "genero"))[len(API_PREFIX):]
+            .replace("{variable_id}", "genero").replace("{insight_id}", "1"))[len(API_PREFIX):]
 
 
 def test_identity_is_required_and_declared_as_demo(client):
@@ -72,10 +76,10 @@ def test_isolation_battery(client, user):
         if company_id in READABLE[user]:
             continue
         other = pilot.load_scenario()["companies"][list(COMPANIES).index(company_id)]
-        for route in routes:
-            response = get(client, fill(route, company_id), user)
-            missing = get(client, fill(route, "empresa-1").replace("empresa-1", "empresa-404", 1), user)
-            assert response.status_code == 404, route
+        for route, method in routes:
+            response = get(client, fill(route, company_id), user, method)
+            missing = get(client, fill(route, "empresa-1").replace("empresa-1", "empresa-404", 1), user, method)
+            assert response.status_code == 404, (route, method)
             assert response.json() == missing.json() == {"error": "Recurso no encontrado."}
             assert other["name"] not in response.text
 

@@ -90,7 +90,7 @@
     "malaysia_sme_ethics": {
       "pertinent": false,
       "respondents": "Propietarios-gerentes y contables de pymes de Malasia, muestreo por conveniencia",
-      "reason": "Mide la visión de la dirección y de quienes elaboran la información financiera, no la percepción de la plantilla, en otra población: no se usa como contexto de hallazgos sobre la plantilla."
+      "reason": "Mide la visión de la dirección y de quienes elaboran la información financiera, no la percepción de la plantilla, en otra población. Se conserva como evidencia externa independiente: puede citarse aparte, como contexto independiente, pero nunca sustenta hechos ni conclusiones sobre la plantilla de la empresa."
     }
   },
   "context_statement": "Contexto de la pregunta del cliente «{client_question}» según el mapa {map_version} (pendiente de validar). No es una correspondencia entre preguntas ni una comparación con la empresa.",

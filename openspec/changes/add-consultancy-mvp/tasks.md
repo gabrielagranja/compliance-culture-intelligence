@@ -47,7 +47,7 @@ Cada incremento termina integrado, probado y demostrable. Requisitos previos: `h
 ## 4. Hallazgos y revisión humana
 
 - [x] 4.1 Motor estadístico y plantillas de hallazgos con evidencia verificada y limitación.
-- [ ] 4.2 Flujo proponer, editar, aprobar o descartar y publicar, con registro de auditoría; verificar que lo descartado nunca llega a la empresa.
+- [x] 4.2 Flujo proponer, editar, aprobar o descartar y publicar, con registro de auditoría; verificar que lo descartado nunca llega a la empresa.
 - [ ] 4.3 Hipótesis con LLM opcional limitado a identificadores de evidencia existentes; verificar el rechazo de referencias inventadas.
 - [ ] 4.4 Recomendaciones y acciones.
 
@@ -79,13 +79,38 @@ Cada incremento termina integrado, probado y demostrable. Requisitos previos: `h
   Es el contrato que usarán la revisión humana (4.2) y el LLM opcional (4.3). Esquema JSON en `shared/contracts/findings-v1.schema.json`.
 - **Contexto externo.** Solo a través del mapa versionado de preguntas del cliente y de fuentes declaradas pertinentes.
   - OSH Pulse (personas asalariadas) sirve de contexto temático, nunca como comparación.
-  - Malasia no se usa en hallazgos sobre la plantilla, porque mide la visión de propietarios-gerentes y contables con muestreo por conveniencia.
+  - Malasia no se usa como contexto automático de hallazgos sobre la plantilla, porque mide la visión de propietarios-gerentes y contables con muestreo por conveniencia. En 4.2 se conserva como evidencia externa independiente.
   - Los factores del modelo aparecen como asociaciones en datos públicos, sin probabilidades ni riesgo para la empresa.
 - **API.** `GET /api/v1/companies/{id}/campaigns/{campaña}/findings`, solo para la consultora; todo lo que devuelve tiene estado «propuesto». Los filtros demográficos siguen desactivados.
 - **Resultado en la Empresa 1 (2026-11):**
   - 7 fortalezas, 3 oportunidades, 4 mejoras y 1 divergencia (Comercial en P03);
   - prioridades: P11 y P06.
   - Los descensos diseñados en Viabilidad y Sancionabilidad (≈ −6 a −7 p.p. en el agregado) no son concluyentes con unas 200 respuestas por campaña.
+
+### Notas de la tarea 4.2
+
+- **Persistencia.** `cci.review` guarda hallazgos e hipótesis en sus propias tablas de la base del piloto, con metadatos separados: no alteran el resumen (digest) de los datos sintéticos, que no cambian.
+  - Las versiones son inmutables y la 1 conserva la propuesta original.
+  - Una edición nunca elimina evidencias, solo añade otras verificadas.
+  - Las hipótesis y recomendaciones llevan su origen (`motor_estadistico`, `manual` o `llm`).
+- **Contrato y verificación.** Las propuestas del motor, las creaciones manuales y las futuras propuestas del copiloto (`ReviewStore.save_proposal`, `change_kind="propuesta_llm"`) usan el mismo contrato y la misma verificación de 4.1.
+  - Una propuesta rechazada no se guarda y su motivo queda en el registro.
+  - Importar las propuestas del motor es idempotente.
+- **Estados:** propuesto, en revisión, requiere investigación, aprobado y descartado.
+  - Editar un hallazgo aprobado lo devuelve a revisión.
+  - No se aprueba lo que requiere investigación.
+  - Un hallazgo publicado no se descarta sin retirar antes la publicación.
+- **Roles.** Las personas colaboradoras preparan, editan, comentan, agrupan, cambian el estado de revisión y descartan. Solo Alejandro (identidad de demostración `alejandro`, permisos `aprobar` y `publicar`) aprueba, publica y retira publicaciones. Los intentos denegados también quedan en el registro.
+- **Aprobación y publicación son acciones distintas.**
+  - La aprobación fija una versión.
+  - La publicación congela una instantánea de esa versión con los valores de sus evidencias.
+  - Lo publicado no cambia hasta que se aprueba y publica una versión nueva.
+- **Grupos.** Agrupan hallazgos relacionados de una campaña; cada miembro conserva sus evidencias y el grupo muestra su unión.
+- **Registro de auditoría:** usuario, fecha UTC, acción, versión y detalle de cada operación.
+- **Empresa.** `GET /api/v1/companies/{id}/published-insights` devuelve solo las instantáneas publicadas, sin borradores, comentarios, historial ni propuesta original. El resto de rutas de revisión son exclusivas de la consultora. La batería de aislamiento recorre ahora todos los métodos de todas las rutas.
+- **Malasia** se conserva en el catálogo como evidencia externa independiente: puede citarse aparte, como contexto independiente, pero la verificación impide que sustente hechos sobre la plantilla.
+- **Recomendaciones y propuestas de intervención** forman parte del hallazgo y se versionan con él. Las acciones con responsable, prioridad y plazo quedan para 4.4.
+- **Pendiente:** la interfaz de revisión y la vista corporativa (8.1).
 
 ## 5. Portal corporativo e informe
 

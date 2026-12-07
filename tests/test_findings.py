@@ -276,3 +276,13 @@ def test_api_findings_are_reserved_to_the_consultancy(client):
     assert _get(client, "/companies/empresa-1/campaigns/2026-11/findings", "corporativo-e1").status_code == 403
     assert _get(client, "/companies/empresa-1/campaigns/2026-11/findings", "consultor-e2").status_code == 404
     assert _get(client, "/companies/empresa-2/campaigns/2026-10/findings", "consultor-e2").status_code == 200
+
+
+def test_malaysia_stays_as_independent_evidence():
+    """Kept in the catalogue, but never as a fact or automatic context about the company's staff."""
+    outputs = [_output(_group({"P02": 30}))]
+    catalog = build_catalog("empresa-x", CAMPAIGNS[:1], outputs, QUESTIONNAIRE, RESOURCES)
+    malaysia = [e for e in catalog.evidence.values() if e.source and "Malaysian" in e.source]
+    assert malaysia and all(e.independent and "Malasia" in e.scope for e in malaysia)
+    report = _report(outputs, campaigns=CAMPAIGNS[:1])
+    assert not any(e in {m.id for m in malaysia} for f in report["findings"] for c in f["context"] for e in c["evidence"])

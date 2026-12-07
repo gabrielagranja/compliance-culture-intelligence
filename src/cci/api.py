@@ -3,9 +3,11 @@
 Every route that returns company data authorises the request in the server
 from the demo identity, never from what the interface shows or hides:
 
-- ``consultor``: the companies of their portfolio, including campaign results;
-- ``corporativo``: their own company, but no campaign results until the
-  publication workflow exists (only published content reaches companies);
+- ``consultor``: the companies of their portfolio, including campaign results
+  and the review of insights; approving and publishing also need the
+  ``aprobar`` and ``publicar`` permissions (``cci.review``);
+- ``corporativo``: their own company, and only what has been expressly
+  published (``/published-insights``); never drafts, history or comments;
 - ``empleado``: no company data; they only answer an open Pulse.
 
 A resource of a company the user cannot access is answered exactly like a
@@ -18,16 +20,17 @@ not production authentication and every response says so.
 import json
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Request
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy import Engine, select
 
 from cci import pilot
 from cci.analytics import campaign_evolution
-from cci.findings import Resources, findings_report
+from cci.findings import Resources, build_catalog, findings_report
+from cci.review import ReviewError, Reviewer, ReviewStore
 from cci.privacy import PRIVACY_RULES, PrivacyRules
 from cci.segmentation import align_across_campaigns, crossing
 from cci.pulse import aggregate, load_questionnaire
@@ -45,6 +48,10 @@ class DemoUser:
     role: str
     company_id: str | None
     portfolio: frozenset[str]
+    permissions: frozenset[str] = frozenset()
+
+    def reviewer(self) -> Reviewer:
+        return Reviewer(self.id, self.permissions)
 
     def companies(self) -> frozenset[str]:
         """Companies whose data this user may read."""
@@ -92,6 +99,50 @@ class CampaignOut(BaseModel):
     status: str
 
 
+class ManualInsight(BaseModel):
+    title: str
+    observation: str
+    evidence: list[str]
+    limitations: list[str]
+    hypotheses: list[str] = Field(default_factory=list)
+    interventions: list[str] = Field(default_factory=list)
+    recommendations: list[str] = Field(default_factory=list)
+    context: list[dict[str, Any]] = Field(default_factory=list)
+
+
+class InsightEdit(BaseModel):
+    base_version: int
+    note: str = ""
+    title: str | None = None
+    observation: str | None = None
+    hypotheses: list[str] | None = None
+    limitations: list[str] | None = None
+    interventions: list[str] | None = None
+    recommendations: list[str] | None = None
+    add_evidence: list[str] = Field(default_factory=list)
+    add_context: list[dict[str, Any]] = Field(default_factory=list)
+
+
+class StatusChange(BaseModel):
+    status: Literal["propuesto", "en_revision", "requiere_investigacion", "descartado"]
+    base_version: int
+    note: str = ""
+
+
+class Approval(BaseModel):
+    version: int
+    note: str = ""
+
+
+class CommentIn(BaseModel):
+    text: str
+
+
+class GroupIn(BaseModel):
+    title: str
+    insight_ids: list[int]
+
+
 def create_app(database: Path, rules: PrivacyRules = PRIVACY_RULES) -> FastAPI:
     if not Path(database).is_file():
         raise pilot.PilotError(f"Pilot database not found: {database}. Generate it with: uv run cci pilot")
@@ -112,6 +163,13 @@ def create_app(database: Path, rules: PrivacyRules = PRIVACY_RULES) -> FastAPI:
     async def _errors(_request: Request, exc: HTTPException):
         return JSONResponse({"error": exc.detail}, status_code=exc.status_code)
 
+    @app.exception_handler(ReviewError)
+    async def _review_errors(_request: Request, exc: ReviewError):
+        body: dict[str, Any] = {"error": exc.message}
+        if exc.reasons:
+            body["reasons"] = exc.reasons
+        return JSONResponse(body, status_code=exc.status)
+
     # --- identity -------------------------------------------------------------------------
 
     def current_user(x_demo_user: Annotated[str | None, Header(alias=DEMO_HEADER)] = None) -> DemoUser:
@@ -122,7 +180,8 @@ def create_app(database: Path, rules: PrivacyRules = PRIVACY_RULES) -> FastAPI:
             if row is None:
                 raise HTTPException(401, "Identidad de demostración desconocida.")
             owned = conn.execute(select(pilot.portfolio.c.company_id).where(pilot.portfolio.c.user_id == row.id)).scalars()
-            return DemoUser(row.id, row.label, row.role, row.company_id, frozenset(owned))
+            permissions = frozenset(p for p in (row.permissions or "").split(",") if p)
+            return DemoUser(row.id, row.label, row.role, row.company_id, frozenset(owned), permissions)
 
     User = Annotated[DemoUser, Depends(current_user)]
 
@@ -248,6 +307,103 @@ def create_app(database: Path, rules: PrivacyRules = PRIVACY_RULES) -> FastAPI:
         report["synthetic_notice"] = "Datos sintéticos de un escenario diseñado; no describen ninguna organización real."
         return report
 
+    # --- review, approval and publication (task 4.2) --------------------------------------
+
+    def catalog_for(company_id: str, _campaign_id: str):
+        with engine.connect() as conn:
+            rows, outputs = campaign_outputs(conn, company_id)
+        return build_catalog(company_id, [{"id": r.id, "label": r.label} for r in rows], outputs, questionnaire, resources)
+
+    store = ReviewStore(engine, catalog_for)
+
+    def readable_company(company_id: str, user: User) -> DemoUser:
+        """Runs before the body is read: another company's resource is a 404, like a missing one."""
+        company_for(company_id, user)
+        return user
+
+    def consultancy(company_id: str, user: User) -> DemoUser:
+        readable_company(company_id, user)
+        if user.role != "consultor":
+            raise HTTPException(403, "La revisión de hallazgos es exclusiva de la consultora.")
+        return user
+
+    Consultant = Annotated[DemoUser, Depends(consultancy)]
+    Reader = Annotated[DemoUser, Depends(readable_company)]
+    insights_path = f"{API_PREFIX}/companies/{{company_id}}/campaigns/{{campaign_id}}/insights"
+    insight_path = f"{API_PREFIX}/companies/{{company_id}}/insights/{{insight_id}}"
+
+    @app.post(f"{insights_path}/import")
+    def import_insights(company_id: str, campaign_id: str, user: Consultant) -> dict[str, Any]:
+        """Store the engine's proposals of the campaign as drafts (once)."""
+        campaign_for(company_id, campaign_id, user)
+        with engine.connect() as conn:
+            rows, outputs = campaign_outputs(conn, company_id)
+        campaigns = [{"id": r.id, "label": r.label} for r in rows]
+        report = findings_report(company_id, campaigns, outputs, campaign_id, questionnaire, resources)
+        return store.import_findings(user.id, report)
+
+    @app.get(insights_path)
+    def list_insights(company_id: str, campaign_id: str, user: Consultant) -> list[dict[str, Any]]:
+        campaign_for(company_id, campaign_id, user)
+        return store.list(company_id, campaign_id)
+
+    @app.post(insights_path, status_code=201)
+    def create_insight(company_id: str, campaign_id: str, body: ManualInsight, user: Consultant) -> dict[str, Any]:
+        campaign_for(company_id, campaign_id, user)
+        insight_id = store.create_manual(user.id, company_id, campaign_id, body.model_dump())
+        return store.detail(company_id, insight_id)
+
+    @app.post(f"{API_PREFIX}/companies/{{company_id}}/campaigns/{{campaign_id}}/insight-groups", status_code=201)
+    def group_insights(company_id: str, campaign_id: str, body: GroupIn, user: Consultant) -> dict[str, Any]:
+        campaign_for(company_id, campaign_id, user)
+        return {"id": store.group(user.id, company_id, campaign_id, body.title, body.insight_ids)}
+
+    @app.get(insight_path)
+    def get_insight(company_id: str, insight_id: int, user: Consultant) -> dict[str, Any]:
+        return store.detail(company_id, insight_id)
+
+    @app.post(f"{insight_path}/versions", status_code=201)
+    def edit_insight(company_id: str, insight_id: int, body: InsightEdit, user: Consultant) -> dict[str, Any]:
+        changes = body.model_dump(exclude={"base_version", "note"}, exclude_none=True)
+        changes = {k: v for k, v in changes.items() if not (k in ("add_evidence", "add_context") and not v)}
+        store.edit(user.id, company_id, insight_id, body.base_version, changes, body.note)
+        return store.detail(company_id, insight_id)
+
+    @app.post(f"{insight_path}/status")
+    def change_status(company_id: str, insight_id: int, body: StatusChange, user: Consultant) -> dict[str, Any]:
+        store.set_status(user.reviewer(), company_id, insight_id, body.status, body.base_version, body.note)
+        return store.detail(company_id, insight_id)
+
+    @app.post(f"{insight_path}/comments", status_code=201)
+    def comment_insight(company_id: str, insight_id: int, body: CommentIn, user: Consultant) -> dict[str, Any]:
+        store.comment(user.id, company_id, insight_id, body.text)
+        return store.detail(company_id, insight_id)
+
+    @app.post(f"{insight_path}/approve")
+    def approve_insight(company_id: str, insight_id: int, body: Approval, user: Consultant) -> dict[str, Any]:
+        store.approve(user.reviewer(), company_id, insight_id, body.version, body.note)
+        return store.detail(company_id, insight_id)
+
+    @app.post(f"{insight_path}/publish")
+    def publish_insight(company_id: str, insight_id: int, user: Consultant) -> dict[str, Any]:
+        store.publish(user.reviewer(), company_id, insight_id)
+        return store.detail(company_id, insight_id)
+
+    @app.post(f"{insight_path}/withdraw")
+    def withdraw_insight(company_id: str, insight_id: int, user: Consultant) -> dict[str, Any]:
+        store.withdraw(user.reviewer(), company_id, insight_id)
+        return store.detail(company_id, insight_id)
+
+    @app.get(f"{API_PREFIX}/companies/{{company_id}}/audit")
+    def audit(company_id: str, user: Consultant) -> list[dict[str, Any]]:
+        return store.audit(company_id)
+
+    @app.get(f"{API_PREFIX}/companies/{{company_id}}/published-insights")
+    def published_insights(company_id: str, user: Reader) -> dict[str, Any]:
+        """The only insight content a company reads: frozen snapshots of published versions."""
+        return {"company_id": company_id, "insights": store.published_for_company(company_id),
+                "notice": "Contenido revisado y publicado por Ethical Strategists. Datos sintéticos de un escenario diseñado."}
+
     def enabled(variable_id: str, status: str) -> bool:
         """A demographic crossing is served only if it is allowed and the variable is ratified."""
         return ("area", variable_id) in rules.allowed_crossings and status == "ratificada"
@@ -319,4 +475,5 @@ def create_app(database: Path, rules: PrivacyRules = PRIVACY_RULES) -> FastAPI:
         }
 
     app.state.engine = engine
+    app.state.review = store
     return app

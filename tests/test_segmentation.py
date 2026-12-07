@@ -5,7 +5,6 @@ in ``cci.segmentation``: it enumerates every integer table consistent with what
 is published and checks what an attacker could deduce from it.
 """
 
-import itertools
 import random
 
 import pandas as pd
@@ -40,15 +39,32 @@ def _brute_force_ranges(table, hidden, row_bounds, col_totals, grand):
                 if all(values[c] == table[r][c] for c in range(cols) if (r, c) not in hidden):
                     options.append(values)
         row_options.append(options)
-    for candidate in itertools.product(*row_options):
-        if sum(map(sum, candidate)) != grand:
-            continue
-        if any(col_totals[c] is not None and sum(row[c] for row in candidate) != col_totals[c] for c in range(cols)):
-            continue
-        for cell in hidden:
-            value = candidate[cell[0]][cell[1]]
-            low, high = ranges.get(cell, (value, value))
-            ranges[cell] = (min(low, value), max(high, value))
+
+    # Exact, but by dynamic programming over the column sums of the rows placed so far instead of
+    # every combination of rows: a value is possible in a cell if some prefix of rows reaches a
+    # state from which that row and some suffix complete every published total.
+    def fits(state):
+        return sum(state) <= grand and all(t is None or s <= t for s, t in zip(state, col_totals))
+
+    def add(state, values):
+        return tuple(s + v for s, v in zip(state, values))
+
+    forward = [{(0,) * cols}]
+    for r in range(rows):
+        forward.append({add(s, o) for s in forward[r] for o in row_options[r] if fits(add(s, o))})
+    complete = {s for s in forward[rows]
+                if sum(s) == grand and all(t is None or s[c] == t for c, t in enumerate(col_totals))}
+    for r in reversed(range(rows)):
+        reachable = set()
+        for state in forward[r]:
+            for values in row_options[r]:
+                if add(state, values) in complete:
+                    reachable.add(state)
+                    for c in range(cols):
+                        if (r, c) in hidden:
+                            low, high = ranges.get((r, c), (values[c], values[c]))
+                            ranges[(r, c)] = (min(low, values[c]), max(high, values[c]))
+        complete = reachable
     return ranges
 
 
