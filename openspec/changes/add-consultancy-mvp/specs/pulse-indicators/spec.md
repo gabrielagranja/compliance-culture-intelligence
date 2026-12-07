@@ -11,6 +11,14 @@ El sistema SHALL aceptar respuestas con un área de una lista conocida, las vari
 - **WHEN** una respuesta incluye un campo como nombre, correo, dirección IP o identificador personal, un área o variable desconocida o un valor fuera de 1 a 4 sin ser «No lo sé»
 - **THEN** se rechaza indicando el campo afectado y no se incorpora a ningún cálculo
 
+#### Scenario: Respuesta a una campaña abierta
+- **WHEN** una persona empleada responde el Pulse de la campaña abierta de su empresa
+- **THEN** se guardan solo la empresa, la campaña, el área, las respuestas y el comentario opcional, sin usuario, hora ni identificador, y no se recoge ninguna variable de segmentación sin ratificar
+
+#### Scenario: Campaña no abierta
+- **WHEN** se envía una respuesta a una campaña cerrada o inexistente, o se piden resultados de una campaña que sigue abierta
+- **THEN** la respuesta se rechaza y los resultados, hallazgos y evolución solo usan campañas cerradas
+
 #### Scenario: Variable no ratificada con datos reales
 - **WHEN** una campaña con origen de cliente declara una variable de segmentación no ratificada
 - **THEN** la configuración de la campaña se rechaza

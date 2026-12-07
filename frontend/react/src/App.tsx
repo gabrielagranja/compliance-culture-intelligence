@@ -8,6 +8,7 @@ import { Router } from "wouter";
 import { useHashLocation } from "wouter/use-hash-location";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { answerValues, areas, DONT_KNOW, questionnaire } from "./pulseData";
+import { api, apiGet, apiPost, ApiError, type PulseCampaign } from "./consultancyApi";
 import logo from "../../assets/logos/wordmark-positive.png";
 const views = [
   "resumen",
@@ -133,12 +134,31 @@ export function Pulse() {
     [area, setArea] = useState(""),
     [answers, setAnswers] = useState<Record<string, string>>({}),
     [comment, setComment] = useState(""),
-    [attempted, setAttempted] = useState(false);
+    [attempted, setAttempted] = useState(false),
+    [live, setLive] = useState<{ user: string; data: PulseCampaign } | null>(null),
+    [sendError, setSendError] = useState(""),
+    [sending, setSending] = useState(false);
+  // 6.1: with the consultancy API running and an open campaign, the same journey answers it
+  // anonymously; otherwise it stays a local practice that sends nothing.
+  useEffect(() => {
+    let active = true;
+    api
+      .demoUsers()
+      .then((users) => users.find((u) => u.role === "empleado"))
+      .then((user) =>
+        user ? apiGet<PulseCampaign>("/pulse/campaign", user.id).then((data) => active && setLive({ user: user.id, data })) : null,
+      )
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, []);
+  const areaOptions = live ? live.data.areas : areas;
   const heading = useRef<HTMLHeadingElement>(null),
     error = useRef<HTMLDivElement>(null);
   const questions = questionnaire.questions.slice((step - 1) * 4, step * 4);
   const missing = questions.filter((q) => !valid(answers[q.id]));
-  const invalidArea = !areas.some((a) => a.id === area);
+  const invalidArea = !areaOptions.some((a) => a.id === area);
   const errorText = attempted
     ? step === 0 && invalidArea
       ? "Selecciona un área ficticia."
@@ -156,7 +176,7 @@ export function Pulse() {
   useEffect(() => {
     if (errorText) error.current?.focus();
   }, [attempted]);
-  function submit(e: FormEvent) {
+  async function submit(e: FormEvent) {
     e.preventDefault();
     setAttempted(true);
     if (
@@ -168,6 +188,23 @@ export function Pulse() {
       if (questionnaire.questions.some((q) => !valid(answers[q.id]))) {
         go(1);
         return;
+      }
+      if (live) {
+        setSending(true);
+        setSendError("");
+        try {
+          await apiPost("/pulse/responses", live.user, {
+            campaign: live.data.campaign.id,
+            area,
+            ...answers,
+            ...(comment.trim() ? { comment } : {}),
+          });
+        } catch (err) {
+          setSendError(err instanceof ApiError ? err.message : "No se ha podido enviar la respuesta.");
+          return;
+        } finally {
+          setSending(false);
+        }
       }
       setArea("");
       setAnswers({});
@@ -188,6 +225,7 @@ export function Pulse() {
         aria-label="Preguntas respondidas"
       />
       <form onSubmit={submit} noValidate>
+        {sendError && <div role="alert">{sendError}</div>}
         {errorText && (
           <div ref={error} role="alert" tabIndex={-1}>
             {errorText}
@@ -205,10 +243,16 @@ export function Pulse() {
         {step === 0 && (
           <>
             <p>{questionnaire.introduction}</p>
-            <p>
-              Solo prueba local: sin envío ni almacenamiento. No introduzcas
-              nombres ni información real.
-            </p>
+            {live ? (
+              <p className="notice" role="note">
+                Campaña abierta: {live.data.campaign.label} · {live.data.company.name}. {live.data.notice}
+              </p>
+            ) : (
+              <p>
+                Solo prueba local: sin envío ni almacenamiento. No introduzcas
+                nombres ni información real.
+              </p>
+            )}
             <DotPrompt pose="acompana" title="Antes de responder">
               <p>
                 Piensa en situaciones concretas de tu día a día, no en lo que
@@ -216,7 +260,7 @@ export function Pulse() {
                 {questionnaire.dontKnowLabel}» también es una respuesta válida.
               </p>
             </DotPrompt>
-            <label htmlFor="area">Área ficticia</label>
+            <label htmlFor="area">{live ? "Tu área" : "Área ficticia"}</label>
             <select
               id="area"
               value={area}
@@ -224,7 +268,7 @@ export function Pulse() {
               onChange={(e) => setArea(e.target.value)}
             >
               <option value="">Selecciona un área</option>
-              {areas.map((a) => (
+              {areaOptions.map((a) => (
                 <option key={a.id} value={a.id}>
                   {a.label}
                 </option>
@@ -293,11 +337,12 @@ export function Pulse() {
         {step === 5 ? (
           <>
             <p>
-              Las respuestas de prueba se han borrado. No se ha enviado
-              información.
+              {live
+                ? "Tu respuesta se ha enviado de forma anónima. No se ha guardado tu identidad."
+                : "Las respuestas de prueba se han borrado. No se ha enviado información."}
             </p>
             <button type="button" onClick={() => go(0)}>
-              Volver a probar
+              {live ? "Volver al inicio" : "Volver a probar"}
             </button>
           </>
         ) : (
@@ -307,8 +352,8 @@ export function Pulse() {
                 Volver
               </button>
             )}
-            <button type="submit">
-              {step === 4 ? "Finalizar la prueba" : "Continuar"}
+            <button type="submit" disabled={sending}>
+              {step === 4 ? (live ? (sending ? "Enviando…" : "Enviar respuesta anónima") : "Finalizar la prueba") : "Continuar"}
             </button>
           </div>
         )}

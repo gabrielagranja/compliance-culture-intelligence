@@ -169,7 +169,18 @@ Cada incremento termina integrado, probado y demostrable. Requisitos previos: `h
 
 ## 6. Pulse del empleado conectado
 
-- [ ] 6.1 Reutilizar el recorrido actual para responder una campaña abierta sin identificadores; verificar el rechazo de campos identificativos.
+- [x] 6.1 Reutilizar el recorrido actual para responder una campaña abierta sin identificadores; verificar el rechazo de campos identificativos.
+
+### Notas de la tarea 6.1
+
+- **Campañas** (`cci.pulse_campaign`). Una consultora de la cartera abre una campaña (una sola a la vez y siempre posterior a la última) y la cierra. La campaña hereda las áreas y plantillas de la anterior. Abrir y cerrar quedan en la auditoría; al cerrar se registra solo el número de respuestas.
+- **Respuesta anónima.** `GET /api/v1/pulse/campaign` da a la persona empleada solo la campaña abierta de su empresa y sus áreas, sin plantillas ni datos. `POST /api/v1/pulse/responses` valida con `cci.pulse.validate_response`: cualquier campo distinto del área, las doce preguntas y el comentario se rechaza con 422 nombrando el campo, y no se guarda nada. Lo guardado es lo mismo que en el piloto (empresa, campaña, área, respuestas y comentario), sin usuario, hora, IP ni identificador. Origen `pulse_simulated`: solo datos sintéticos.
+- **Nada se calcula con una campaña abierta.** Resultados, hallazgos, revisión, publicaciones, informes y evolución responden 409 o la excluyen hasta que se cierra. Después se aplican las reglas de siempre: con menos de 5 respuestas válidas, el resultado queda protegido.
+- **Interfaz.** «Responder el Pulse» es el mismo recorrido. Con la API activa y una campaña abierta, rotula la campaña, usa sus áreas y envía la respuesta anónima. Sin API o sin campaña abierta, sigue siendo la prueba local que no envía nada. En «Consultoría», la consultora abre y cierra la campaña.
+- **Variables de segmentación.** No se recogen: ninguna está ratificada y los filtros demográficos siguen desactivados.
+- **Limitaciones.**
+  - La identidad de demo no impide responder dos veces; evitarlo sin enlazar la respuesta con la persona requiere invitaciones con tokens de un solo uso no vinculables, fuera del MVP.
+  - El comentario libre se guarda tal cual, con el aviso de no incluir datos identificativos, pero no se filtra automáticamente.
 
 ## 7. Compliance Intelligence Copilot
 
