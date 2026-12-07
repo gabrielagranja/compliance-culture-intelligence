@@ -12,7 +12,7 @@ La primera versión persigue dos resultados: un panel con indicadores agregados 
 
 ## Estado actual
 
-**Fase: MVP del ciclo de consultoría.** Las capacidades del prototipo están implementadas y verificadas. Ethical Strategists ha ampliado el MVP al ciclo completo de su consultoría con datos sintéticos; esa parte está especificada y pendiente de implementación por incrementos ([requisitos del MVP](docs/product/requisitos-mvp.md)).
+**Fase: MVP del ciclo de consultoría.** Las capacidades del prototipo están implementadas y verificadas. Ethical Strategists amplió el MVP al ciclo completo de su consultoría con datos sintéticos. Ese ciclo está implementado y verificado: qué entrega, cómo se verificó y qué queda fuera está en el [cierre del MVP](docs/product/cierre-mvp.md), y la trazabilidad en [requisitos del MVP](docs/product/requisitos-mvp.md).
 
 | Área | Implementado y verificado | Parcial | Previsto o pendiente |
 | --- | --- | --- | --- |
@@ -251,7 +251,7 @@ Las pull requests hacia `dev` ejecutan las mismas comprobaciones en GitHub Actio
 
 - [Gobernanza: propósito, alcance y responsabilidades](https://github.com/gabrielagranja/compliance-culture-intelligence/blob/dev/docs/governance.md).
 - [Actas y decisiones de trabajo](https://github.com/gabrielagranja/compliance-culture-intelligence/tree/dev/docs/session-notes).
-- [Requisitos del MVP y trazabilidad](docs/product/requisitos-mvp.md) · [Decisiones de arquitectura](docs/adr/README.md) · [Identidad visual](docs/design/identidad-visual.md) · [Evaluación del modelo](docs/model/harassment-v1-evaluacion.md).
+- [Cierre del MVP](docs/product/cierre-mvp.md) · [Requisitos del MVP y trazabilidad](docs/product/requisitos-mvp.md) · [Decisiones de arquitectura](docs/adr/README.md) · [Identidad visual](docs/design/identidad-visual.md) · [Evaluación del modelo](docs/model/harassment-v1-evaluacion.md).
 - Especificaciones vigentes en [`openspec/specs/`](openspec/specs/) y cambios en curso en [`openspec/changes/`](openspec/changes/).
 - [Issues del proyecto](https://github.com/gabrielagranja/compliance-culture-intelligence/issues).
 - [Flujo de contribución](https://github.com/gabrielagranja/compliance-culture-intelligence/blob/dev/AGENTS.md).

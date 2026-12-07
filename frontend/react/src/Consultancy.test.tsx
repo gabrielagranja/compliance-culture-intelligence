@@ -97,13 +97,27 @@ test("Alejandro analiza la campaña con el copiloto contextual al lado (8.1)", a
   expect(screen.getByRole("heading", { name: "Campaña de enero de 2026" })).toBeTruthy();
 });
 
-test("sin fotografías autorizadas no se muestra ninguna imagen sustituta (8.1)", async () => {
+test("la bienvenida solo muestra el logotipo y Dot; ninguna foto en el inicio (8.1)", async () => {
   location.hash = "#/resumen";
   render(<App />);
-  expect(document.querySelector("figure.editorial-photo")).toBeNull();
-  // Dot only in the welcome; the logo stays.
+  // The Pulse section stays mounted but hidden; only visible photos count.
+  expect([...document.querySelectorAll("figure.editorial-photo")].filter((f) => !f.closest("[hidden]"))).toHaveLength(0);
   expect(screen.getAllByRole("img").map((i) => i.getAttribute("alt"))).toEqual([
     "Ethical Strategists",
     "Dot, el personaje de Ethical Strategists, con un cuaderno",
   ]);
+});
+
+test("la bienvenida de consultoría muestra la foto generada con su procedencia y a Dot; el análisis no (8.1)", async () => {
+  const user = userEvent.setup();
+  render(<App />);
+  await user.selectOptions(await screen.findByLabelText("Identidad de demostración"), "consultora");
+  expect(await screen.findByRole("heading", { name: "La cultura se construye." })).toBeTruthy();
+  const photo = screen.getByRole("img", { name: /caminan por la terraza/ });
+  expect(photo.closest("figure")?.textContent).toContain("Imagen generada para el piloto · escena ficticia");
+  expect(screen.getByRole("complementary", { name: "Sugerencia de Dot" })).toBeTruthy();
+  await user.click(screen.getByRole("link", { name: "Campaña de enero de 2026" }));
+  await screen.findByRole("heading", { name: "Campaña de enero de 2026" });
+  expect(screen.queryByRole("complementary", { name: "Sugerencia de Dot" })).toBeNull();
+  expect(screen.queryByRole("img", { name: /Dot/ })).toBeNull();
 });

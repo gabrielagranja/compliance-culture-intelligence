@@ -118,7 +118,7 @@ function Shell() {
           <p className="page-intro">{descriptions[view]}</p>
         </header>
         <section hidden={view !== "pulse"}>
-          <Pulse />
+          <Pulse visible={view === "pulse"} />
         </section>
         {view === "resumen" && <Home />}
         {view === "resultados" && (
@@ -144,7 +144,7 @@ function Shell() {
     </>
   );
 }
-export function Pulse() {
+export function Pulse({ visible = true }: { visible?: boolean }) {
   const [step, setStep] = useState(0),
     [area, setArea] = useState(""),
     [answers, setAnswers] = useState<Record<string, string>>({}),
@@ -154,8 +154,11 @@ export function Pulse() {
     [sendError, setSendError] = useState(""),
     [sending, setSending] = useState(false);
   // 6.1: with the consultancy API running and an open campaign, the same journey answers it
-  // anonymously; otherwise it stays a local practice that sends nothing.
+  // anonymously; otherwise it stays a local practice that sends nothing. The section stays mounted,
+  // so the campaign is checked again each time the Pulse is shown before starting: a campaign opened
+  // or closed during the demo is picked up without reloading.
   useEffect(() => {
+    if (!visible || step !== 0) return;
     let active = true;
     api
       .demoUsers()
@@ -163,11 +166,12 @@ export function Pulse() {
       .then((user) =>
         user ? apiGet<PulseCampaign>("/pulse/campaign", user.id).then((data) => active && setLive({ user: user.id, data })) : null,
       )
-      .catch(() => undefined);
+      .catch(() => active && setLive(null));
     return () => {
       active = false;
     };
-  }, []);
+    // Only when the Pulse is shown; never mid-questionnaire.
+  }, [visible]);
   const areaOptions = live ? live.data.areas : areas;
   const heading = useRef<HTMLHeadingElement>(null),
     error = useRef<HTMLDivElement>(null);

@@ -41,7 +41,7 @@ function ResultsBlock({ results }: { results: PortalResults }) {
           <p>
             {company.responses} respuestas · participación {percent(company.participation_percent)}
           </p>
-          <table>
+          <div className="table-scroll" tabIndex={0} role="region" aria-label="Tabla (desplazable en horizontal)"><table>
             <caption>Fortaleza por dimensión seleccionada</caption>
             <thead>
               <tr>
@@ -59,11 +59,11 @@ function ResultsBlock({ results }: { results: PortalResults }) {
                 </tr>
               ))}
             </tbody>
-          </table>
+          </table></div>
         </>
       )}
       {evolution && evolution.company.status === "published" && evolution.company.dimensions && (
-        <table>
+        <div className="table-scroll" tabIndex={0} role="region" aria-label="Tabla (desplazable en horizontal)"><table>
           <caption>Evolución de la fortaleza entre campañas</caption>
           <thead>
             <tr>
@@ -90,7 +90,7 @@ function ResultsBlock({ results }: { results: PortalResults }) {
               );
             })}
           </tbody>
-        </table>
+        </table></div>
       )}
       {results.areas && (
         <p className="source">
@@ -106,7 +106,7 @@ function ResultsBlock({ results }: { results: PortalResults }) {
 function ActionList({ actions }: { actions: PortalAction[] }) {
   if (!actions.length) return <p>Sin plan de acción publicado para esta recomendación.</p>;
   return (
-    <table>
+    <div className="table-scroll" tabIndex={0} role="region" aria-label="Tabla (desplazable en horizontal)"><table>
       <caption>Plan de acción</caption>
       <thead>
         <tr>
@@ -128,7 +128,7 @@ function ActionList({ actions }: { actions: PortalAction[] }) {
           </tr>
         ))}
       </tbody>
-    </table>
+    </table></div>
   );
 }
 

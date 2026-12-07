@@ -1,5 +1,7 @@
 import { lazy, Suspense, useEffect, useState, type ReactNode } from "react";
 import { Link, Route, Switch, useParams } from "wouter";
+import DotPrompt from "./DotPrompt";
+import EditorialPhoto from "./EditorialPhoto";
 import Results from "./Results";
 import Portal from "./Portal";
 import Review from "./Review";
@@ -145,6 +147,8 @@ function Portfolio({ user }: { user: DemoUser }) {
         const current = list.find((c) => c.id === chosen) ?? list[0];
         return (
           <div className="landing">
+            <div className="landing-hero">
+            <div>
             <h2 className="accent-heading display">La cultura se construye.</h2>
             <p className="landing-lead">{list.length > 1 ? "Elige una empresa para comenzar" : "Tu empresa"}</p>
             {list.length > 1 && (
@@ -171,6 +175,17 @@ function Portfolio({ user }: { user: DemoUser }) {
               </Link>
             )}
             <p className="fine-print landing-note">Entorno de demostración · Datos sintéticos</p>
+            </div>
+            <div>
+              <EditorialPhoto slot="cartera" />
+              <DotPrompt pose="original" title="Observa, pregunta, contrasta, actúa.">
+                <p>
+                  Empieza por la evolución de la empresa. Las hipótesis se contrastan y se aprueban antes de llegar
+                  al portal.
+                </p>
+              </DotPrompt>
+            </div>
+            </div>
             <ul className="portfolio">
               <CompanyCampaigns key={current.id} user={user} company={current} />
             </ul>

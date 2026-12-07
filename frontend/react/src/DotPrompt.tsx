@@ -3,8 +3,8 @@ import dotOriginal from "../../assets/dot/dot-original.png";
 import dotAcompana from "../../assets/dot/dot-acompana.png";
 
 // Dot, the Ethical Strategists character, as a pedagogical prompt (blueprint v0.2, §7 DotPrompt and §9).
-// Allowed only in onboarding and non-sensitive preventive help: the welcome view and the start of the
-// Pulse. Never in results, the public sources (harassment model), the documentary assistant or any
+// Allowed only in onboarding and non-sensitive preventive help: the welcome view, the consultancy welcome
+// (approved on 7-12-2026, docs/design/autorizacion-activos-marca.md) and the start of the Pulse. Never in results, the public sources (harassment model), the documentary assistant or any
 // sensitive case, and never presented as a conversational assistant.
 const poses = {
   original: { src: dotOriginal, alt: "Dot, el personaje de Ethical Strategists, con un cuaderno" },

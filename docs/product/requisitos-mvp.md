@@ -35,7 +35,7 @@ Registro de los requisitos de Ethical Strategists para el MVP del ciclo de consu
 | REQ-19 | Registro de auditoría de acciones administrativas | Confirmado | `tenant-access-control` | Cada publicación y revisión deja registro |
 | REQ-20 | Rediseño SaaS conservando logotipo, Dot y paleta | Confirmado | ADR 0008, `product-experience` | Criterios WCAG 2.2 AA verificables y tabla equivalente por gráfico |
 | REQ-21 | Dot como identidad del Copilot | Propuesto (exploración) | `product-experience` | Uso confirmado por Ethical Strategists frente a la restricción vigente |
-| REQ-22 | Autorización de publicación de activos de marca en GitHub | Pendiente: Gabriela y cliente | `docs/design/autorizacion-activos-marca.md` | Autorización registrada o activos retirados del árbol |
+| REQ-22 | Autorización de publicación de activos de marca en GitHub | Autorizado para el piloto y el repositorio privado (7-12-2026); uso público pendiente | `docs/design/autorizacion-activos-marca.md` | Autorización registrada o activos retirados del árbol |
 | REQ-23 | Integridad del archivo evaluado (SHA-256) | Confirmado | `add-source-integrity-check` | Un archivo con otro hash no se carga |
 | REQ-24 | Evaluación del modelo: discriminación, calibración, subgrupos, usos | Confirmado | `improve-model-evaluation-reporting`, `docs/model/harassment-v1-evaluacion.md` | Brier de referencia, aviso de calibración y muestras insuficientes marcadas |
 | REQ-25 | Microsoft Foundry y Azure | Fuera del MVP | ADR 0003 | — |
@@ -46,14 +46,14 @@ Registro de los requisitos de Ethical Strategists para el MVP del ciclo de consu
 | --- | --- | --- | --- | --- |
 | H01 | OpenSpec sin fuente de verdad | 4 cambios corregidos y archivados; 2 sustituidos; `add-react-experience` actualizado | Hecho (F1) | Sí |
 | H02 | Documentación desfasada | README, gobernanza, documentos de frontend, dependencias y evaluación actualizados; actas con notas | Hecho (F1) | Sí |
-| H03 | Afirmaciones de Inicio que exceden lo verificado | `add-react-experience` tarea 2.2 | Pendiente (F3) | Sí |
+| H03 | Afirmaciones de Inicio que exceden lo verificado | `add-react-experience` tarea 2.2 | Hecho (7-12-2026) | Sí |
 | H04 | Supresión complementaria incompleta | `harden-privacy-controls` (`src/cci/privacy.py`) | Implementado; pendiente de integrar | Sí |
 | H05 | Segmentación frente a la regla «solo área» | REQ-06a/b/c; nota en `docs/pulse/cuestionario-v2.md` | Especificado; ratificación pendiente | Sí |
 | H06 | Umbrales y priorización en el frontend; sin alerta < 10 | Umbrales y alerta: `harden-privacy-controls` (implementado). Priorización: `campaign-analytics` | Parcial | Sí |
-| H07 | Pruebas ligadas a cifras del dataset | `add-react-experience` tarea 2.3 | Pendiente (F3) | Sí |
+| H07 | Pruebas ligadas a cifras del dataset | `add-react-experience` tarea 2.3 | Hecho (7-12-2026) | Sí |
 | H08 | Verificación y CI incompletos | README con las tres verificaciones; alineación de CI propuesta | Parcial (ver decisiones) | Sí |
 | H09 | PR #44 sin integrar | Integrada en `dev` el 6-12-2026 (`2a412d3`) con los tres checks del CI en verde, verificado con `gh`. Las ramas apiladas sobre ella se integran en `dev` sin rebase | Hecho | Sí |
-| H10 | Activos de marca en Git | `docs/design/autorizacion-activos-marca.md` | Pendiente de autorización | Sí |
+| H10 | Activos de marca en Git | `docs/design/autorizacion-activos-marca.md` | Autorizado para el piloto y el repositorio privado (7-12-2026) | Sí |
 | H11 | `.agents/` sin seguimiento | `.agents/skills/` versionado; `blueprint/` en `.gitignore` | Hecho | No |
 | H12 | Texto del LLM no verificado | `compliance-copilot`, ADR 0007 | Especificado | Sí |
 | H13 | Afirmación errónea sobre A10 | `docs/assistant/evaluacion-extractiva-v1.md` corregido | Hecho (F1) | Sí |
@@ -65,7 +65,7 @@ Registro de los requisitos de Ethical Strategists para el MVP del ciclo de consu
 | H20 | Indicadores públicos sin mínimo de grupo en el código | Decisión pendiente (no hay umbral aprobado para fuentes públicas) | Pendiente | No |
 | H21 | Participación de OSH con 28.204 respuestas junto a indicadores de España y la UE-27 | Corregir el texto en el panel | Pendiente (F3) | Sí |
 | H22 | API sin autenticación | `tenant-access-control`, ADR 0005 (aceptada) | Especificado | Sí |
-| H23 | Revisión en navegador real | `add-react-experience` tarea 2.4 | Pendiente (F3) | Sí |
+| H23 | Revisión en navegador real | `add-react-experience` tarea 2.4 | Hecho (7-12-2026), salvo la prueba con lector de pantalla real | Sí |
 | H24 | Recuentos de comentarios bajo el mínimo | `harden-privacy-controls` | Implementado; pendiente de integrar | Sí |
 | H25 | Vulnerabilidades de herramientas de desarrollo | `docs/development-dependency-review.md` actualizado | Documentado | No |
 | H26 | Riesgo de plazo | ADR 0003, incrementos en `add-consultancy-mvp` | Seguimiento | Sí |

@@ -1061,3 +1061,45 @@ a.button-primary {
     font-size: 0.8rem;
   }
 }
+
+/* 8.1: Human Culture photography (generated for the pilot, docs/design/autorizacion-activos-marca.md). */
+.landing-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+  gap: clamp(1.5rem, 4vw, 4rem);
+  align-items: start;
+  margin-bottom: 2rem;
+}
+.landing-hero .dot-prompt {
+  margin-top: 1rem;
+}
+.editorial-photo-pulse img {
+  object-position: 70% center;
+}
+.editorial-photo-resultados,
+.editorial-photo-portal {
+  margin-bottom: 1.5rem;
+}
+.editorial-photo-resultados img,
+.editorial-photo-portal img {
+  aspect-ratio: 16 / 5;
+  object-position: center 35%;
+}
+@media (max-width: 820px) {
+  .landing-hero {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .editorial-photo-resultados img,
+  .editorial-photo-portal img {
+    aspect-ratio: 16 / 7;
+  }
+}
+.hero:has(.editorial-photo-portal) {
+  grid-template-columns: minmax(0, 1fr);
+}
+.hero:has(.editorial-photo-portal) {
+  gap: 0.5rem;
+}
+.company-tabs button {
+  text-align: left;
+}

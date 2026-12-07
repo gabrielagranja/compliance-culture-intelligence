@@ -423,7 +423,7 @@ export default function Review({ user, company, campaign }: { user: string; comp
       {items.length === 0 ? (
         <p role="status">Todavía no hay hallazgos en revisión para esta campaña.</p>
       ) : (
-        <table>
+        <div className="table-scroll" tabIndex={0} role="region" aria-label="Tabla (desplazable en horizontal)"><table>
           <caption>Hallazgos de la campaña</caption>
           <thead>
             <tr>
@@ -449,7 +449,7 @@ export default function Review({ user, company, campaign }: { user: string; comp
               </tr>
             ))}
           </tbody>
-        </table>
+        </table></div>
       )}
       {selected !== null && <InsightPanel key={selected} me={me} company={company} id={selected} onChanged={refresh} />}
       <CampaignReport me={me} company={company} campaign={campaign} />

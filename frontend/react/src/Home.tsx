@@ -34,16 +34,19 @@ const steps = [
   },
 ];
 
-const offers = [
+// Every capability marked «En la demo» names the view where it can be checked (ClientQuestions.test.tsx).
+export const offers: { title: string; text: string; status: "En la demo" | "En el piloto"; evidence?: string }[] = [
   {
     title: "Priorizar con evidencia",
     text: `El modelo, entrenado con ${model.metrics.n.toLocaleString("es-ES")} casos de prueba de asalariados europeos (PR-AUC ${dec(model.metrics.pr_auc)} frente a ${dec(model.metrics.baseline_pr_auc)} sin modelo), indica qué condiciones se asocian al acoso. Las dimensiones del Pulse que las miden pasan al principio de la lista de revisión.`,
     status: "En la demo",
+    evidence: "#resultados",
   },
   {
     title: "Comparar con referencias externas",
     text: "Cada dimensión se lee junto a lo que declara la población ocupada española y europea, como orientación y no como comparación directa.",
     status: "En la demo",
+    evidence: "#fuentes",
   },
   {
     title: "Detectar la brecha entre dirección y equipos",
@@ -52,18 +55,21 @@ const offers = [
   },
   {
     title: "Controlar la calidad de la encuesta",
-    text: "Fiabilidad de cada escala, respuestas en línea recta y sesgo de aquiescencia. Ese sesgo apareció en los datos de Malasia; el Pulse lo reduce preguntando por frecuencias y situaciones concretas en lugar de pedir acuerdo o desacuerdo.",
+    text: "En la demo, fiabilidad de cada escala, respuestas en línea recta y sesgo de aquiescencia se calculan sobre la encuesta pública de Malasia, donde apareció ese sesgo. El Pulse lo reduce preguntando por frecuencias y situaciones concretas; el mismo control sobre sus respuestas llega con el piloto.",
     status: "En la demo",
+    evidence: "#fuentes",
   },
   {
     title: "Garantizar el anonimato",
     text: "La protección de grupos pequeños se aplica en el cálculo, antes de que los datos lleguen al navegador. Sin respuestas individuales ni comentarios publicados.",
     status: "En la demo",
+    evidence: "#resultados",
   },
   {
     title: "Trazabilidad de cada cifra",
-    text: "Cada indicador registra su fuente, versión de datos y transformaciones, y se reproduce desde cero con los mismos resultados.",
+    text: "Cada indicador público enlaza la ficha de su fuente con sus limitaciones, y el modelo identifica la ejecución de la que salen sus métricas.",
     status: "En la demo",
+    evidence: "#fuentes",
   },
 ];
 
@@ -151,6 +157,7 @@ export default function Home() {
               <span className={o.status === "En la demo" ? "tag" : "tag tag-pilot"}>{o.status}</span>
               <h3>{o.title}</h3>
               <p>{o.text}</p>
+              {o.evidence && <a href={o.evidence}>Comprobarlo en la demo →</a>}
             </li>
           ))}
         </ul>

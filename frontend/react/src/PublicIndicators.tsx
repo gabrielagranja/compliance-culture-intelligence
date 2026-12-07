@@ -186,7 +186,7 @@ function Analysis({ analysis }: { analysis: NonNullable<SourceSheet["analysis"]>
         percepción conocida entre niveles: el Pulse del piloto permitirá comprobar si se repite entre la dirección y los
         equipos.
       </p>
-      <div className="table-scroll">
+      <div className="table-scroll" tabIndex={0} role="region" aria-label="Tabla (desplazable en horizontal)">
         <table>
           <caption>Respuestas favorables por puesto</caption>
           <thead>
@@ -250,7 +250,7 @@ function Osh({ sheet, indicators }: { sheet: SourceSheet; indicators: PublicIndi
         respuestas favorables; «No sabe» queda fuera de la base.
       </p>
       <SourceFacts sheet={sheet} />
-      <div className="table-scroll">
+      <div className="table-scroll" tabIndex={0} role="region" aria-label="Tabla (desplazable en horizontal)">
         <table>
           <caption>Respuestas favorables por indicador (ponderadas)</caption>
           <thead>
