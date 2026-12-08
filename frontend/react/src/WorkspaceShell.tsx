@@ -10,6 +10,7 @@ type Props = {
   companies?: Company[];
   company?: Company;
   campaign?: Campaign;
+  campaigns?: Campaign[];
   onUserChange: (id: string) => void;
   children: ReactNode;
 };
@@ -31,6 +32,8 @@ const paths: Record<string, string> = {
   salir: "M10 4H5v16h5M15 8l4 4-4 4M19 12H9",
   buscar: "M10.5 17a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13ZM15.5 15.5 21 21",
   usuario: "M12 12a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9ZM4 21c0-4.5 3.5-7 8-7s8 2.5 8 7",
+  ayuda: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18ZM9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6M12 17h.01",
+  avisos: "M6 9a6 6 0 1 1 12 0c0 6 2.5 7.5 2.5 7.5h-17S6 15 6 9ZM10 20a2 2 0 0 0 4 0",
 };
 
 export function Icon({ name }: { name: string }) {
@@ -79,6 +82,55 @@ function Search({ user, companies }: { user: DemoUser; companies: Company[] }) {
   );
 }
 
+/** Header popover: closes on Escape or an outside click. */
+function Popover({ id, label, icon, badge, children }: { id: string; label: string; icon: string; badge?: boolean; children: ReactNode }) {
+  const [open, setOpen] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const close = (event: MouseEvent | KeyboardEvent) => {
+      if (event instanceof KeyboardEvent ? event.key === "Escape" : !root.current?.contains(event.target as Node)) setOpen(false);
+    };
+    document.addEventListener("mousedown", close);
+    document.addEventListener("keydown", close);
+    return () => { document.removeEventListener("mousedown", close); document.removeEventListener("keydown", close); };
+  }, [open]);
+  return (
+    <div className="workspace-popover" ref={root}>
+      <button type="button" className="workspace-icon-button" aria-label={label} aria-expanded={open} aria-controls={id} onClick={() => setOpen((v) => !v)}>
+        <Icon name={icon} />{badge && <span className="workspace-badge" aria-hidden="true" />}
+      </button>
+      {open && <div id={id} className="workspace-popover-panel" role="region" aria-label={label}>{children}</div>}
+    </div>
+  );
+}
+
+function Help() {
+  return (
+    <Popover id="workspace-help" label="Ayuda" icon="ayuda">
+      <h2>Ayuda</h2>
+      <ul>
+        <li><a href="#/fuentes">Metodología, referencias y modelo</a></li>
+        <li><a href="#/asistente">Asistente documental de políticas</a></li>
+        <li><a href="#/pulse">Cómo responde una persona el Pulse</a></li>
+      </ul>
+      <p>Los resultados se calculan y protegen en el servidor: mínimo de 5 respuestas válidas y alerta en áreas de menos de 10 personas.</p>
+    </Popover>
+  );
+}
+
+function Notices({ company, campaigns }: { company?: Company; campaigns: Campaign[] }) {
+  const open = campaigns.filter((c) => c.status === "abierta");
+  return (
+    <Popover id="workspace-notices" label={open.length ? `Avisos: ${open.length} pendientes` : "Avisos"} icon="avisos" badge={open.length > 0}>
+      <h2>Avisos</h2>
+      {open.length && company ? (
+        <ul>{open.map((c) => <li key={c.id}><a href={`#/consultoria/${company.id}/campanas`}>Campaña de {c.label.toLowerCase()} abierta en {company.name}: recogiendo respuestas</a></li>)}</ul>
+      ) : <p role="status">No tienes avisos pendientes.</p>}
+    </Popover>
+  );
+}
+
 function UserMenu({ users, user, onUserChange, onSignOut }: { users: DemoUser[]; user: DemoUser; onUserChange: (id: string) => void; onSignOut: () => void }) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
@@ -111,7 +163,7 @@ function UserMenu({ users, user, onUserChange, onSignOut }: { users: DemoUser[];
   );
 }
 
-export default function WorkspaceShell({ users, user, companies = [], company, campaign, onUserChange, children }: Props) {
+export default function WorkspaceShell({ users, user, companies = [], company, campaign, campaigns = [], onUserChange, children }: Props) {
   const [path, navigate] = useLocation();
   const [copilotOpen, setCopilotOpen] = useState(false);
   const content = useRef<HTMLDivElement>(null);
@@ -142,6 +194,7 @@ export default function WorkspaceShell({ users, user, companies = [], company, c
         </Link>
         <span className="workspace-product">Compliance Culture Intelligence</span>
         {user && <Search user={user} companies={companies} />}
+        {user && <div className="workspace-tools"><Help />{user.role === "consultor" && <Notices company={company} campaigns={campaigns} />}</div>}
         {user && <UserMenu users={users} user={user} onUserChange={onUserChange} onSignOut={signOut} />}
       </header>
       <nav className="workspace-sidebar" aria-label="Navegación de consultoría">

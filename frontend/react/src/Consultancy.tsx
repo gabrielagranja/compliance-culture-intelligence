@@ -432,7 +432,7 @@ export default function Consultancy() {
   if (path === "/consultoria/sesion-cerrada") return <SessionClosed />;
   return (
     <section className="consultancy-root">
-      <Status load={users}>{(list: DemoUser[]) => !selected ? <Login users={list} onSignIn={setUser} /> : <WorkspaceShell users={list} user={selected} companies={companies?.state === "ready" ? companies.data : []} company={company} campaign={campaign} onUserChange={setUser}>
+      <Status load={users}>{(list: DemoUser[]) => !selected ? <Login users={list} onSignIn={setUser} /> : <WorkspaceShell users={list} user={selected} companies={companies?.state === "ready" ? companies.data : []} company={company} campaign={campaign} campaigns={campaigns?.state === "ready" ? campaigns.data : []} onUserChange={setUser}>
         <p className="notice">Identidad de demostración: eliges un usuario ficticio. No es un inicio de sesión ni autenticación de producción.</p>
         <Switch>
           <Route path="/consultoria/inicio"><WorkspaceHome user={selected} /></Route>
