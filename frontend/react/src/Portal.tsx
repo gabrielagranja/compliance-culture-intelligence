@@ -210,11 +210,11 @@ export default function Portal({ data, preview, user }: { data: PortalContent; p
           Solo lectura. {data.notice}
         </p>
       </div>
-      <Reports data={data} user={user} />
+      {/* Read from the general to the detail: results (latest campaign first), conclusions and plans, reports. */}
       {data.results.length > 0 && (
         <section className="workspace-card" aria-labelledby="portal-results">
           <h3 id="portal-results">Resultados seleccionados</h3>
-          {data.results.map((r) => (
+          {[...data.results].sort((a, b) => b.campaign.id.localeCompare(a.campaign.id)).map((r) => (
             <ResultsBlock key={r.campaign.id} results={r} />
           ))}
         </section>
@@ -227,6 +227,7 @@ export default function Portal({ data, preview, user }: { data: PortalContent; p
           ))}
         </section>
       )}
+      <Reports data={data} user={user} />
     </div>
   );
 }

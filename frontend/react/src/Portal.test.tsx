@@ -94,8 +94,13 @@ test("la empresa consulta en solo lectura lo publicado: resultados, evolución, 
   const user = userEvent.setup();
   render(<App />);
   await signIn(user, "corporativo");
-  await user.click(await screen.findByRole("link", { name: "Portal corporativo" }));
+  // The client company enters its own portal directly: no portfolio, no analysis menu.
   expect(await screen.findByRole("heading", { name: "Portal de Empresa de prueba" })).toBeTruthy();
+  expect(location.hash).toBe("#/consultoria/empresa-fixture/portal");
+  const nav = screen.getByRole("navigation", { name: "Navegación del portal" });
+  expect(within(nav).getAllByRole("link").map((a) => a.textContent?.trim())).toEqual(["Portal de tu empresa", "Copilot IA"]);
+  const sections = [...document.querySelectorAll(".workspace-portal h3")].map((h) => h.id).filter(Boolean);
+  expect(sections.indexOf("portal-results")).toBeLessThan(sections.indexOf("portal-insights"));
   expect(screen.getByText(/Solo lectura/)).toBeTruthy();
   expect(within(screen.getByRole("table", { name: "Fortaleza por dimensión seleccionada" })).getByText("55,5 %")).toBeTruthy();
   const evolution = screen.getByRole("table", { name: "Evolución de la fortaleza entre campañas" });
@@ -124,6 +129,7 @@ test("la consultora ve la vista previa del portal tal como la verá la empresa",
   const user = userEvent.setup();
   render(<App />);
   await signIn(user, "consultora");
-  await user.click(await screen.findByRole("link", { name: "Vista previa del portal corporativo" }));
+  await user.click(await screen.findByRole("link", { name: /^Ver resumen de Empresa de prueba/ }));
+  await user.click(await screen.findByRole("link", { name: /^Vista previa del portal/ }));
   expect(await screen.findByText(/Vista previa de la consultora/)).toBeTruthy();
 });
