@@ -1,6 +1,8 @@
 // Corporate portal (add-consultancy-mvp 5.1): read-only, built only from the snapshots
 // that the approver published. This view never asks for live results.
 import { useState } from "react";
+import AnalysisHeader from "./AnalysisHeader";
+import { campaignName } from "./workspaceContext";
 import {
   ApiError,
   apiDownload,
@@ -32,7 +34,7 @@ function ResultsBlock({ results }: { results: PortalResults }) {
   const evolution = results.evolution;
   return (
     <article className="portal-block">
-      <h3>Resultados de la campaña de {results.campaign.label.toLowerCase()}</h3>
+      <h4>Resultados de la campaña de {results.campaign.label.toLowerCase()}</h4>
       {company.status !== "published" ? (
         <p role="status">Los resultados de la empresa no se publican por protección del anonimato.</p>
       ) : (
@@ -134,11 +136,11 @@ function ActionList({ actions }: { actions: PortalAction[] }) {
 function InsightBlock({ insight, actions }: { insight: PortalInsight; actions: PortalAction[] }) {
   return (
     <article className="portal-block">
-      <h3>{insight.title}</h3>
+      <h4>{insight.title}</h4>
       <p>{insight.observation}</p>
       {insight.hypotheses.length > 0 && (
         <>
-          <h4>Hipótesis para contrastar (no son conclusiones)</h4>
+          <h5>Hipótesis para contrastar (no son conclusiones)</h5>
           <ul>
             {insight.hypotheses.map((h) => (
               <li key={h.text}>{h.text}</li>
@@ -146,7 +148,7 @@ function InsightBlock({ insight, actions }: { insight: PortalInsight; actions: P
           </ul>
         </>
       )}
-      <h4>Limitaciones</h4>
+      <h5>Limitaciones</h5>
       <ul>
         {insight.limitations.map((l) => (
           <li key={l}>{l}</li>
@@ -154,7 +156,7 @@ function InsightBlock({ insight, actions }: { insight: PortalInsight; actions: P
       </ul>
       {insight.recommendations.map((r) => (
         <section key={r} aria-label={`Recomendación: ${r}`}>
-          <h4>Recomendación</h4>
+          <h5>Recomendación</h5>
           <p>{r}</p>
           <ActionList
             actions={actions.filter((a) => a.insight_id === insight.insight_id && a.recommendation === r)}
@@ -173,8 +175,8 @@ function Reports({ data, user }: { data: PortalContent; user: string }) {
   const [error, setError] = useState("");
   if (!data.reports.length) return null;
   return (
-    <section aria-labelledby="portal-reports">
-      <h2 id="portal-reports">Informes aprobados</h2>
+    <section className="workspace-card" aria-labelledby="portal-reports">
+      <h3 id="portal-reports">Informes aprobados</h3>
       <ul>
         {data.reports.map((r) => (
           <li key={`${r.campaign_id}-${r.version}`}>
@@ -185,7 +187,7 @@ function Reports({ data, user }: { data: PortalContent; user: string }) {
                 )
               }
             >
-              Descargar informe de la campaña {r.campaign_id}, versión {r.version} (PDF)
+              Descargar informe de {campaignName(r.campaign_id)}, versión {r.version} (PDF)
             </button>{" "}
             <small>aprobado el {r.approved_at ? new Date(r.approved_at).toLocaleDateString("es-ES") : "—"}</small>
           </li>
@@ -199,26 +201,27 @@ function Reports({ data, user }: { data: PortalContent; user: string }) {
 export default function Portal({ data, preview, user }: { data: PortalContent; preview: boolean; user: string }) {
   const empty = !data.results.length && !data.insights.length;
   return (
-    <div className="workspace-portal workspace-stack">
-      <header className="workspace-heading"><p>Portal del cliente · {data.company.name}</p><h2>Portal del cliente</h2><p>Contenido publicado para la empresa. Vista de solo lectura.</p></header>
-      <div className="workspace-card workspace-portal-overview"><h3>Portal de {data.company.name}</h3><p>Vista previa del portal corporativo</p><div className="workspace-portal-summary"><div><strong>Resultados publicados</strong><span>{data.results.length ? `${data.results.length} campaña${data.results.length === 1 ? "" : "s"} publicada${data.results.length === 1 ? "" : "s"}` : "Sin publicación"}</span></div><div><strong>Hallazgos finales y recomendaciones</strong><span>{data.insights.length ? `${data.insights.length} hallazgo${data.insights.length === 1 ? "" : "s"} publicado${data.insights.length === 1 ? "" : "s"}` : "Sin publicación"}</span></div><div><strong>Planes compartidos e informes aprobados</strong><span>{data.actions.length} acciones · {data.reports.length} informes</span></div></div></div>
-      <p className="notice">
-        {preview ? "Vista previa de la consultora: así lo ve la empresa. " : ""}
-        Solo lectura. {data.notice}
-      </p>
-      {empty && <p role="status">Todavía no hay contenido publicado para tu empresa.</p>}
+    <div className="workspace-portal ws-page">
+      <AnalysisHeader title="Portal del cliente" context="company" />
+      <div className="workspace-card workspace-portal-overview"><h3>Portal de {data.company.name}</h3>{preview && <p className="ws-note">Vista previa del portal corporativo</p>}<div className="workspace-portal-summary"><div><strong>Resultados publicados</strong><span>{data.results.length ? `${data.results.length} campaña${data.results.length === 1 ? "" : "s"} publicada${data.results.length === 1 ? "" : "s"}` : "Sin publicación"}</span></div><div><strong>Hallazgos finales y recomendaciones</strong><span>{data.insights.length ? `${data.insights.length} hallazgo${data.insights.length === 1 ? "" : "s"} publicado${data.insights.length === 1 ? "" : "s"}` : "Sin publicación"}</span></div><div><strong>Planes compartidos e informes aprobados</strong><span>{data.actions.length === 1 ? "1 acción" : `${data.actions.length} acciones`} · {data.reports.length === 1 ? "1 informe" : `${data.reports.length} informes`}</span></div></div>
+        {empty && <p role="status">Todavía no hay contenido publicado para tu empresa.</p>}
+        <p className="notice">
+          {preview ? "Vista previa de la consultora: así lo ve la empresa. " : ""}
+          Solo lectura. {data.notice}
+        </p>
+      </div>
       <Reports data={data} user={user} />
       {data.results.length > 0 && (
-        <section aria-labelledby="portal-results">
-          <h2 id="portal-results">Resultados seleccionados</h2>
+        <section className="workspace-card" aria-labelledby="portal-results">
+          <h3 id="portal-results">Resultados seleccionados</h3>
           {data.results.map((r) => (
             <ResultsBlock key={r.campaign.id} results={r} />
           ))}
         </section>
       )}
       {data.insights.length > 0 && (
-        <section aria-labelledby="portal-insights">
-          <h2 id="portal-insights">Conclusiones, recomendaciones y planes de acción</h2>
+        <section className="workspace-card" aria-labelledby="portal-insights">
+          <h3 id="portal-insights">Conclusiones, recomendaciones y planes de acción</h3>
           {data.insights.map((i) => (
             <InsightBlock key={i.insight_id} insight={i} actions={data.actions} />
           ))}

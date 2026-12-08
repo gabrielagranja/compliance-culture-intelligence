@@ -16,3 +16,10 @@ export const WorkspaceContext = createContext<WorkspaceState>({ user: null, comp
 export const useWorkspace = () => useContext(WorkspaceContext);
 
 export const isCampaignId = (segment?: string) => !!segment && /^\d{4}-\d{2}$/.test(segment);
+
+/** "2026-06" → "junio de 2026": campaign ids are never shown raw. */
+export function campaignName(id: string): string {
+  if (!isCampaignId(id)) return id;
+  const [year, month] = id.split("-").map(Number);
+  return new Date(year, month - 1, 1).toLocaleDateString("es-ES", { month: "long", year: "numeric" });
+}

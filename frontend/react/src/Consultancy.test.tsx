@@ -7,6 +7,7 @@ import userEvent from "@testing-library/user-event";
 import App from "./App";
 import results from "./fixtures/campaign-results.json";
 import { signIn } from "./testAuth";
+import { campaignName } from "./workspaceContext";
 
 const users = [
   { id: "consultora", label: "Consultora de prueba", role: "consultor" },
@@ -198,4 +199,52 @@ test("Inicio muestra la participación real de la última campaña y el buscador
   await user.clear(screen.getByLabelText("Buscar empresas de tu cartera"));
   await user.type(screen.getByLabelText("Buscar empresas de tu cartera"), "prueba{Enter}");
   expect(location.hash).toBe("#/consultoria/empresa-fixture/campanas");
+});
+
+test("Equipo y Configuración son pantallas distintas con la cabecera aprobada", async () => {
+  location.hash = "#/consultoria/equipo";
+  const user = userEvent.setup();
+  render(<App />);
+  await signIn(user, "consultora");
+  expect(await screen.findByRole("heading", { level: 2, name: "Equipo y permisos" })).toBeTruthy();
+  expect(screen.getByRole("region", { name: "Identidades de demostración" })).toBeTruthy();
+  expect(screen.queryByRole("heading", { name: "Gobernanza y auditoría" })).toBeNull();
+  await user.click(screen.getByRole("link", { name: "Configuración" }));
+  expect(await screen.findByRole("heading", { level: 2, name: "Configuración" })).toBeTruthy();
+  expect(screen.getByRole("heading", { name: "Gobernanza y auditoría" })).toBeTruthy();
+  expect(screen.queryByRole("region", { name: "Identidades de demostración" })).toBeNull();
+});
+
+test("el Copilot flotante queda compacto en el análisis para no tapar contenido y sigue abriendo el panel", async () => {
+  const user = userEvent.setup();
+  render(<App />);
+  await signIn(user, "consultora");
+  await screen.findByRole("heading", { level: 2, name: "Cartera de empresas" });
+  const launcher = () => screen.getByRole("button", { name: /Copilot IA/ });
+  expect(launcher().classList.contains("is-compact")).toBe(false);
+  await user.click(screen.getByRole("link", { name: "Campaña de enero de 2026" }));
+  await screen.findByRole("heading", { level: 2, name: "El pulso de la cultura" });
+  expect(launcher().classList.contains("is-compact")).toBe(true);
+  expect(launcher().textContent).toContain("Abrir asistente"); // the accessible name keeps the text
+  await user.click(launcher());
+  expect(await screen.findByRole("complementary", { name: "Copilot IA" })).toBeTruthy();
+});
+
+test("los identificadores de campaña se muestran como mes y año", () => {
+  expect(campaignName("2026-06")).toBe("junio de 2026");
+  expect(campaignName("otra")).toBe("otra");
+});
+
+test("la persona empleada empieza en el Pulse: sin cartera, sin buscador de empresas", async () => {
+  location.hash = "#/consultoria/inicio";
+  const user = userEvent.setup();
+  render(<App />);
+  await signIn(user, "empleado");
+  expect(await screen.findByRole("heading", { level: 2, name: "Tu voz importa." })).toBeTruthy();
+  const nav = screen.getByRole("navigation", { name: "Navegación de consultoría" });
+  expect(within(nav).queryByRole("link", { name: "Empresas" })).toBeNull();
+  expect(screen.queryByLabelText("Buscar empresas de tu cartera")).toBeNull();
+  const answer = within(screen.getByRole("region", { name: "Tu voz importa." })).getByRole("link", { name: /Responder el Pulse/ });
+  expect(answer.getAttribute("href")).toBe("#/pulse");
+  expect(calls.some((c) => c.url.includes("/campaigns") && c.user === "empleado")).toBe(false);
 });

@@ -1,6 +1,7 @@
 // Contextual copilot (add-consultancy-mvp 7.3): policies plus the company's published results only.
 import { useState, type FormEvent } from "react";
 import { apiPost, ApiError } from "./consultancyApi";
+import { campaignName } from "./workspaceContext";
 
 type Reply = {
   status: "answered" | "abstained";
@@ -49,7 +50,7 @@ export default function CopilotPanel({
   };
   return (
     <section className="portal-block" aria-labelledby="copilot-title">
-      <h2 id="copilot-title">Compliance Intelligence Copilot (en evaluación)</h2>
+      <h3 id="copilot-title">Compliance Intelligence Copilot (en evaluación)</h3>
       <p className="source">
         {audience === "consultora"
           ? "Consulta las políticas de la empresa y lo que ya está publicado mientras analizas. Las cifras se copian de la última publicación; los resultados en análisis no salen de esta pantalla. Sin respuestas individuales ni grupos protegidos."
@@ -62,7 +63,7 @@ export default function CopilotPanel({
           value={question}
           maxLength={600}
           onChange={(e) => setQuestion(e.target.value)}
-          placeholder="¿Cómo ha evolucionado la viabilidad? · ¿Dónde registro un obsequio?"
+          placeholder="¿Qué resultado tiene la claridad? · ¿Dónde registro un obsequio?"
         />
         <button disabled={busy || !question.trim()}>{busy ? "Consultando…" : "Preguntar"}</button>
       </form>
@@ -76,7 +77,7 @@ export default function CopilotPanel({
           </p>
           {reply.citations?.map((c, i) => (
             <blockquote key={i}>
-              {c.quote ?? `Resultados publicados de la campaña ${c.campaign}`}
+              {c.quote ?? `Resultados publicados de ${c.campaign ? campaignName(c.campaign) : "la campaña"}`}
               {c.label && <footer>{c.label}</footer>}
             </blockquote>
           ))}

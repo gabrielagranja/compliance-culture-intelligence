@@ -167,6 +167,16 @@ function UserMenu({ users, user, onUserChange, onSignOut }: { users: DemoUser[];
 export default function WorkspaceShell({ users, user, companies = [], company, campaign, campaigns = [], onUserChange, children }: Props) {
   const [path, navigate] = useLocation();
   const [copilotOpen, setCopilotOpen] = useState(false);
+  // The full Copilot chip only at the top of the page; once the page scrolls it shrinks to Dot so it covers less content.
+  const [scrolled, setScrolled] = useState(false);
+  useEffect(() => {
+    const update = () => setScrolled(window.scrollY > 8);
+    update();
+    window.addEventListener("scroll", update, { passive: true });
+    return () => window.removeEventListener("scroll", update);
+  }, [path]);
+  // Analysis, findings, plans and reports are dense: there the chip stays compact so it never covers links or fields.
+  const workArea = /\/\d{4}-\d{2}(?:\/|$)|\/evolucion$/.test(path);
   const content = useRef<HTMLDivElement>(null);
   useEffect(() => { content.current?.focus(); setCopilotOpen(false); }, [path]);
   const signOut = () => { onUserChange(""); navigate("/consultoria/sesion-cerrada"); };
@@ -175,7 +185,7 @@ export default function WorkspaceShell({ users, user, companies = [], company, c
   const campaignDestination = campaign ? campaignBase : `${companyBase}/campanas`;
   const items = [
     { icon: "inicio", label: "Inicio", href: "/consultoria/inicio", match: /^\/consultoria\/inicio$/ },
-    { icon: "empresas", label: "Empresas", href: "/consultoria", match: /^\/consultoria$/ },
+    { icon: "empresas", label: "Empresas", href: "/consultoria", match: /^\/consultoria$/, employeeHidden: true },
     { icon: "campanas", label: "Campañas Pulse", href: `${companyBase}/campanas`, match: /\/campanas$/, consultantOnly: true },
     { icon: "analisis", label: "Análisis", href: campaignDestination, match: /\/analisis(?:\/|$)|\/evolucion$|\/\d{4}-\d{2}$/, consultantOnly: true },
     { icon: "hallazgos", label: "Hallazgos", href: campaign ? `${campaignBase}/revision` : campaignDestination, match: /\/revision$/, consultantOnly: true },
@@ -194,7 +204,7 @@ export default function WorkspaceShell({ users, user, companies = [], company, c
           <img src={logo} alt="Ethical Strategists" />
         </Link>
         <span className="workspace-product">Compliance Culture Intelligence</span>
-        {user && <Search user={user} companies={companies} />}
+        {user && user.role !== "empleado" && <Search user={user} companies={companies} />}
         {user && <div className="workspace-tools"><Help />{user.role === "consultor" && <Notices company={company} campaigns={campaigns} />}</div>}
         {user && <UserMenu users={users} user={user} onUserChange={onUserChange} onSignOut={signOut} />}
       </header>
@@ -210,7 +220,7 @@ export default function WorkspaceShell({ users, user, companies = [], company, c
       </nav>
       <div className="workspace-content" ref={content} tabIndex={-1} aria-label="Contenido de consultoría"><h1 className="workspace-sr-only">Espacio de consultoría</h1>{children}</div>
       {user && company && !/\/portal$|\/copilot$/.test(path) && <>
-        <button type="button" className="workspace-copilot-launch" aria-expanded={copilotOpen} aria-controls="workspace-copilot" onClick={() => setCopilotOpen((value) => !value)}><span aria-hidden="true" className="workspace-copilot-mark"><img src={dot} alt="" width={275} height={230} /><b>IA</b></span> <span className="workspace-copilot-text">Copilot IA <small>Abrir asistente</small></span></button>
+        <button type="button" className={`workspace-copilot-launch${(scrolled || workArea) && !copilotOpen ? " is-compact" : ""}`} aria-expanded={copilotOpen} aria-controls="workspace-copilot" onClick={() => setCopilotOpen((value) => !value)}><span aria-hidden="true" className="workspace-copilot-mark"><img src={dot} alt="" width={275} height={230} /><b>IA</b></span> <span className="workspace-copilot-text">Copilot IA <small>Abrir asistente</small></span></button>
         {copilotOpen && <aside id="workspace-copilot" className="workspace-copilot-drawer" aria-label="Copilot IA"><button type="button" className="workspace-copilot-close" onClick={() => setCopilotOpen(false)}>Cerrar panel</button><CopilotPanel user={user.id} company={company.id} audience={user.role === "consultor" ? "consultora" : "empresa"} /></aside>}
       </>}
       <footer className="workspace-footer">

@@ -109,10 +109,13 @@ test("la empresa consulta en solo lectura lo publicado: resultados, evolución, 
   expect(within(second).getByText(/Sin plan de acción publicado/)).toBeTruthy();
   // No live data and no write controls.
   expect(calls.some((c) => c.url.includes("/results") || c.url.includes("/campaigns"))).toBe(false);
-  // The portal only offers an approved download and the copilot; the shared shell can also end the demo session.
+  // The portal only offers an approved download and the copilot; the page header only navigates back,
+  // and the shared shell can also end the demo session.
   const content = document.querySelector<HTMLElement>(".workspace-content")!;
-  expect(within(content).getAllByRole("button").map((b) => b.textContent)).toEqual([
-    "Descargar informe de la campaña 2026-06, versión 2 (PDF)",
+  const header = content.querySelector<HTMLElement>(".ws-page-header")!;
+  expect(within(header).getAllByRole("button").map((b) => b.textContent)).toEqual(["← Regresar"]);
+  expect(within(content).getAllByRole("button").filter((b) => !header.contains(b)).map((b) => b.textContent)).toEqual([
+    "Descargar informe de junio de 2026, versión 2 (PDF)",
     "Preguntar",
   ]);
 });

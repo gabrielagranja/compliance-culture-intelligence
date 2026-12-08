@@ -374,11 +374,20 @@
 .workspace-copilot-mark b { position: absolute; right: -4px; bottom: -2px; display: grid; place-items: center; width: 20px; height: 20px; border: 2px solid #fff; border-radius: 50%; background: #2f5114; color: #fff; font-size: .55rem; font-weight: 700; }
 .workspace-copilot-text { display: grid; text-align: left; font-size: 1.05rem; line-height: 1.15; }
 .workspace-copilot-launch .workspace-copilot-text small { font-size: .78rem; font-weight: 400; color: var(--secondary); }
-/* On phones the chip keeps only Dot, so it covers less content; the text stays as the accessible name. */
-@media (max-width: 640px) {
-  .workspace-copilot-launch { padding: .35rem; border-radius: 50%; }
-  .workspace-copilot-launch .workspace-copilot-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+/* Once the page scrolls (and always on phones) the chip keeps only Dot, so it covers less content;
+   the text stays as the accessible name. Focused elements scroll clear of it (WCAG 2.4.11). */
+html:has(.workspace-copilot-launch) { scroll-padding-bottom: 7rem; }
+.workspace-copilot-launch { transition: padding .15s ease; }
+.workspace-copilot-launch.is-compact { right: .5rem; bottom: 3.4rem; min-height: 0; padding: .3rem; border-radius: 50%; }
+.workspace-copilot-launch.is-compact .workspace-copilot-mark, .workspace-copilot-launch.is-compact .workspace-copilot-mark img { width: 40px; height: 40px; }
+.workspace-copilot-launch.is-compact .workspace-copilot-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+@media (min-width: 641px) and (hover: hover) {
+  .workspace-copilot-launch.is-compact:is(:hover, :focus-visible) { padding: .3rem 1.1rem .3rem .3rem; border-radius: 999px; }
+  .workspace-copilot-launch.is-compact:is(:hover, :focus-visible) .workspace-copilot-text { position: static; width: auto; height: auto; overflow: visible; clip-path: none; }
 }
+/* On phones every floating button covers full-width rows: the menu's «Copilot IA» opens the same assistant. */
+@media (max-width: 640px) { .workspace-copilot-launch, .workspace-copilot-drawer { display: none; } }
+@media (prefers-reduced-motion: reduce) { .workspace-copilot-launch { transition: none; } }
 @media (max-width: 900px) { .workspace-product { font-size: 1.05rem; } }
 @media (max-width: 640px) { .workspace-product { padding-left: 0; border-left: 0; } }
 .workspace-copilot-mark img { object-view-box: inset(4% 44% 28% 6%); object-position: center; }
@@ -454,6 +463,7 @@ button.ws-plot-label[aria-pressed="true"] { color: #24420f; font-weight: 800; bo
 .ws-table-details { margin-top: .6rem; font-size: .78rem; }
 .ws-table-details summary { min-height: 24px; color: var(--secondary); cursor: pointer; }
 .ws-more { padding: .9rem 1.4rem; }
+.ws-more > summary, .ws-table-details > summary { width: fit-content; }
 .ws-more > summary { min-height: 28px; font-weight: 700; cursor: pointer; }
 .ws-more[open] > summary { margin-bottom: 1rem; }
 .ws-more > section { max-width: none; padding: 0; }
@@ -467,7 +477,7 @@ button.ws-plot-label[aria-pressed="true"] { color: #24420f; font-weight: 800; bo
 .ws-stack-improvement { background: #a65846; }
 .ws-stack-strength { background: #2f5d14; }
 .ws-stack-unknown { background: #d3d7d9; }
-.ws-question > a { color: var(--green-text); font-size: .76rem; font-weight: 700; text-decoration: none; }
+.ws-question > a { justify-self: start; color: var(--green-text); font-size: .76rem; font-weight: 700; text-decoration: none; }
 .ws-question > a:hover { text-decoration: underline; }
 .ws-legend { display: flex; flex-wrap: wrap; gap: .4rem 1.2rem; margin: 1rem 0 0; color: var(--secondary); font-size: .7rem; }
 .ws-legend span { display: inline-flex; align-items: center; gap: .35rem; }
@@ -495,3 +505,58 @@ button.ws-plot-label[aria-pressed="true"] { color: #24420f; font-weight: 800; bo
   .ws-question { grid-template-columns: 2.6rem minmax(0, 1fr); gap: .3rem .6rem; }
   .ws-question > a, .ws-question > span:last-child { grid-column: 2; }
 }
+
+/* ===== Empresas, Campañas, Portal, Copilot, Equipo y Configuración: approved components (8-12-2026) ===== */
+.workspace-card .ws-table a { text-decoration: none; }
+.workspace-card .ws-table a:hover { text-decoration: underline; }
+.ws-table tr.ws-row-current > * { background: #f3f7ec; }
+.ws-status { display: inline-block; padding: .1rem .55rem; border-radius: 4px; background: #e2ebd3; color: #24420f; font-size: .74rem; font-weight: 700; }
+.ws-activity .ws-strong { margin-top: -.2rem; }
+.ws-rows { display: grid; margin: 0; padding: 0; list-style: none; }
+.ws-rows > li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .3rem 1rem; padding: .65rem 0; border-bottom: 1px solid #e6e8e1; }
+.ws-rows > li:last-child { border-bottom: 0; }
+.workspace-card .ws-rows a { color: var(--navy); font-size: .84rem; font-weight: 700; text-decoration: none; }
+.workspace-card .ws-rows a.ws-row-secondary { color: var(--green-text); font-size: .76rem; }
+.workspace-card .ws-rows a:hover { text-decoration: underline; }
+.ws-rows .ws-note { margin: 0; }
+.ws-grid-tight { margin-top: 0; }
+.workspace-card .ws-form form { grid-template-columns: minmax(0, 12rem) minmax(0, 1fr) auto; gap: .35rem 1rem; }
+.workspace-card .ws-form form input { min-height: 38px; padding: .35rem .7rem; border: 1px solid #cfd5c8; border-radius: 4px; font-size: .82rem; }
+.workspace-card .ws-form form label { color: var(--navy); font-weight: 600; }
+.workspace-card .ws-form .ws-button { background: #2f5114; }
+.workspace-card .ws-form .ws-button:hover { background: #24420f; }
+.workspace-card .ws-form > p { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; margin: 0; font-size: .82rem; }
+/* Copilot panel inside a page card (Copilot IA, Portal) */
+.workspace-copilot-conversation .portal-block h3 { margin: 0 0 .5rem; font-size: 1.05rem; }
+.workspace-copilot-conversation .portal-block .source { margin: 0 0 .9rem; color: var(--secondary); font-size: .78rem; }
+.workspace-copilot-conversation .portal-block form { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .35rem .75rem; align-items: end; }
+.workspace-copilot-conversation .portal-block form label { grid-column: 1 / -1; margin: 0; font-size: .75rem; font-weight: 600; }
+.workspace .workspace-copilot-conversation .portal-block input { width: 100%; max-width: none; min-height: 38px; margin: 0; padding: .35rem .7rem; border: 1px solid #cfd5c8; border-radius: 4px; font-size: .82rem; }
+.workspace-copilot-conversation .portal-block form button, .workspace-copilot-drawer .portal-block form button { min-height: 38px; padding: .5rem 1.2rem; border: 0; border-radius: 3px; background: #2f5114; color: #fff; font: 600 .8rem var(--font); }
+.workspace-copilot-conversation .portal-block form button:disabled, .workspace-copilot-drawer .portal-block form button:disabled { background: #8a9a7e; }
+.workspace-copilot-drawer h3 { font-size: 1.05rem; }
+/* Portal */
+.workspace-portal > .notice { justify-self: start; }
+.workspace-portal > section.workspace-card { padding: 1.4rem; }
+.workspace-portal h4 { margin: .8rem 0 .4rem; font-size: .95rem; }
+.workspace-portal h5 { margin: .8rem 0 .3rem; font-size: .8rem; }
+.workspace-portal > section.workspace-card > ul { margin: 0; padding: 0; list-style: none; }
+.workspace-portal > section.workspace-card > ul button { min-height: 38px; padding: .5rem 1rem; border: 0; border-radius: 3px; background: #2f5114; color: #fff; font: 600 .8rem var(--font); }
+@media (max-width: 640px) {
+  .workspace-card .ws-form form, .workspace-copilot-conversation .portal-block form { grid-template-columns: 1fr; }
+}
+.ws-link-button { text-align: left; }
+.workspace-card .ws-form form { grid-template-columns: minmax(0, 17rem) minmax(0, 1fr) auto; }
+.workspace-card .ws-form + .ws-note, .workspace-card > .ws-note + .ws-form { margin-top: .9rem; }
+.workspace-portal-overview .notice { margin: 1rem 0 0; font-size: .76rem; }
+.workspace-portal-overview [role="status"] { margin: .6rem 0 0; font-size: .82rem; }
+.ws-employee-home { max-width: 40rem; padding: 2rem 2.2rem; }
+.ws-employee-home h2 { margin: 0 0 .6rem; font-size: clamp(1.8rem, 3vw, 2.6rem); letter-spacing: -.02em; }
+.ws-employee-home h2::after { content: ""; display: block; width: 3.5rem; height: 4px; margin-top: .6rem; background: #4d7d20; }
+.ws-employee-home .button-primary { color: #fff; text-decoration: none; display: inline-flex; gap: .4rem; margin-top: .8rem; min-height: 44px; padding: .6rem 1.3rem; border-radius: 999px; background: #2f5114; font-size: .95rem; }
+/* Portal and plans tables follow the approved Informes table: caption kept for screen readers only */
+.workspace-portal caption, .workspace-review table caption { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.workspace .workspace-portal .portal-block { margin: 1rem 0 0; padding: 1rem 0 0; border-top: 1px solid #e6e8e1; }
+.workspace .workspace-portal section > .portal-block:first-of-type { border-top: 0; padding-top: 0; }
+.workspace-review table .link-button { padding: 0; border: 0; background: none; color: var(--green-text); font: 700 .82rem var(--font); text-decoration: none; text-align: left; cursor: pointer; }
+.workspace-review table .link-button:hover { text-decoration: underline; }

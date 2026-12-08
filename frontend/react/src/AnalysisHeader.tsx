@@ -9,7 +9,8 @@ export type AnalysisTab = "resumen" | "bloques" | "preguntas" | "areas" | "evolu
  * Page header shared by the analysis, findings, plans and reports screens (approved Figma, 8-12-2026):
  * title, "← Regresar · Espacio de trabajo", the company / campaign context bar and, for analysis, the tabs.
  */
-export default function AnalysisHeader({ title, tab }: { title: string; tab?: AnalysisTab }) {
+/** context: "campaign" shows company, campaign and status; "company" only the company; "none" no context bar. */
+export default function AnalysisHeader({ title, tab, context = "campaign" }: { title: string; tab?: AnalysisTab; context?: "campaign" | "company" | "none" }) {
   const [path, navigate] = useLocation();
   const { user, companies, company, campaigns, campaign } = useWorkspace();
   const segments = path.split("/"); // ["", "consultoria", company, campaign | section, ...]
@@ -47,7 +48,7 @@ export default function AnalysisHeader({ title, tab }: { title: string; tab?: An
         <span aria-hidden="true"> · </span>
         <Link href="/consultoria/inicio">Espacio de trabajo / {user ? firstName(user) : "demostración"}</Link>
       </p>
-      <div className="ws-context" role="group" aria-label="Contexto del análisis">
+      {context !== "none" && <div className="ws-context" role="group" aria-label={context === "company" ? "Empresa" : "Contexto del análisis"}>
         {companies.length > 0 && company && (
           <span className="ws-chip ws-chip-select">
             <label htmlFor="ws-company" className="workspace-sr-only">Empresa</label>
@@ -56,7 +57,7 @@ export default function AnalysisHeader({ title, tab }: { title: string; tab?: An
             </select>
           </span>
         )}
-        {campaign && closed.length > 0 && (
+        {context === "campaign" && campaign && closed.length > 0 && (
           <span className="ws-chip ws-chip-select">
             <label htmlFor="ws-campaign" className="workspace-sr-only">Campaña</label>
             <select id="ws-campaign" value={campaign.id} onChange={(e) => changeCampaign(e.target.value)}>
@@ -64,8 +65,8 @@ export default function AnalysisHeader({ title, tab }: { title: string; tab?: An
             </select>
           </span>
         )}
-        {campaign && <span className="ws-chip">{campaign.status === "abierta" ? "Campaña abierta" : "Campaña cerrada"}</span>}
-      </div>
+        {context === "campaign" && campaign && <span className="ws-chip">{campaign.status === "abierta" ? "Campaña abierta" : "Campaña cerrada"}</span>}
+      </div>}
       {tab && (
         <nav className="ws-tabs" aria-label="Secciones del análisis">
           {tabs.map((t) => t.href
