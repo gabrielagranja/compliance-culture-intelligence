@@ -4,6 +4,7 @@ import Portal from "./Portal";
 import Review from "./Review";
 import CopilotPanel from "./CopilotPanel";
 import WorkspaceShell from "./WorkspaceShell";
+import Login from "./Login";
 import AnalysisWorkspace from "./AnalysisWorkspace";
 import EditorialPhoto from "./EditorialPhoto";
 import dot from "../../assets/dot/dot-original.png";
@@ -306,32 +307,78 @@ function EvolutionView({ user }: { user: string }) {
   );
 }
 
-function WorkspaceHome({ user }: { user: DemoUser | null }) {
-  const companies = useLoad(user ? () => api.companies(user.id) : null, [user?.id]);
-  if (!user) return <div className="workspace-card"><h2>La cultura se construye.</h2><p>Selecciona una identidad de demostración en la cabecera para abrir su cartera. Este selector no es autenticación de producción.</p></div>;
-  return <Status load={companies}>{(list: Company[]) => list.length ? <HomeCompany user={user} company={list[0]} /> : <p role="status">Esta identidad no tiene empresas disponibles.</p>}</Status>;
+function greeting(now = new Date()) {
+  const hour = now.getHours();
+  return hour < 6 || hour >= 21 ? "Buenas noches" : hour < 14 ? "Buenos días" : "Buenas tardes";
 }
 
-function HomeCompany({ user, company }: { user: DemoUser; company: Company }) {
-  const campaigns = useLoad(user.role === "consultor" ? () => api.campaigns(user.id, company.id) : null, [user.id, company.id]);
+function WorkspaceHome({ user }: { user: DemoUser | null }) {
+  const companies = useLoad(user ? () => api.companies(user.id) : null, [user?.id]);
+  const [chosen, setChosen] = useState("");
+  if (!user) return <div className="workspace-card"><h2>La cultura se construye.</h2><p>Inicia sesión con una identidad de demostración para abrir su cartera.</p></div>;
+  return <Status load={companies}>{(list: Company[]) => {
+    if (!list.length) return <p role="status">Esta identidad no tiene empresas disponibles.</p>;
+    const company = list.find((item) => item.id === chosen) ?? list[0];
+    return <HomeCompany key={company.id} user={user} company={company} companies={list} onCompany={setChosen} />;
+  }}</Status>;
+}
+
+function Participation({ responses, headcount, percent }: { responses: number; headcount: number; percent: number }) {
+  const r = 26;
+  const length = 2 * Math.PI * r;
+  const shown = percent.toLocaleString("es-ES", { maximumFractionDigits: 0 });
+  return <div className="workspace-participation">
+    <svg viewBox="0 0 64 64" width="72" height="72" role="img" aria-label={`Participación del ${shown} %: ${responses} de ${headcount} personas`}>
+      <circle cx="32" cy="32" r={r} fill="none" stroke="#e3e8d9" strokeWidth="6" />
+      <circle cx="32" cy="32" r={r} fill="none" stroke="#4d7d20" strokeWidth="6" strokeLinecap="round" strokeDasharray={`${(percent / 100) * length} ${length}`} transform="rotate(-90 32 32)" />
+      <text x="32" y="37" textAnchor="middle" fontSize="15" fontWeight="700" fill="#14284b">{shown}%</text>
+    </svg>
+    <div><strong>Participación</strong><span>{responses} de {headcount}</span></div>
+  </div>;
+}
+
+function HomeCompany({ user, company, companies, onCompany }: { user: DemoUser; company: Company; companies: Company[]; onCompany: (id: string) => void }) {
+  const consultant = user.role === "consultor";
+  const campaigns = useLoad(consultant ? () => api.campaigns(user.id, company.id) : null, [user.id, company.id]);
   const latest = campaigns?.state === "ready" ? campaigns.data.filter((item) => item.status !== "abierta").at(-1) : undefined;
   const results = useLoad(latest ? () => api.results(user.id, company.id, latest.id) : null, [user.id, company.id, latest?.id]);
-  return <div className="workspace-stack">
+  const group = results?.state === "ready" && results.data.company.status === "published" ? results.data.company : null;
+  const name = user.label.split(",")[0];
+  return <div className="workspace-home">
     <div className="workspace-hero">
+      <EditorialPhoto slot="cartera" />
       <div className="workspace-hero-copy">
-        <p className="eyebrow">Inicio · {company.name}</p>
         <h2>La cultura se construye.</h2>
-        <p>Continúa el trabajo con los datos agregados y protegidos de tu cartera.</p>
-        <Link className="button button-primary" href="/consultoria">Explorar empresas →</Link>
+        <p>{greeting()}{name.length <= 22 ? `, ${name}` : ""}.</p>
+        <Link className="button button-primary" href={consultant ? `/consultoria/${company.id}/campanas` : `/consultoria/${company.id}/portal`}>Explorar {company.name.replace(/ \(ficticia\)$/, "")} <span aria-hidden="true">→</span></Link>
       </div>
-      <div className="workspace-hero-photo"><EditorialPhoto slot="cartera" /><img className="workspace-hero-dot" src={dot} alt="Dot, el personaje de Ethical Strategists, en la bienvenida de consultoría" width={124} height={121} /></div>
+      <img className="workspace-hero-dot" src={dot} alt="Dot, el personaje de Ethical Strategists, en la bienvenida de consultoría" width={124} height={121} />
     </div>
-    <div className="workspace-grid">
-      <div className="workspace-card"><h3>Visión operativa</h3><p>Participación, estado de campañas y resultados protegidos para {company.name}.</p></div>
-      <div className="workspace-card"><h3>Próximo paso</h3>{latest ? <Link href={`/consultoria/${company.id}/${latest.id}/revision`}>Revisar hallazgos de {latest.label.toLowerCase()} →</Link> : <Link href={`/consultoria/${company.id}/campanas`}>Gestionar campañas Pulse →</Link>}</div>
-    </div>
-    {results?.state === "ready" && results.data.company.status === "published" && <dl className="workspace-kpis"><div><dt>Participación · {latest?.label}</dt><dd>{results.data.company.participation_percent?.toLocaleString("es-ES", { maximumFractionDigits: 1 }) ?? "—"} %</dd></div><div><dt>Campañas cerradas</dt><dd>{campaigns?.state === "ready" ? campaigns.data.filter((item) => item.status !== "abierta").length : "—"}</dd></div><div><dt>Resultados</dt><dd>{results.data.company.dimensions?.filter((item) => item.status === "published").length ?? 0}<small>Dimensiones publicables</small></dd></div></dl>}
-    {results?.state === "error" && <p role="alert">{results.message}</p>}
+    <section className="workspace-overview" aria-labelledby="overview-title">
+      <div className="workspace-overview-intro">
+        <h3 id="overview-title">Visión operativa</h3>
+        <p>Participación, estado de la campaña y próximos pasos de tu empresa.</p>
+      </div>
+      <div className="workspace-overview-company">
+        <label htmlFor="home-company">Empresa</label>
+        <select id="home-company" value={company.id} onChange={(e) => onCompany(e.target.value)}>
+          {companies.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+        </select>
+      </div>
+      <div className="workspace-overview-metric">
+        {group && typeof group.responses === "number" && typeof group.headcount === "number" && typeof group.participation_percent === "number"
+          ? <Participation responses={group.responses} headcount={group.headcount} percent={group.participation_percent} />
+          : <p role="status">{!consultant ? "La participación se consulta en el portal." : results?.state === "loading" || campaigns?.state === "loading" ? "Cargando participación…" : "Sin campaña cerrada publicable."}</p>}
+        {latest && <small>{latest.label}</small>}
+      </div>
+      <ul className="workspace-overview-links">
+        {consultant ? <>
+          {latest && <li><Link href={`/consultoria/${company.id}/${latest.id}/revision`}>Revisar hallazgos <span aria-hidden="true">→</span></Link></li>}
+          <li><Link href={`/consultoria/${company.id}/campanas`}>Gestionar campañas <span aria-hidden="true">→</span></Link></li>
+        </> : <li><Link href={`/consultoria/${company.id}/portal`}>Abrir el portal <span aria-hidden="true">→</span></Link></li>}
+      </ul>
+      {results?.state === "error" && <p role="alert">{results.message}</p>}
+    </section>
   </div>;
 }
 
@@ -370,7 +417,7 @@ function TeamSettingsView({ user, users }: { user: DemoUser | null; users: DemoU
 }
 
 function SessionClosed() {
-  return <section className="workspace-session-closed"><div><p className="workspace-product">Compliance Culture Intelligence</p><h2>Has cerrado sesión.</h2><p>Vuelve a iniciar para acceder a tu espacio.</p><Link className="button button-primary" href="/consultoria/inicio">Volver a iniciar →</Link></div></section>;
+  return <section className="workspace-session-closed"><div><p className="workspace-product">Compliance Culture Intelligence</p><h2>Has cerrado sesión.</h2><p>Vuelve a iniciar sesión para acceder a tu espacio.</p><Link className="button button-primary" href="/consultoria/inicio">Iniciar sesión <span aria-hidden="true">→</span></Link></div></section>;
 }
 
 export default function Consultancy() {
@@ -385,7 +432,7 @@ export default function Consultancy() {
   if (path === "/consultoria/sesion-cerrada") return <SessionClosed />;
   return (
     <section className="consultancy-root">
-      <Status load={users}>{(list: DemoUser[]) => <WorkspaceShell users={list} user={selected} company={company} campaign={campaign} onUserChange={setUser}>
+      <Status load={users}>{(list: DemoUser[]) => !selected ? <Login users={list} onSignIn={setUser} /> : <WorkspaceShell users={list} user={selected} companies={companies?.state === "ready" ? companies.data : []} company={company} campaign={campaign} onUserChange={setUser}>
         <p className="notice">Identidad de demostración: eliges un usuario ficticio. No es un inicio de sesión ni autenticación de producción.</p>
         <Switch>
           <Route path="/consultoria/inicio"><WorkspaceHome user={selected} /></Route>

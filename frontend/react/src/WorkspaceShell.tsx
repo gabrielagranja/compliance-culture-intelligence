@@ -1,5 +1,5 @@
 import { Link, useLocation } from "wouter";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import type { Campaign, Company, DemoUser } from "./consultancyApi";
 import logo from "../../assets/logos/wordmark-positive.png";
 import CopilotPanel from "./CopilotPanel";
@@ -7,33 +7,132 @@ import CopilotPanel from "./CopilotPanel";
 type Props = {
   users: DemoUser[];
   user: DemoUser | null;
+  companies?: Company[];
   company?: Company;
   campaign?: Campaign;
   onUserChange: (id: string) => void;
   children: ReactNode;
 };
 
-export default function WorkspaceShell({ users, user, company, campaign, onUserChange, children }: Props) {
+// Line icons (24×24, stroke), decorative: every link keeps its text label.
+const paths: Record<string, string> = {
+  inicio: "M3 11.5 12 4l9 7.5M5.5 9.5V20h13V9.5M10 20v-5h4v5",
+  empresas: "M4 20V6l8-3v17M12 8h8v12M7 8h2M7 12h2M7 16h2M15 12h2M15 16h2M2 20h20",
+  campanas: "M2 12h4l2.5-6 4 13 3-9 1.5 2H22",
+  analisis: "M5 20v-6M12 20V8M19 20v-9",
+  hallazgos: "M10.5 17a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13ZM15.5 15.5 21 21",
+  planes: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18ZM8 12.5l2.7 2.7L16.5 9.5",
+  informes: "M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h6",
+  portal: "M3 4h18v12H3zM8 20h8M12 16v4",
+  copilot: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18ZM12 8v8M8 12h8",
+  equipo: "M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM2 21c0-4 3-6.5 7-6.5s7 2.5 7 6.5M16 3.5a4 4 0 0 1 0 7.5M18.5 14.5c2 .8 3.5 3 3.5 6.5",
+  configuracion: "M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM19.4 13.5l1.6 1.2-2 3.4-1.9-.7a7 7 0 0 1-2 1.2L14.8 21h-4l-.3-2.4a7 7 0 0 1-2-1.2l-2 .7-2-3.4 1.6-1.2a7 7 0 0 1 0-3L4.6 9.3l2-3.4 1.9.7a7 7 0 0 1 2-1.2L10.8 3h4l.3 2.4a7 7 0 0 1 2 1.2l1.9-.7 2 3.4-1.6 1.2a7 7 0 0 1 0 3Z",
+  pulse: "M4 4h16v12H8l-4 4zM8 9h8M8 12h5",
+  salir: "M10 4H5v16h5M15 8l4 4-4 4M19 12H9",
+  buscar: "M10.5 17a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13ZM15.5 15.5 21 21",
+  usuario: "M12 12a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9ZM4 21c0-4.5 3.5-7 8-7s8 2.5 8 7",
+};
+
+export function Icon({ name }: { name: string }) {
+  return (
+    <svg className="workspace-icon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false">
+      <path d={paths[name]} fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+/** Short name for the user menu: "Alejandro, responsable de…" → "Alejandro". */
+export const firstName = (user: DemoUser) => {
+  const head = user.label.split(",")[0];
+  return head.length <= 22 ? head : user.role === "consultor" ? "Consultoría" : user.role === "corporativo" ? "Empresa" : "Persona empleada";
+};
+
+function Search({ user, companies }: { user: DemoUser; companies: Company[] }) {
+  const [, navigate] = useLocation();
+  const [query, setQuery] = useState("");
+  const [message, setMessage] = useState("");
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    const term = query.trim().toLocaleLowerCase("es");
+    if (!term) return;
+    const match = companies.find((c) => c.name.toLocaleLowerCase("es").includes(term) || c.id.includes(term));
+    if (!match) return setMessage(`Sin resultados para «${query.trim()}» en tu cartera.`);
+    setMessage("");
+    setQuery("");
+    navigate(user.role === "consultor" ? `/consultoria/${match.id}/campanas` : `/consultoria/${match.id}/portal`);
+  };
+  return (
+    <form className="workspace-search" role="search" onSubmit={submit}>
+      <label htmlFor="workspace-search-input" className="workspace-sr-only">Buscar empresas de tu cartera</label>
+      <Icon name="buscar" />
+      <input
+        id="workspace-search-input"
+        type="search"
+        list="workspace-search-options"
+        placeholder="Buscar empresas, campañas…"
+        value={query}
+        onChange={(e) => { setQuery(e.target.value); setMessage(""); }}
+      />
+      <datalist id="workspace-search-options">{companies.map((c) => <option key={c.id} value={c.name} />)}</datalist>
+      {message && <p className="workspace-search-message" role="status">{message}</p>}
+    </form>
+  );
+}
+
+function UserMenu({ users, user, onUserChange, onSignOut }: { users: DemoUser[]; user: DemoUser; onUserChange: (id: string) => void; onSignOut: () => void }) {
+  const [open, setOpen] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const close = (event: MouseEvent | KeyboardEvent) => {
+      if (event instanceof KeyboardEvent ? event.key === "Escape" : !root.current?.contains(event.target as Node)) setOpen(false);
+    };
+    document.addEventListener("mousedown", close);
+    document.addEventListener("keydown", close);
+    return () => { document.removeEventListener("mousedown", close); document.removeEventListener("keydown", close); };
+  }, [open]);
+  return (
+    <div className="workspace-user" ref={root}>
+      <button type="button" className="workspace-user-button" aria-expanded={open} aria-controls="workspace-user-menu" onClick={() => setOpen((v) => !v)}>
+        <Icon name="usuario" /> <span>{firstName(user)}</span> <span aria-hidden="true" className="workspace-caret">▾</span>
+      </button>
+      {open && (
+        <div id="workspace-user-menu" className="workspace-user-menu">
+          <p><strong>{user.label}</strong></p>
+          <label htmlFor="demo-user">Identidad de demostración</label>
+          <select id="demo-user" value={user.id} onChange={(event) => { onUserChange(event.target.value); setOpen(false); }}>
+            {users.map((candidate) => <option key={candidate.id} value={candidate.id}>{candidate.label}</option>)}
+          </select>
+          <p className="workspace-user-note">Usuario ficticio. No es autenticación de producción.</p>
+          <button type="button" className="workspace-user-signout" onClick={onSignOut}><Icon name="salir" /> Cerrar sesión</button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+export default function WorkspaceShell({ users, user, companies = [], company, campaign, onUserChange, children }: Props) {
   const [path, navigate] = useLocation();
   const [copilotOpen, setCopilotOpen] = useState(false);
   const content = useRef<HTMLDivElement>(null);
   useEffect(() => { content.current?.focus(); setCopilotOpen(false); }, [path]);
+  const signOut = () => { onUserChange(""); navigate("/consultoria/sesion-cerrada"); };
   const companyBase = company ? `/consultoria/${company.id}` : "/consultoria";
   const campaignBase = campaign && company ? `${companyBase}/${campaign.id}` : companyBase;
   const campaignDestination = campaign ? campaignBase : `${companyBase}/campanas`;
   const items = [
-    { label: "Inicio", href: "/consultoria/inicio", match: /^\/consultoria\/inicio$/ },
-    { label: "Empresas", href: "/consultoria", match: /^\/consultoria$/ },
-    { label: "Campañas Pulse", href: `${companyBase}/campanas`, match: /\/campanas$/, consultantOnly: true },
-    { label: "Análisis", href: campaignDestination, match: /\/analisis(?:\/|$)|\/evolucion$|\/\d{4}-\d{2}$/, consultantOnly: true },
-    { label: "Hallazgos", href: campaign ? `${campaignBase}/revision` : campaignDestination, match: /\/revision$/, consultantOnly: true },
-    { label: "Planes de acción", href: campaign ? `${campaignBase}/planes` : campaignDestination, match: /\/planes$/, consultantOnly: true },
-    { label: "Informes", href: campaign ? `${campaignBase}/informes` : campaignDestination, match: /\/informes$/, consultantOnly: true },
-    { label: "Portal del cliente", href: `${companyBase}/portal`, match: /\/portal$/, employeeHidden: true },
-    { label: "Copilot IA", href: `${companyBase}/copilot`, match: /\/copilot$/, employeeHidden: true },
-    { label: "Equipo", href: "/consultoria/equipo", match: /\/equipo$/, consultantOnly: true },
-    { label: "Configuración", href: "/consultoria/configuracion", match: /\/configuracion$/, consultantOnly: true },
-    { label: "Responder el Pulse", href: "/pulse", match: /\/pulse$/, employeeOnly: true },
+    { icon: "inicio", label: "Inicio", href: "/consultoria/inicio", match: /^\/consultoria\/inicio$/ },
+    { icon: "empresas", label: "Empresas", href: "/consultoria", match: /^\/consultoria$/ },
+    { icon: "campanas", label: "Campañas Pulse", href: `${companyBase}/campanas`, match: /\/campanas$/, consultantOnly: true },
+    { icon: "analisis", label: "Análisis", href: campaignDestination, match: /\/analisis(?:\/|$)|\/evolucion$|\/\d{4}-\d{2}$/, consultantOnly: true },
+    { icon: "hallazgos", label: "Hallazgos", href: campaign ? `${campaignBase}/revision` : campaignDestination, match: /\/revision$/, consultantOnly: true },
+    { icon: "planes", label: "Planes de acción", href: campaign ? `${campaignBase}/planes` : campaignDestination, match: /\/planes$/, consultantOnly: true },
+    { icon: "informes", label: "Informes", href: campaign ? `${campaignBase}/informes` : campaignDestination, match: /\/informes$/, consultantOnly: true },
+    { icon: "portal", label: "Portal del cliente", href: `${companyBase}/portal`, match: /\/portal$/, employeeHidden: true },
+    { icon: "copilot", label: "Copilot IA", href: `${companyBase}/copilot`, match: /\/copilot$/, employeeHidden: true },
+    { icon: "equipo", label: "Equipo", href: "/consultoria/equipo", match: /\/equipo$/, consultantOnly: true },
+    { icon: "configuracion", label: "Configuración", href: "/consultoria/configuracion", match: /\/configuracion$/, consultantOnly: true },
+    { icon: "pulse", label: "Responder el Pulse", href: "/pulse", match: /\/pulse$/, employeeOnly: true },
   ];
   return (
     <div className="workspace">
@@ -42,33 +141,27 @@ export default function WorkspaceShell({ users, user, company, campaign, onUserC
           <img src={logo} alt="Ethical Strategists" />
         </Link>
         <span className="workspace-product">Compliance Culture Intelligence</span>
-        <span className="workspace-environment">Entorno de demostración</span>
-        <label className="workspace-user" htmlFor="demo-user">
-          <span>Identidad de demostración</span>
-          <select id="demo-user" value={user?.id ?? ""} onChange={(event) => onUserChange(event.target.value)}>
-            <option value="">Selecciona un usuario ficticio</option>
-            {users.map((candidate) => <option key={candidate.id} value={candidate.id}>{candidate.label}</option>)}
-          </select>
-        </label>
+        {user && <Search user={user} companies={companies} />}
+        {user && <UserMenu users={users} user={user} onUserChange={onUserChange} onSignOut={signOut} />}
       </header>
       <nav className="workspace-sidebar" aria-label="Navegación de consultoría">
         {items.filter((item) => (!('consultantOnly' in item) || user?.role === "consultor") && (!('employeeOnly' in item) || user?.role === "empleado") && (!('employeeHidden' in item) || user?.role !== "empleado")).map((item) => (
           <Link key={item.label} href={item.href} aria-current={item.match.test(path) ? "page" : undefined}>
-            {item.label}
+            <Icon name={item.icon} /> {item.label}
           </Link>
         ))}
-        <button type="button" className="workspace-signout" onClick={() => { onUserChange(""); navigate("/consultoria/sesion-cerrada"); }}>
-          Cerrar sesión de demostración
+        <button type="button" className="workspace-signout" onClick={signOut}>
+          <Icon name="salir" /> Cerrar sesión
         </button>
       </nav>
       <div className="workspace-content" ref={content} tabIndex={-1} aria-label="Contenido de consultoría"><h1 className="workspace-sr-only">Espacio de consultoría</h1>{children}</div>
       {user && company && !/\/analisis(?:\/|$)|\/evolucion$|\/revision$|\/planes$|\/informes$|\/portal$|\/copilot$|\/\d{4}-\d{2}$/.test(path) && <>
-        <button type="button" className="workspace-copilot-launch" aria-expanded={copilotOpen} aria-controls="workspace-copilot" onClick={() => setCopilotOpen((value) => !value)}><span aria-hidden="true" className="workspace-copilot-mark">✦</span> Copilot IA <small>En evaluación</small></button>
+        <button type="button" className="workspace-copilot-launch" aria-expanded={copilotOpen} aria-controls="workspace-copilot" onClick={() => setCopilotOpen((value) => !value)}><span aria-hidden="true" className="workspace-copilot-mark">✦</span> <span className="workspace-copilot-text">Copilot IA <small>En evaluación</small></span></button>
         {copilotOpen && <aside id="workspace-copilot" className="workspace-copilot-drawer" aria-label="Copilot IA"><button type="button" className="workspace-copilot-close" onClick={() => setCopilotOpen(false)}>Cerrar panel</button><CopilotPanel user={user.id} company={company.id} audience={user.role === "consultor" ? "consultora" : "empresa"} /></aside>}
       </>}
       <footer className="workspace-footer">
         <span>Ayuda · Metodología · Privacidad · Accesibilidad</span>
-        <span>© Ethical Strategists · Datos sintéticos bajo revisión</span>
+        <span>© Ethical Strategists. Todos los derechos reservados.</span>
         <span className="workspace-environment">Datos sintéticos · Demostración</span>
       </footer>
     </div>

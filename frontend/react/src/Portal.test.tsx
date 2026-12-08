@@ -5,6 +5,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import App from "./App";
+import { signIn } from "./testAuth";
 
 const users = [
   { id: "corporativo", label: "Usuario corporativo de prueba", role: "corporativo" },
@@ -92,7 +93,7 @@ afterEach(() => {
 test("la empresa consulta en solo lectura lo publicado: resultados, evolución, conclusiones y planes", async () => {
   const user = userEvent.setup();
   render(<App />);
-  await user.selectOptions(await screen.findByLabelText("Identidad de demostración"), "corporativo");
+  await signIn(user, "corporativo");
   await user.click(await screen.findByRole("link", { name: "Portal corporativo" }));
   expect(await screen.findByRole("heading", { name: "Portal de Empresa de prueba" })).toBeTruthy();
   expect(screen.getByText(/Solo lectura/)).toBeTruthy();
@@ -109,8 +110,8 @@ test("la empresa consulta en solo lectura lo publicado: resultados, evolución, 
   // No live data and no write controls.
   expect(calls.some((c) => c.url.includes("/results") || c.url.includes("/campaigns"))).toBe(false);
   // The portal only offers an approved download and the copilot; the shared shell can also end the demo session.
-  expect(screen.getAllByRole("button").map((b) => b.textContent)).toEqual([
-    "Cerrar sesión de demostración",
+  const content = document.querySelector<HTMLElement>(".workspace-content")!;
+  expect(within(content).getAllByRole("button").map((b) => b.textContent)).toEqual([
     "Descargar informe de la campaña 2026-06, versión 2 (PDF)",
     "Preguntar",
   ]);
@@ -119,7 +120,7 @@ test("la empresa consulta en solo lectura lo publicado: resultados, evolución, 
 test("la consultora ve la vista previa del portal tal como la verá la empresa", async () => {
   const user = userEvent.setup();
   render(<App />);
-  await user.selectOptions(await screen.findByLabelText("Identidad de demostración"), "consultora");
+  await signIn(user, "consultora");
   await user.click(await screen.findByRole("link", { name: "Vista previa del portal corporativo" }));
   expect(await screen.findByText(/Vista previa de la consultora/)).toBeTruthy();
 });

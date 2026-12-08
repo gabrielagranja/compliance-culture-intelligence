@@ -6,6 +6,7 @@ import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import App from "./App";
 import results from "./fixtures/campaign-results.json";
+import { signIn } from "./testAuth";
 
 const users = [
   { id: "consultora", label: "Consultora de prueba", role: "consultor" },
@@ -43,7 +44,7 @@ test("la consultora navega de su cartera a los resultados de una campaña servid
   const user = userEvent.setup();
   render(<App />);
   expect(await screen.findByText(/no es un inicio de sesión/i)).toBeTruthy();
-  await user.selectOptions(await screen.findByLabelText("Identidad de demostración"), "consultora");
+  await signIn(user, "consultora");
   await user.click(await screen.findByRole("link", { name: "Campaña de enero de 2026" }));
   expect(location.hash).toBe("#/consultoria/empresa-fixture/2026-01");
   expect(await screen.findByRole("heading", { name: "Campaña de enero de 2026" })).toBeTruthy();
@@ -60,7 +61,7 @@ test("la consultora navega de su cartera a los resultados de una campaña servid
 test("una identidad sin acceso no ve datos y la denegación del servidor se muestra", async () => {
   const user = userEvent.setup();
   render(<App />);
-  await user.selectOptions(await screen.findByLabelText("Identidad de demostración"), "empleado");
+  await signIn(user, "empleado");
   expect((await screen.findByRole("status")).textContent).toContain("no tiene acceso a datos de ninguna empresa");
   location.hash = "#/consultoria/empresa-fixture/2026-01";
   expect((await screen.findByRole("alert")).textContent).toContain("no pertenece a tu empresa");
@@ -70,10 +71,10 @@ test("una identidad sin acceso no ve datos y la denegación del servidor se mues
 test("al cambiar de identidad se retiran los datos de la cartera anterior", async () => {
   const user = userEvent.setup();
   render(<App />);
-  const identity = await screen.findByLabelText("Identidad de demostración");
-  await user.selectOptions(identity, "consultora");
+  await signIn(user, "consultora");
   expect((await screen.findAllByText("Empresa de prueba")).length).toBeGreaterThan(0);
-  await user.selectOptions(identity, "empleado");
+  await user.click(document.querySelector<HTMLButtonElement>(".workspace-user-button")!);
+  await user.selectOptions(screen.getByLabelText("Identidad de demostración"), "empleado");
   expect(screen.queryAllByText("Empresa de prueba")).toHaveLength(0);
   expect((await screen.findByRole("status")).textContent).toContain("no tiene acceso a datos de ninguna empresa");
 });
@@ -89,7 +90,7 @@ test("si la API no responde se indica cómo arrancarla", async () => {
 test("la ruta de evolución carga la comparación desde la API y no la confunde con una campaña", async () => {
   const user = userEvent.setup();
   render(<App />);
-  await user.selectOptions(await screen.findByLabelText("Identidad de demostración"), "consultora");
+  await signIn(user, "consultora");
   location.hash = "#/consultoria/empresa-fixture/evolucion";
   expect((await screen.findByText("Comparación de prueba (fixture).")).textContent).toBeTruthy();
   expect(calls.some((c) => c.url.endsWith("/evolution") && c.user === "consultora")).toBe(true);
@@ -99,7 +100,7 @@ test("la ruta de evolución carga la comparación desde la API y no la confunde 
 test("Alejandro analiza la campaña con el copiloto contextual al lado (8.1)", async () => {
   const user = userEvent.setup();
   render(<App />);
-  await user.selectOptions(await screen.findByLabelText("Identidad de demostración"), "consultora");
+  await signIn(user, "consultora");
   await user.click(await screen.findByRole("link", { name: "Campaña de enero de 2026" }));
   const aside = await screen.findByRole("complementary", { name: "Copiloto durante el análisis" });
   expect(await screen.findByRole("link", { name: /Revisión de hallazgos · enero de 2026/ })).toBeTruthy();
@@ -122,7 +123,7 @@ test("la bienvenida solo muestra el logotipo y Dot; ninguna foto en el inicio (8
 test("la experiencia de Alejandro separa Inicio de Empresas y mantiene la identidad de demostración", async () => {
   const user = userEvent.setup();
   render(<App />);
-  await user.selectOptions(await screen.findByLabelText("Identidad de demostración"), "consultora");
+  await signIn(user, "consultora");
   await user.click(screen.getByRole("link", { name: "Inicio" }));
   expect(await screen.findByRole("heading", { name: "La cultura se construye." })).toBeTruthy();
   const photo = screen.getByRole("img", { name: /caminan por la terraza/ });
@@ -139,7 +140,7 @@ test("la experiencia de Alejandro separa Inicio de Empresas y mantiene la identi
 test("las pestañas del análisis mantienen los grupos protegidos fuera de la tabla y permiten cerrar la demo", async () => {
   const user = userEvent.setup();
   render(<App />);
-  await user.selectOptions(await screen.findByLabelText("Identidad de demostración"), "consultora");
+  await signIn(user, "consultora");
   await user.click(await screen.findByRole("link", { name: "Campaña de enero de 2026" }));
   await user.click(await screen.findByRole("link", { name: "Áreas" }));
   expect(location.hash).toBe("#/consultoria/empresa-fixture/2026-01/analisis/areas");
@@ -147,10 +148,11 @@ test("las pestañas del análisis mantienen los grupos protegidos fuera de la ta
   const protectedRow = screen.getByRole("row", { name: /Área de prueba B/i });
   expect(protectedRow.textContent).toContain("Protegido");
   expect(protectedRow.textContent).not.toMatch(/\b4\b/);
-  await user.click(screen.getByRole("button", { name: "Cerrar sesión de demostración" }));
+  await user.click(screen.getByRole("button", { name: "Cerrar sesión" }));
   expect(location.hash).toBe("#/consultoria/sesion-cerrada");
   expect(screen.getByRole("heading", { name: "Has cerrado sesión." })).toBeTruthy();
-  await user.click(screen.getByRole("link", { name: /Volver a iniciar/ }));
+  await user.click(screen.getByRole("link", { name: /Iniciar sesión/ }));
+  expect(screen.getByRole("heading", { level: 1, name: "Inicia sesión." })).toBeTruthy();
   expect((screen.getByLabelText("Identidad de demostración") as HTMLSelectElement).value).toBe("");
   expect(screen.queryByRole("heading", { name: "Cartera de empresas" })).toBeNull();
 });
@@ -158,7 +160,7 @@ test("las pestañas del análisis mantienen los grupos protegidos fuera de la ta
 test("las preguntas enlazan con un detalle que usa únicamente los agregados publicados", async () => {
   const user = userEvent.setup();
   render(<App />);
-  await user.selectOptions(await screen.findByLabelText("Identidad de demostración"), "consultora");
+  await signIn(user, "consultora");
   await user.click(await screen.findByRole("link", { name: "Campaña de enero de 2026" }));
   await user.click(await screen.findByRole("link", { name: "12 preguntas" }));
   expect(await screen.findByRole("heading", { name: "Distribución de respuestas" })).toBeTruthy();
@@ -166,4 +168,31 @@ test("las preguntas enlazan con un detalle que usa únicamente los agregados pub
   expect(location.hash).toBe("#/consultoria/empresa-fixture/2026-01/analisis/pregunta/P01");
   expect(await screen.findByRole("heading", { name: "Pregunta P01 / Claridad" })).toBeTruthy();
   expect(screen.getByText(/no publica los cinco porcentajes individuales/)).toBeTruthy();
+});
+
+test("el acceso exige elegir una identidad y explica qué permite cada rol", async () => {
+  const user = userEvent.setup();
+  render(<App />);
+  expect(await screen.findByRole("heading", { level: 1, name: "Inicia sesión." })).toBeTruthy();
+  expect(screen.queryByLabelText(/contraseña/i)).toBeNull(); // no fake password: the API has no real authentication yet
+  await user.click(screen.getByRole("button", { name: /Acceder/ }));
+  expect((await screen.findByRole("alert")).textContent).toBe("Selecciona una identidad para continuar.");
+  expect(screen.getByLabelText("Identidad de demostración").getAttribute("aria-invalid")).toBe("true");
+  await user.selectOptions(screen.getByLabelText("Identidad de demostración"), "empleado");
+  expect(screen.getByText(/Responder el Pulse de forma anónima/)).toBeTruthy();
+  expect(calls.some((c) => c.url !== "/api/v1/demo-users")).toBe(false); // nothing loads before signing in
+});
+
+test("Inicio muestra la participación real de la última campaña y el buscador abre la empresa", async () => {
+  location.hash = "#/consultoria/inicio";
+  const user = userEvent.setup();
+  render(<App />);
+  await signIn(user, "consultora");
+  expect(await screen.findByRole("heading", { name: "La cultura se construye." })).toBeTruthy();
+  expect((await screen.findByRole("img", { name: /^Participación del \d+ %: \d+ de \d+ personas$/ }))).toBeTruthy();
+  await user.type(screen.getByLabelText("Buscar empresas de tu cartera"), "inexistente{Enter}");
+  expect(screen.getByText("Sin resultados para «inexistente» en tu cartera.")).toBeTruthy();
+  await user.clear(screen.getByLabelText("Buscar empresas de tu cartera"));
+  await user.type(screen.getByLabelText("Buscar empresas de tu cartera"), "prueba{Enter}");
+  expect(location.hash).toBe("#/consultoria/empresa-fixture/campanas");
 });

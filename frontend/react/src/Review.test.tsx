@@ -5,6 +5,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import App from "./App";
+import { signIn } from "./testAuth";
 
 const users = [
   { id: "consultora", label: "Consultora colaboradora", role: "consultor" },
@@ -83,7 +84,7 @@ afterEach(() => {
 async function open(identity: string) {
   const user = userEvent.setup();
   render(<App />);
-  await user.selectOptions(await screen.findByLabelText("Identidad de demostración"), identity);
+  await signIn(user, identity);
   await user.click(await screen.findByRole("button", { name: "Viabilidad en descenso" }));
   await screen.findByRole("heading", { name: "Viabilidad en descenso" });
   return user;
@@ -143,7 +144,7 @@ test("la ruta de Informes separa el flujo de PDF de la revisión de hallazgos", 
   location.hash = "#/consultoria/empresa-fixture/2026-11/informes";
   const user = userEvent.setup();
   render(<App />);
-  await user.selectOptions(await screen.findByLabelText("Identidad de demostración"), "alejandro");
+  await signIn(user, "alejandro");
   expect(await screen.findByRole("heading", { name: "Informes" })).toBeTruthy();
   expect(await screen.findByRole("button", { name: "Descargar versión 1" })).toBeTruthy();
   expect(screen.queryByRole("button", { name: "Importar propuestas del motor" })).toBeNull();
