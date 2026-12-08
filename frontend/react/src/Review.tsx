@@ -3,6 +3,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Link } from "wouter";
 import AnalysisHeader from "./AnalysisHeader";
+import ResultsPublication from "./ResultsPublication";
 import { useWorkspace } from "./workspaceContext";
 import {
   ApiError,
@@ -13,6 +14,7 @@ import {
   type ReportVersion,
   type ActionPlan,
   type InsightDetail,
+  type InsightEdit,
   type InsightSummary,
   type LlmRun,
   type Me,
@@ -124,8 +126,11 @@ function NewAction({ me, company, insight, onDone }: { me: Me; company: string; 
   const soon = new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10);
   const [form, setForm] = useState({ recommendation: 0, title: "", owner: "", priority: "media", due_date: soon });
   const { message, busy, run } = useAction(onDone);
-  if (insight.status !== "aprobado" || !insight.content.recommendations.length) {
-    return <p>Las acciones se planifican desde las recomendaciones de un hallazgo aprobado.</p>;
+  if (insight.status !== "aprobado") {
+    return <p>Las acciones se planifican desde las recomendaciones de un hallazgo aprobado. Aprueba la versión vigente para crearlas.</p>;
+  }
+  if (!insight.content.recommendations.length) {
+    return <p>Este hallazgo aprobado no tiene recomendaciones. Añádelas con «Editar hallazgo y recomendaciones» y aprueba la nueva versión.</p>;
   }
   return (
     <form
@@ -173,6 +178,124 @@ function NewAction({ me, company, insight, onDone }: { me: Me; company: string; 
   );
 }
 
+// One editable list (limitations, recommendations): a field per item, so each one has its own label.
+function ListField({ legend, item, values, onChange }: { legend: string; item: string; values: string[]; onChange: (next: string[]) => void }) {
+  return (
+    <fieldset className="ws-list-field">
+      <legend>{legend}</legend>
+      {values.length === 0 && <p className="ws-note">Ninguna todavía.</p>}
+      {values.map((value, i) => (
+        <div key={i} className="ws-list-item">
+          <label>
+            {item} {i + 1}
+            <textarea rows={2} value={value} onChange={(e) => onChange(values.map((v, j) => (j === i ? e.target.value : v)))} />
+          </label>
+          <button type="button" className="ws-link-button" onClick={() => onChange(values.filter((_, j) => j !== i))}>
+            Quitar {item.toLowerCase()} {i + 1}
+          </button>
+        </div>
+      ))}
+      <button type="button" className="ws-link-button" onClick={() => onChange([...values, ""])}>
+        Añadir {item.toLowerCase()} <span aria-hidden="true">+</span>
+      </button>
+    </fieldset>
+  );
+}
+
+const clean = (list: string[]) => list.map((v) => v.trim()).filter(Boolean);
+const same = (a: string[], b: string[]) => a.length === b.length && a.every((v, i) => v === b[i]);
+
+// Edits through the existing versions endpoint: only changed fields are sent, the evidence is kept,
+// and the server verifies the new version and sends an approved insight back to review.
+function InsightEditor({ me, company, insight, notice, onSaved }: { me: Me; company: string; insight: InsightDetail; notice: string; onSaved: (text: string) => void }) {
+  const approver = me.permissions.includes("aprobar");
+  const saved = `Versión ${insight.current_version + 1} guardada y en revisión. ${approver ? `Apruébala con «Aprobar versión ${insight.current_version + 1}» para crear acciones.` : "Alejandro debe aprobarla antes de crear acciones."}`;
+  const original = insight.content;
+  const initial = {
+    title: original.title,
+    observation: original.observation,
+    limitations: original.limitations,
+    recommendations: original.recommendations.map((r) => r.text),
+  };
+  const [open, setOpen] = useState(false);
+  const [form, setForm] = useState(initial);
+  const [note, setNote] = useState("");
+  const { message, busy, run } = useAction(() => onSaved(saved));
+  const changes: Omit<InsightEdit, "base_version" | "note"> = {};
+  if (form.title.trim() !== original.title) changes.title = form.title.trim();
+  if (form.observation.trim() !== original.observation) changes.observation = form.observation.trim();
+  if (!same(clean(form.limitations), original.limitations)) changes.limitations = clean(form.limitations);
+  if (!same(clean(form.recommendations), initial.recommendations)) changes.recommendations = clean(form.recommendations);
+  const changed = Object.keys(changes).length > 0;
+  const kept = new Set(clean(form.recommendations));
+  const orphaned = insight.actions.filter((a) => !kept.has(a.recommendation));
+  if (insight.status === "descartado") return null;
+  return (
+    <section className="ws-editor" aria-labelledby={`edit-${insight.id}`}>
+      <h4 id={`edit-${insight.id}`}>Edición del hallazgo</h4>
+      {!open ? (
+        <>
+          {original.recommendations.length === 0 && (
+            <p className="ws-note">Este hallazgo no tiene recomendaciones: añádelas para poder planificar acciones.</p>
+          )}
+          {notice && <p role="status">{notice}</p>}
+          <button type="button" className="ws-button" aria-expanded={false} onClick={() => setOpen(true)}>
+            Editar hallazgo y recomendaciones
+          </button>
+        </>
+      ) : (
+        <form
+          className="ws-form"
+          onSubmit={(e: FormEvent) => {
+            e.preventDefault();
+            void run(
+              () => review.edit(me.id, company, insight.id, { base_version: insight.current_version, note: note.trim(), ...changes }),
+              saved,
+            );
+          }}
+        >
+          <p className="ws-note" role="note">
+            Guardar crea la versión {insight.current_version + 1}; las evidencias verificadas se conservan y no se pueden quitar.
+            {insight.status === "aprobado"
+              ? " El hallazgo vuelve a revisión: hay que aprobarlo de nuevo antes de crear acciones o publicarlo."
+              : " Para crear acciones, la versión nueva debe aprobarse."}
+          </p>
+          <label>
+            Título
+            <input required value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} />
+          </label>
+          <label>
+            Observación
+            <textarea required rows={4} value={form.observation} onChange={(e) => setForm({ ...form, observation: e.target.value })} />
+          </label>
+          <ListField legend="Limitaciones" item="Limitación" values={form.limitations} onChange={(limitations) => setForm({ ...form, limitations })} />
+          <ListField legend="Recomendaciones" item="Recomendación" values={form.recommendations} onChange={(recommendations) => setForm({ ...form, recommendations })} />
+          {orphaned.length > 0 && (
+            <p className="ws-note" role="note">
+              {orphaned.length === 1 ? "La acción" : "Las acciones"} {orphaned.map((a) => `«${a.title}»`).join(", ")}{" "}
+              {orphaned.length === 1 ? "quedará marcada" : "quedarán marcadas"} como vinculada{orphaned.length === 1 ? "" : "s"} a una recomendación que ya no está en la versión vigente.
+            </p>
+          )}
+          <label>
+            Motivo del cambio (opcional)
+            <input value={note} onChange={(e) => setNote(e.target.value)} />
+          </label>
+          <div className="ws-buttons">
+            <button className="ws-button" disabled={busy || !changed}>
+              Guardar versión {insight.current_version + 1}
+            </button>
+            <button type="button" className="ws-link-button" disabled={busy} onClick={() => { setForm(initial); setNote(""); setOpen(false); }}>
+              Cancelar
+            </button>
+          </div>
+          {!changed && <p className="ws-note">Todavía no hay cambios que guardar.</p>}
+          <Feedback message={message} />
+        </form>
+      )}
+    </section>
+  );
+}
+
 function InsightPanel({ me, company, id, onChanged, focusPlan = false }: { me: Me; company: string; id: number; onChanged: () => void; focusPlan?: boolean }) {
   const [insight, setInsight] = useState<InsightDetail | null>(null);
   const [error, setError] = useState("");
@@ -186,6 +309,7 @@ function InsightPanel({ me, company, id, onChanged, focusPlan = false }: { me: M
   const [note, setNote] = useState("");
   const [comment, setComment] = useState("");
   const [llm, setLlm] = useState<LlmRun | null>(null);
+  const [editNotice, setEditNotice] = useState("");
   useEffect(() => {
     let active = true;
     review.detail(me.id, company, id).then(
@@ -226,6 +350,17 @@ function InsightPanel({ me, company, id, onChanged, focusPlan = false }: { me: M
         ))}
       </ul>
       <p className="source">{insight.content.evidence.length === 1 ? "1 evidencia verificada" : `${insight.content.evidence.length} evidencias verificadas`}</p>
+      <InsightEditor
+        key={insight.current_version}
+        me={me}
+        company={company}
+        insight={insight}
+        notice={editNotice}
+        onSaved={(text) => {
+          setEditNotice(text);
+          reload();
+        }}
+      />
 
       {focusPlan && <><h4>Nueva acción vinculada al hallazgo aprobado</h4><NewAction me={me} company={company} insight={insight} onDone={reload} /></>}
 
@@ -392,6 +527,7 @@ function CampaignReport({ me, company, campaign }: { me: Me; company: string; ca
           </div>
         )}
       </section>
+      <ResultsPublication me={me} company={company} campaign={campaign} campaignLabel={campaignName(campaign)} />
       <section className="workspace-card" aria-labelledby="prepare-title">
         <h3 id="prepare-title">Preparar informe ejecutivo</h3>
         <p className="ws-strong">Contenido publicado · resultados · hallazgos · recomendaciones</p>
@@ -446,7 +582,7 @@ export default function Review({ user, company, campaign, mode = "hallazgos" }: 
       {mode === "hallazgos" && <button className="workspace-review-import" disabled={busy} onClick={() => run(() => review.import(user, company, campaign), "Propuestas importadas.")}>Importar propuestas del motor</button>}
       <Feedback message={message} />
       {mode === "hallazgos" && (items.length === 0 ? <p role="status">Todavía no hay hallazgos en revisión para esta campaña.</p> : <div className="workspace-review-grid"><div className="workspace-card"><h3>Hallazgos · cola de revisión</h3><div className="workspace-review-list">{items.map((item) => <button key={item.id} type="button" aria-pressed={selectedId === item.id} onClick={() => setSelected(item.id)}><strong>{item.title}</strong><small>{label(item.status)} · {originLabels[item.origin]} · {item.published_version ? `Publicada v${item.published_version}` : "Sin publicar"}</small></button>)}</div></div><div className="workspace-card workspace-review-detail" aria-label="Detalle del hallazgo seleccionado">{selectedId !== null && <InsightPanel key={selectedId} me={me} company={company} id={selectedId} onChanged={refresh} />}</div></div>)}
-      {mode === "planes" && <><div className="workspace-card table-scroll" tabIndex={0} role="region" aria-label="Seguimiento de intervenciones"><h3>Seguimiento de intervenciones</h3>{planError ? <p role="alert">{planError}</p> : planRows === null ? <p role="status">Cargando planes…</p> : planRows.length === 0 ? <><p role="status">Todavía no hay acciones vinculadas a hallazgos aprobados.</p><p><Link href={`/consultoria/${company}/${campaign}/revision`}>Revisar y aprobar hallazgos <span aria-hidden="true">→</span></Link></p></> : <table><caption>Acciones del plan</caption><thead><tr><th scope="col">Acción</th><th scope="col">Hallazgo</th><th scope="col">Responsable</th><th scope="col">Prioridad</th><th scope="col">Plazo</th><th scope="col">Estado</th></tr></thead><tbody>{planRows.map((action) => <tr key={action.id}><th scope="row"><button type="button" className="link-button" onClick={() => setSelected(action.insight_id)}>{action.title}</button></th><td>{items.find((item) => item.id === action.insight_id)?.title ?? "Hallazgo aprobado"}</td><td>{action.owner}</td><td>{action.priority}</td><td>{new Date(`${action.due_date}T00:00:00`).toLocaleDateString("es-ES")}</td><td>{label(action.status)}</td></tr>)}</tbody></table>}</div><div className="workspace-card workspace-review-detail"><h3>Nueva acción vinculada a hallazgo aprobado</h3>{selectedId !== null ? <InsightPanel key={selectedId} me={me} company={company} id={selectedId} onChanged={refresh} focusPlan /> : <><p role="status">Las acciones se crean desde un hallazgo aprobado.</p><p><Link href={`/consultoria/${company}/${campaign}/revision`}>Ir a la revisión de hallazgos <span aria-hidden="true">→</span></Link></p></>}</div></>}
+      {mode === "planes" && <><div className="workspace-card table-scroll" tabIndex={0} role="region" aria-label="Seguimiento de intervenciones"><h3>Seguimiento de intervenciones</h3>{planError ? <p role="alert">{planError}</p> : planRows === null ? <p role="status">Cargando planes…</p> : planRows.length === 0 ? <><p role="status">Todavía no hay acciones vinculadas a hallazgos aprobados.</p><p><Link href={`/consultoria/${company}/${campaign}/revision`}>Revisar y aprobar hallazgos <span aria-hidden="true">→</span></Link></p></> : <table><caption>Acciones del plan</caption><thead><tr><th scope="col">Acción</th><th scope="col">Hallazgo</th><th scope="col">Responsable</th><th scope="col">Prioridad</th><th scope="col">Plazo</th><th scope="col">Estado</th></tr></thead><tbody>{planRows.map((action) => <tr key={action.id}><th scope="row"><button type="button" className="link-button" onClick={() => setSelected(action.insight_id)}>{action.title}</button></th><td>{items.find((item) => item.id === action.insight_id)?.title ?? "Hallazgo aprobado"}</td><td>{action.owner}</td><td>{action.priority}</td><td>{new Date(`${action.due_date}T00:00:00`).toLocaleDateString("es-ES")}</td><td>{label(action.status)}</td></tr>)}</tbody></table>}</div><div className="workspace-card workspace-review-detail"><h3>Nueva acción vinculada a hallazgo aprobado</h3>{selectedId !== null ? <InsightPanel key={selectedId} me={me} company={company} id={selectedId} onChanged={() => { setSelected(selectedId); refresh(); }} focusPlan /> : <><p role="status">Las acciones se crean desde un hallazgo aprobado.</p><p><Link href={`/consultoria/${company}/${campaign}/revision`}>Ir a la revisión de hallazgos <span aria-hidden="true">→</span></Link></p></>}</div></>}
       {mode === "informes" && <CampaignReport me={me} company={company} campaign={campaign} />}
     </div>
   );

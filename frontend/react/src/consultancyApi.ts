@@ -213,6 +213,14 @@ export type InsightDetail = InsightSummary & {
   comments: { id: number; author: string; created_at: string; text: string }[];
   actions: ActionPlan[];
 };
+export type InsightEdit = {
+  base_version: number;
+  note: string;
+  title?: string;
+  observation?: string;
+  limitations?: string[];
+  recommendations?: string[];
+};
 export type LlmRun = {
   mode: "llm" | "determinista";
   reason: string;
@@ -231,6 +239,9 @@ export const review = {
   detail: (user: string, c: string, id: number) => apiGet<InsightDetail>(`${company(c)}/insights/${id}`, user),
   status: (user: string, c: string, id: number, body: { status: string; base_version: number; note: string }) =>
     apiPost(`${company(c)}/insights/${id}/status`, user, body),
+  // New version of the insight (existing contract): only the fields sent change; evidence is kept.
+  edit: (user: string, c: string, id: number, body: InsightEdit) =>
+    apiPost<InsightDetail>(`${company(c)}/insights/${id}/versions`, user, body),
   comment: (user: string, c: string, id: number, text: string) =>
     apiPost(`${company(c)}/insights/${id}/comments`, user, { text }),
   approve: (user: string, c: string, id: number, version: number) =>
@@ -249,6 +260,15 @@ export const review = {
   approveAction: (user: string, c: string, action: number, revision: number) =>
     apiPost(`${company(c)}/actions/${action}/approve`, user, { revision }),
   publishAction: (user: string, c: string, action: number) => apiPost(`${company(c)}/actions/${action}/publish`, user),
+  // Results for the portal (existing contract): the server cuts the snapshot from the protected outputs.
+  publishResults: (
+    user: string,
+    c: string,
+    k: string,
+    body: { dimensions: string[]; include_areas: boolean; include_evolution: boolean; note: string },
+  ) => apiPost<PortalResults & { publication_id: number }>(`${company(c)}/campaigns/${encodeURIComponent(k)}/results-publications`, user, body),
+  withdrawResults: (user: string, c: string, k: string) =>
+    apiPost(`${company(c)}/campaigns/${encodeURIComponent(k)}/results-publications/withdraw`, user),
   reports: (user: string, c: string) => apiGet<ReportVersion[]>(`${company(c)}/reports`, user),
   createReport: (user: string, c: string, k: string) =>
     apiPost<{ version: number }>(`${company(c)}/campaigns/${encodeURIComponent(k)}/reports`, user),

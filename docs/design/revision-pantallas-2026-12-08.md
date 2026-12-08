@@ -61,3 +61,28 @@ Se probó en un entorno aislado: API en el puerto 8790 sobre una copia de la bas
    - la distribución de las cinco opciones (requiere un cambio de API);
    - el modo oscuro;
    - la ratificación de Dot en el botón del Copilot por parte de Ethical Strategists.
+
+## Resolución de los bloqueos 1, 2 y 4 (8-12-2026, rama `feat/ui-edit-and-publish-results`)
+
+Sin cambios de API, contratos, umbrales ni reglas de privacidad.
+
+1. **Edición del hallazgo** (Hallazgos y Planes): «Editar hallazgo y recomendaciones» edita el título, la observación, las limitaciones y las recomendaciones.
+   - Crea una versión nueva con `POST …/insights/{id}/versions`.
+   - Solo se envían los campos cambiados; las evidencias no se envían, de modo que no se pueden quitar.
+   - Un hallazgo aprobado vuelve a revisión y hay que aprobarlo de nuevo.
+   - Avisa si una acción queda vinculada a una recomendación retirada.
+   - Puede editar la consultora colaboradora; solo Alejandro aprueba.
+   - Recorrido real verificado: propuesta del motor sin recomendaciones → recomendación añadida → aprobación de la versión 2 → acción creada y aprobada → aparece en Planes.
+2. **Publicación de resultados en el Portal** (Informes y publicación): solo la ve quien tiene permiso de publicar, porque es una decisión explícita de Alejandro.
+   - No hay nada preseleccionado: Alejandro elige las dimensiones y si incluye áreas y evolución.
+   - Antes de publicar ve un resumen («Confirma lo que verá la empresa») con las áreas protegidas, que aparecen solo como «protegida».
+   - Publica con `POST …/results-publications` y puede retirar la publicación.
+   - El servidor recorta la instantánea a partir de las salidas protegidas, con el umbral de 5 y la supresión complementaria, y deniega la publicación a quien no tiene permiso.
+   - Si los resultados de la empresa están protegidos (por ejemplo, una campaña con 1 respuesta), no ofrece publicar.
+   - La consultora colaboradora solo ve el estado de la publicación.
+   - Verificado en navegador: la empresa ve en su portal las dimensiones publicadas. axe no encuentra incidencias en la selección ni en el resumen.
+3. **Texto final del Pulse:**
+   - tras un envío real: «Respuesta enviada · Gracias por tu respuesta»;
+   - en la prueba local: «Prueba completada · Gracias por probar el Pulse».
+
+**Capturas aprobadas de Empresas, Campañas, Portal, Copilot, Equipo y Configuración:** no llegaron con el mensaje del 8-12 y no están en disco (las capturas de las 12:43 son de Análisis e Informes). La comparación queda pendiente de recibirlas.

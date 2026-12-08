@@ -51,6 +51,8 @@ test("answers the open campaign anonymously with only the area, the answers and 
   }
   await user.click(screen.getByText("Enviar respuesta anónima"));
   expect(await screen.findByText(/Tu respuesta se ha enviado de forma anónima/)).toBeTruthy();
+  expect(screen.getByRole("heading", { name: "Gracias por tu respuesta" })).toBeTruthy();
+  expect(screen.queryByText(/probar el Pulse/)).toBeNull();
   expect(posts).toHaveLength(1);
   const { body } = posts[0];
   expect(Object.keys(body).sort()).toEqual(["area", "campaign", ...Array.from({ length: 12 }, (_, i) => `P${String(i + 1).padStart(2, "0")}`)].sort());

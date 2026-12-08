@@ -27,6 +27,9 @@ test("corregir respuestas elimina errores y finalizar borra el borrador", async 
   await user.type(screen.getByRole("textbox"), "<script>alert(1)</script>");
   expect(document.querySelector("script")).toBeNull();
   await user.click(screen.getByText("Finalizar la prueba"));
+  expect(screen.getByRole("heading", { name: "Gracias por probar el Pulse" })).toBeTruthy();
+  expect(screen.getByText(/Era una prueba local/)).toBeTruthy();
+  expect(screen.queryByText(/se ha enviado de forma anónima/)).toBeNull();
   await user.click(screen.getByText("Volver a probar"));
   expect(
     (screen.getByLabelText("Área ficticia") as HTMLSelectElement).value,
