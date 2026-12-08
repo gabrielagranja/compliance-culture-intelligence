@@ -590,3 +590,17 @@ button.ws-plot-label[aria-pressed="true"] { color: #24420f; font-weight: 800; bo
 .workspace .workspace-portal section > .portal-block:first-of-type { border-top: 0; padding-top: 0; }
 .workspace-review table .link-button { padding: 0; border: 0; background: none; color: var(--green-text); font: 700 .82rem var(--font); text-decoration: none; text-align: left; cursor: pointer; }
 .workspace-review table .link-button:hover { text-decoration: underline; }
+
+/* Alejandro's home as in the approved Figma: the photo fills the available height with Dot whole, then the strip. */
+.workspace-overview-kpi strong { display: block; font-size: 1.35rem; line-height: 1.2; color: var(--navy); }
+.workspace-overview-kpi span { font-size: .75rem; color: var(--secondary); }
+@media (min-width: 641px) {
+  .workspace-content:has(> .workspace-home) { display: flex; flex-direction: column; }
+  .workspace-home { display: flex; flex-direction: column; flex: 1 1 auto; }
+  .workspace-home .workspace-hero { flex: 1 1 auto; min-height: 420px; }
+  .workspace-home .workspace-hero .editorial-photo img { object-position: 45% 88%; }
+  .workspace-home .workspace-overview { grid-template-columns: minmax(13rem, 1.4fr) repeat(3, auto) auto; background: #fff; border-top: 1px solid var(--border); padding-right: 9rem; }
+}
+/* Copilot drawer without a chosen company: the person picks the company the question is about. */
+.workspace-copilot-company { display: grid; gap: .3rem; margin: 0 0 1rem; font-size: .8rem; font-weight: 700; color: var(--navy); }
+.workspace-copilot-company select { min-height: 38px; padding: .3rem .5rem; border: 1px solid var(--border); background: #fff; font-size: .85rem; }

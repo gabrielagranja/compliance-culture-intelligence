@@ -168,6 +168,7 @@ function UserMenu({ users, user, onUserChange, onSignOut }: { users: DemoUser[];
 export default function WorkspaceShell({ users, user, companies = [], company, campaign, campaigns = [], onUserChange, children }: Props) {
   const [path, navigate] = useLocation();
   const [copilotOpen, setCopilotOpen] = useState(false);
+  const [askCompany, setAskCompany] = useState("");
   // The full Copilot chip only at the top of the page; once the page scrolls it shrinks to Dot so it covers less content.
   const [scrolled, setScrolled] = useState(false);
   useEffect(() => {
@@ -179,7 +180,7 @@ export default function WorkspaceShell({ users, user, companies = [], company, c
   // Analysis, findings, plans and reports are dense: there the chip stays compact so it never covers links or fields.
   const workArea = /\/\d{4}-\d{2}(?:\/|$)|\/evolucion$/.test(path);
   const content = useRef<HTMLDivElement>(null);
-  useEffect(() => { content.current?.focus(); setCopilotOpen(false); }, [path]);
+  useEffect(() => { content.current?.focus({ preventScroll: true }); setCopilotOpen(false); }, [path]);
   const signOut = () => { onUserChange(""); navigate("/consultoria/sesion-cerrada"); };
   // Without a chosen company (the consultancy's home and portfolio), company sections lead to the portfolio to pick one.
   const companyBase = company ? `/consultoria/${company.id}` : "/consultoria";
@@ -228,9 +229,19 @@ export default function WorkspaceShell({ users, user, companies = [], company, c
         </button>
       </nav>}
       <div className="workspace-content" ref={content} tabIndex={-1} aria-label={employee ? "Pulse" : consultant ? "Contenido de consultoría" : "Portal de tu empresa"}><h1 className="workspace-sr-only">{employee ? "Pulse de cultura de cumplimiento" : consultant ? "Espacio de consultoría" : "Portal de tu empresa"}</h1>{children}</div>
-      {user && company && !employee && !/\/portal$|\/copilot$/.test(path) && <>
+      {user && !employee && !/\/portal$|\/copilot$/.test(path) && <>
         <button type="button" className={`workspace-copilot-launch${(scrolled || workArea) && !copilotOpen ? " is-compact" : ""}`} aria-expanded={copilotOpen} aria-controls="workspace-copilot" onClick={() => setCopilotOpen((value) => !value)}><span aria-hidden="true" className="workspace-copilot-mark"><img src={dot} alt="" width={275} height={230} /><b>IA</b></span> <span className="workspace-copilot-text">Copilot IA <small>Abrir asistente</small></span></button>
-        {copilotOpen && <aside id="workspace-copilot" className="workspace-copilot-drawer" aria-label="Copilot IA"><button type="button" className="workspace-copilot-close" onClick={() => setCopilotOpen(false)}>Cerrar panel</button><CopilotPanel user={user.id} company={company.id} audience={user.role === "consultor" ? "consultora" : "empresa"} /></aside>}
+        {copilotOpen && <aside id="workspace-copilot" className="workspace-copilot-drawer" aria-label="Copilot IA">
+          <button type="button" className="workspace-copilot-close" onClick={() => setCopilotOpen(false)}>Cerrar panel</button>
+          {/* Outside a company (home, portfolio) the person chooses which company the question is about: none is preselected. */}
+          {!company && <label className="workspace-copilot-company">Empresa sobre la que preguntas
+            <select value={askCompany} onChange={(e) => setAskCompany(e.target.value)}>
+              <option value="">Elige una empresa</option>
+              {companies.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+            </select>
+          </label>}
+          {(company?.id ?? askCompany) ? <CopilotPanel key={company?.id ?? askCompany} user={user.id} company={company?.id ?? askCompany} audience={user.role === "consultor" ? "consultora" : "empresa"} /> : <p className="ws-note">El Copilot responde sobre las políticas y los resultados publicados de una empresa de tu cartera.</p>}
+        </aside>}
       </>}
       <footer className="workspace-footer">
         <span>Ayuda · Metodología · Privacidad · Accesibilidad</span>
