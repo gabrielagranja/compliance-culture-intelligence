@@ -138,3 +138,13 @@ test("el informe de la campaña: borradores para la consultora y aprobación res
   await user.click(await screen.findByRole("button", { name: "Aprobar versión 1 del informe" }));
   expect(posts.at(-1)!.url).toBe("/api/v1/companies/empresa-fixture/campaigns/2026-11/reports/1/approve");
 });
+
+test("la ruta de Informes separa el flujo de PDF de la revisión de hallazgos", async () => {
+  location.hash = "#/consultoria/empresa-fixture/2026-11/informes";
+  const user = userEvent.setup();
+  render(<App />);
+  await user.selectOptions(await screen.findByLabelText("Identidad de demostración"), "alejandro");
+  expect(await screen.findByRole("heading", { name: "Informes" })).toBeTruthy();
+  expect(await screen.findByRole("button", { name: "Descargar versión 1" })).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Importar propuestas del motor" })).toBeNull();
+});

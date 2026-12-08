@@ -42,7 +42,7 @@ afterEach(() => {
 test("la consultora navega de su cartera a los resultados de una campaña servidos por la API", async () => {
   const user = userEvent.setup();
   render(<App />);
-  expect(screen.getByText(/no es un inicio de sesión/i)).toBeTruthy();
+  expect(await screen.findByText(/no es un inicio de sesión/i)).toBeTruthy();
   await user.selectOptions(await screen.findByLabelText("Identidad de demostración"), "consultora");
   await user.click(await screen.findByRole("link", { name: "Campaña de enero de 2026" }));
   expect(location.hash).toBe("#/consultoria/empresa-fixture/2026-01");
@@ -65,6 +65,17 @@ test("una identidad sin acceso no ve datos y la denegación del servidor se mues
   location.hash = "#/consultoria/empresa-fixture/2026-01";
   expect((await screen.findByRole("alert")).textContent).toContain("no pertenece a tu empresa");
   expect(screen.queryByText(/Fortaleza/)).toBeNull();
+});
+
+test("al cambiar de identidad se retiran los datos de la cartera anterior", async () => {
+  const user = userEvent.setup();
+  render(<App />);
+  const identity = await screen.findByLabelText("Identidad de demostración");
+  await user.selectOptions(identity, "consultora");
+  expect((await screen.findAllByText("Empresa de prueba")).length).toBeGreaterThan(0);
+  await user.selectOptions(identity, "empleado");
+  expect(screen.queryAllByText("Empresa de prueba")).toHaveLength(0);
+  expect((await screen.findByRole("status")).textContent).toContain("no tiene acceso a datos de ninguna empresa");
 });
 
 test("si la API no responde se indica cómo arrancarla", async () => {
@@ -108,16 +119,51 @@ test("la bienvenida solo muestra el logotipo y Dot; ninguna foto en el inicio (8
   ]);
 });
 
-test("la bienvenida de consultoría muestra la foto generada con su procedencia y a Dot; el análisis no (8.1)", async () => {
+test("la experiencia de Alejandro separa Inicio de Empresas y mantiene la identidad de demostración", async () => {
   const user = userEvent.setup();
   render(<App />);
   await user.selectOptions(await screen.findByLabelText("Identidad de demostración"), "consultora");
+  await user.click(screen.getByRole("link", { name: "Inicio" }));
   expect(await screen.findByRole("heading", { name: "La cultura se construye." })).toBeTruthy();
   const photo = screen.getByRole("img", { name: /caminan por la terraza/ });
   expect(photo.closest("figure")?.textContent).toContain("Imagen generada para el piloto · escena ficticia");
-  expect(screen.getByRole("complementary", { name: "Sugerencia de Dot" })).toBeTruthy();
+  expect(screen.getByRole("img", { name: /Dot, el personaje/ })).toBeTruthy();
+  await user.click(screen.getByRole("link", { name: "Empresas" }));
+  expect(await screen.findByRole("heading", { name: "Cartera de empresas" })).toBeTruthy();
   await user.click(screen.getByRole("link", { name: "Campaña de enero de 2026" }));
   await screen.findByRole("heading", { name: "Campaña de enero de 2026" });
   expect(screen.queryByRole("complementary", { name: "Sugerencia de Dot" })).toBeNull();
   expect(screen.queryByRole("img", { name: /Dot/ })).toBeNull();
+});
+
+test("las pestañas del análisis mantienen los grupos protegidos fuera de la tabla y permiten cerrar la demo", async () => {
+  const user = userEvent.setup();
+  render(<App />);
+  await user.selectOptions(await screen.findByLabelText("Identidad de demostración"), "consultora");
+  await user.click(await screen.findByRole("link", { name: "Campaña de enero de 2026" }));
+  await user.click(await screen.findByRole("link", { name: "Áreas" }));
+  expect(location.hash).toBe("#/consultoria/empresa-fixture/2026-01/analisis/areas");
+  expect(await screen.findByRole("heading", { name: "Áreas y privacidad" })).toBeTruthy();
+  const protectedRow = screen.getByRole("row", { name: /Área de prueba B/i });
+  expect(protectedRow.textContent).toContain("Protegido");
+  expect(protectedRow.textContent).not.toMatch(/\b4\b/);
+  await user.click(screen.getByRole("button", { name: "Cerrar sesión de demostración" }));
+  expect(location.hash).toBe("#/consultoria/sesion-cerrada");
+  expect(screen.getByRole("heading", { name: "Has cerrado sesión." })).toBeTruthy();
+  await user.click(screen.getByRole("link", { name: /Volver a iniciar/ }));
+  expect((screen.getByLabelText("Identidad de demostración") as HTMLSelectElement).value).toBe("");
+  expect(screen.queryByRole("heading", { name: "Cartera de empresas" })).toBeNull();
+});
+
+test("las preguntas enlazan con un detalle que usa únicamente los agregados publicados", async () => {
+  const user = userEvent.setup();
+  render(<App />);
+  await user.selectOptions(await screen.findByLabelText("Identidad de demostración"), "consultora");
+  await user.click(await screen.findByRole("link", { name: "Campaña de enero de 2026" }));
+  await user.click(await screen.findByRole("link", { name: "12 preguntas" }));
+  expect(await screen.findByRole("heading", { name: "Distribución de respuestas" })).toBeTruthy();
+  await user.click(screen.getAllByRole("link", { name: "Consultar detalle →" })[0]);
+  expect(location.hash).toBe("#/consultoria/empresa-fixture/2026-01/analisis/pregunta/P01");
+  expect(await screen.findByRole("heading", { name: "Pregunta P01 / Claridad" })).toBeTruthy();
+  expect(screen.getByText(/no publica los cinco porcentajes individuales/)).toBeTruthy();
 });

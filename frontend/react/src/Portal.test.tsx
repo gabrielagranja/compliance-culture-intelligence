@@ -108,8 +108,9 @@ test("la empresa consulta en solo lectura lo publicado: resultados, evolución, 
   expect(within(second).getByText(/Sin plan de acción publicado/)).toBeTruthy();
   // No live data and no write controls.
   expect(calls.some((c) => c.url.includes("/results") || c.url.includes("/campaigns"))).toBe(false);
-  // The only controls are the download of an approved report and the copilot question (it stores nothing).
+  // The portal only offers an approved download and the copilot; the shared shell can also end the demo session.
   expect(screen.getAllByRole("button").map((b) => b.textContent)).toEqual([
+    "Cerrar sesión de demostración",
     "Descargar informe de la campaña 2026-06, versión 2 (PDF)",
     "Preguntar",
   ]);

@@ -85,11 +85,11 @@ function Shell() {
       >
         Saltar al contenido
       </a>
-      <header className="brand-header">
+      {view !== "consultoria" && <header className="brand-header">
         <img src={logo} alt="Ethical Strategists" />
         <p>{view === "pulse" ? "Pulse" : "Compliance Culture Intelligence"}</p>
-      </header>
-      <nav aria-label="Navegación principal">
+      </header>}
+      {view !== "consultoria" && <nav aria-label="Navegación principal">
         {views.map((v, i) => (
           <a
             key={v}
@@ -102,13 +102,13 @@ function Shell() {
             {labels[i]}
           </a>
         ))}
-      </nav>
+      </nav>}
       <main id="content" tabIndex={-1} data-view={view}>
-        <p className="notice">
+        {view !== "consultoria" && <p className="notice">
           Demostración · Cuestionario en revisión · Utiliza únicamente datos
           ficticios.
-        </p>
-        <header className="page-heading">
+        </p>}
+        {view !== "consultoria" && <header className="page-heading">
           <p className="eyebrow">
             {audiences[view]} · 0{views.indexOf(view) + 1} / 0{views.length}
           </p>
@@ -116,7 +116,7 @@ function Shell() {
             {labels[views.indexOf(view)]}
           </h1>
           <p className="page-intro">{descriptions[view]}</p>
-        </header>
+        </header>}
         <section hidden={view !== "pulse"}>
           <Pulse visible={view === "pulse"} />
         </section>
@@ -131,7 +131,7 @@ function Shell() {
         {view === "asistente" && <Assistant />}
         {view === "consultoria" && <Consultancy />}
       </main>
-      <footer className="site-footer">
+      {view !== "consultoria" && <footer className="site-footer">
         <div>
           <strong>Compliance Culture Intelligence</strong>
           <p>Prototipo académico · Ethical Strategists</p>
@@ -140,7 +140,7 @@ function Shell() {
           <a href="#resumen">Inicio</a>
           <a href="#fuentes">Referencias y modelo</a>
         </div>
-      </footer>
+      </footer>}
     </>
   );
 }
