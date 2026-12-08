@@ -41,12 +41,33 @@ afterEach(() => {
   location.hash = "";
 });
 
+// Cartera → company summary → analysis of its latest survey.
+async function openCampaign(user: ReturnType<typeof userEvent.setup>) {
+  await user.click(await screen.findByRole("link", { name: /^Ver resumen de Empresa de prueba/ }));
+  await screen.findByRole("heading", { level: 2, name: "Resumen de Empresa de prueba" });
+  await user.click(await screen.findByRole("link", { name: /^Analizar la encuesta de enero de 2026/ }));
+}
+
+test("el resumen de empresa presenta la evolución, la última encuesta y lo que requiere atención, en ese orden", async () => {
+  const user = userEvent.setup();
+  render(<App />);
+  await signIn(user, "consultora");
+  await user.click(await screen.findByRole("link", { name: /^Ver resumen de Empresa de prueba/ }));
+  expect(location.hash).toBe("#/consultoria/empresa-fixture");
+  await screen.findByRole("heading", { level: 2, name: "Resumen de Empresa de prueba" });
+  const order = [...document.querySelectorAll(".workspace-content h3")].map((h) => h.textContent);
+  expect(order.slice(0, 3)).toEqual(["Evolución entre campañas", "Última encuesta: enero de 2026", "Requiere atención"]);
+  expect(await screen.findByText("Comparación de prueba (fixture).")).toBeTruthy();
+  const next = screen.getByRole("navigation", { name: "Continuar el trabajo" });
+  expect(within(next).getByRole("link", { name: /Informes y publicación/ }).getAttribute("href")).toBe("#/consultoria/empresa-fixture/2026-01/informes");
+});
+
 test("la consultora navega de su cartera a los resultados de una campaña servidos por la API", async () => {
   const user = userEvent.setup();
   render(<App />);
   expect(await screen.findByText(/no es un inicio de sesión/i)).toBeTruthy();
   await signIn(user, "consultora");
-  await user.click(await screen.findByRole("link", { name: "Campaña de enero de 2026" }));
+  await openCampaign(user);
   expect(location.hash).toBe("#/consultoria/empresa-fixture/2026-01");
   expect(await screen.findByRole("heading", { level: 2, name: "El pulso de la cultura" })).toBeTruthy();
   await user.click(screen.getByText("Detalle por población, pregunta y metodología"));
@@ -64,7 +85,7 @@ test("una identidad sin acceso no ve datos y la denegación del servidor se mues
   const user = userEvent.setup();
   render(<App />);
   await signIn(user, "empleado");
-  expect((await screen.findByRole("status")).textContent).toContain("no tiene acceso a datos de ninguna empresa");
+  expect(await screen.findByRole("heading", { level: 2, name: "Tu voz importa." })).toBeTruthy();
   location.hash = "#/consultoria/empresa-fixture/2026-01";
   expect((await screen.findByRole("alert")).textContent).toContain("no pertenece a tu empresa");
   expect(screen.queryByText(/Fortaleza/)).toBeNull();
@@ -78,7 +99,7 @@ test("al cambiar de identidad se retiran los datos de la cartera anterior", asyn
   await user.click(document.querySelector<HTMLButtonElement>(".workspace-user-button")!);
   await user.selectOptions(screen.getByLabelText("Identidad de demostración"), "empleado");
   expect(screen.queryAllByText("Empresa de prueba")).toHaveLength(0);
-  expect((await screen.findByRole("status")).textContent).toContain("no tiene acceso a datos de ninguna empresa");
+  expect(await screen.findByRole("heading", { level: 2, name: "Tu voz importa." })).toBeTruthy();
 });
 
 test("si la API no responde se indica cómo arrancarla", async () => {
@@ -103,7 +124,7 @@ test("Alejandro analiza la campaña con el Copilot a un clic y la revisión en �
   const user = userEvent.setup();
   render(<App />);
   await signIn(user, "consultora");
-  await user.click(await screen.findByRole("link", { name: "Campaña de enero de 2026" }));
+  await openCampaign(user);
   await screen.findByRole("heading", { level: 2, name: "El pulso de la cultura" });
   const attention = screen.getByRole("navigation", { name: "Requiere atención" });
   expect(within(attention).getByRole("link", { name: /Revisar hallazgos/ }).getAttribute("href")).toBe("#/consultoria/empresa-fixture/2026-01/revision");
@@ -135,7 +156,7 @@ test("la experiencia de Alejandro separa Inicio de Empresas y mantiene la identi
   expect(photo.closest("figure")?.textContent).toContain("Imagen generada para el piloto · escena ficticia");
   await user.click(screen.getByRole("link", { name: "Empresas" }));
   expect(await screen.findByRole("heading", { name: "Cartera de empresas" })).toBeTruthy();
-  await user.click(screen.getByRole("link", { name: "Campaña de enero de 2026" }));
+  await openCampaign(user);
   await screen.findByRole("heading", { level: 2, name: "El pulso de la cultura" });
   expect(screen.queryByRole("complementary", { name: "Sugerencia de Dot" })).toBeNull();
   expect(screen.queryByRole("img", { name: /Dot/ })).toBeNull();
@@ -145,7 +166,7 @@ test("las pestañas del análisis mantienen los grupos protegidos fuera de la ta
   const user = userEvent.setup();
   render(<App />);
   await signIn(user, "consultora");
-  await user.click(await screen.findByRole("link", { name: "Campaña de enero de 2026" }));
+  await openCampaign(user);
   await user.click(await screen.findByRole("link", { name: "Áreas" }));
   expect(location.hash).toBe("#/consultoria/empresa-fixture/2026-01/analisis/areas");
   expect(await screen.findByRole("heading", { name: "Áreas y privacidad" })).toBeTruthy();
@@ -165,7 +186,7 @@ test("las preguntas enlazan con un detalle que usa únicamente los agregados pub
   const user = userEvent.setup();
   render(<App />);
   await signIn(user, "consultora");
-  await user.click(await screen.findByRole("link", { name: "Campaña de enero de 2026" }));
+  await openCampaign(user);
   await user.click(await screen.findByRole("link", { name: "12 preguntas" }));
   expect(await screen.findByRole("heading", { name: "Distribución de respuestas" })).toBeTruthy();
   await user.click(screen.getAllByRole("link", { name: "Consultar detalle" })[0]);
@@ -187,18 +208,20 @@ test("el acceso exige elegir una identidad y explica qué permite cada rol", asy
   expect(calls.some((c) => c.url !== "/api/v1/demo-users")).toBe(false); // nothing loads before signing in
 });
 
-test("Inicio muestra la participación real de la última campaña y el buscador abre la empresa", async () => {
+test("la bienvenida lleva a la cartera completa, sin elegir empresa, y el buscador abre el resumen de la empresa", async () => {
   location.hash = "#/consultoria/inicio";
   const user = userEvent.setup();
   render(<App />);
   await signIn(user, "consultora");
   expect(await screen.findByRole("heading", { name: "La cultura se construye." })).toBeTruthy();
-  expect((await screen.findByRole("img", { name: /^Participación del \d+ %: \d+ de \d+ personas$/ }))).toBeTruthy();
+  expect(screen.getByRole("link", { name: /^Ver la cartera de empresas/ }).getAttribute("href")).toBe("#/consultoria");
+  expect(screen.queryByRole("link", { name: /^Explorar/ })).toBeNull();
+  expect(screen.queryByLabelText("Empresa")).toBeNull();
   await user.type(screen.getByLabelText("Buscar empresas de tu cartera"), "inexistente{Enter}");
   expect(screen.getByText("Sin resultados para «inexistente» en tu cartera.")).toBeTruthy();
   await user.clear(screen.getByLabelText("Buscar empresas de tu cartera"));
   await user.type(screen.getByLabelText("Buscar empresas de tu cartera"), "prueba{Enter}");
-  expect(location.hash).toBe("#/consultoria/empresa-fixture/campanas");
+  expect(location.hash).toBe("#/consultoria/empresa-fixture");
 });
 
 test("Equipo y Configuración son pantallas distintas con la cabecera aprobada", async () => {
@@ -221,8 +244,10 @@ test("el Copilot flotante queda compacto en el análisis para no tapar contenido
   await signIn(user, "consultora");
   await screen.findByRole("heading", { level: 2, name: "Cartera de empresas" });
   const launcher = () => screen.getByRole("button", { name: /Copilot IA/ });
+  await user.click(await screen.findByRole("link", { name: /^Ver resumen de Empresa de prueba/ }));
+  await screen.findByRole("heading", { level: 2, name: "Resumen de Empresa de prueba" });
   expect(launcher().classList.contains("is-compact")).toBe(false);
-  await user.click(screen.getByRole("link", { name: "Campaña de enero de 2026" }));
+  await user.click(await screen.findByRole("link", { name: /^Analizar la encuesta de enero de 2026/ }));
   await screen.findByRole("heading", { level: 2, name: "El pulso de la cultura" });
   expect(launcher().classList.contains("is-compact")).toBe(true);
   expect(launcher().textContent).toContain("Abrir asistente"); // the accessible name keeps the text
@@ -235,16 +260,15 @@ test("los identificadores de campaña se muestran como mes y año", () => {
   expect(campaignName("otra")).toBe("otra");
 });
 
-test("la persona empleada empieza en el Pulse: sin cartera, sin buscador de empresas", async () => {
+test("la persona empleada entra directamente al Pulse, sin navegación de consultoría", async () => {
   location.hash = "#/consultoria/inicio";
   const user = userEvent.setup();
   render(<App />);
   await signIn(user, "empleado");
   expect(await screen.findByRole("heading", { level: 2, name: "Tu voz importa." })).toBeTruthy();
-  const nav = screen.getByRole("navigation", { name: "Navegación de consultoría" });
-  expect(within(nav).queryByRole("link", { name: "Empresas" })).toBeNull();
+  expect(screen.getByRole("button", { name: /Comenzar cuestionario/ })).toBeTruthy();
+  expect(screen.queryByRole("navigation", { name: /Navegación de consultoría|Navegación del portal/ })).toBeNull();
   expect(screen.queryByLabelText("Buscar empresas de tu cartera")).toBeNull();
-  const answer = within(screen.getByRole("region", { name: "Tu voz importa." })).getByRole("link", { name: /Responder el Pulse/ });
-  expect(answer.getAttribute("href")).toBe("#/pulse");
+  expect(screen.queryByRole("button", { name: /Copilot IA/ })).toBeNull();
   expect(calls.some((c) => c.url.includes("/campaigns") && c.user === "empleado")).toBe(false);
 });

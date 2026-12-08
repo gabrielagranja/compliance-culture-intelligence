@@ -144,7 +144,8 @@ function Shell() {
     </>
   );
 }
-export function Pulse({ visible = true }: { visible?: boolean }) {
+// user: the signed-in employee in the workspace; without it, the first demo employee (public Pulse).
+export function Pulse({ visible = true, user: signedIn }: { visible?: boolean; user?: string }) {
   const [step, setStep] = useState(0),
     [area, setArea] = useState(""),
     [answers, setAnswers] = useState<Record<string, string>>({}),
@@ -165,7 +166,7 @@ export function Pulse({ visible = true }: { visible?: boolean }) {
     let active = true;
     api
       .demoUsers()
-      .then((users) => users.find((u) => u.role === "empleado"))
+      .then((users) => users.find((u) => (signedIn ? u.id === signedIn : u.role === "empleado")))
       .then((user) =>
         user ? apiGet<PulseCampaign>("/pulse/campaign", user.id).then((data) => active && setLive({ user: user.id, data })) : null,
       )

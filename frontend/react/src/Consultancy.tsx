@@ -1,12 +1,13 @@
 import { lazy, Suspense, useEffect, useState, type ReactNode } from "react";
-import { Link, Route, Switch, useLocation, useParams } from "wouter";
+import { Link, Redirect, Route, Switch, useLocation, useParams } from "wouter";
+import { Pulse } from "./App";
 import Portal from "./Portal";
 import Review from "./Review";
 import CopilotPanel from "./CopilotPanel";
 import WorkspaceShell from "./WorkspaceShell";
 import Login from "./Login";
 import AnalysisHeader from "./AnalysisHeader";
-import { WorkspaceContext } from "./workspaceContext";
+import { WorkspaceContext, useWorkspace } from "./workspaceContext";
 import AnalysisWorkspace from "./AnalysisWorkspace";
 import EditorialPhoto from "./EditorialPhoto";
 // Recharts is only downloaded when the comparison is opened.
@@ -102,82 +103,118 @@ function CampaignControl({ user, company, list, done }: { user: string; company:
   );
 }
 
-function CompanyCampaigns({ user, company }: { user: DemoUser; company: Company }) {
-  const consultant = user.role === "consultor";
-  const campaigns = useLoad(consultant ? () => api.campaigns(user.id, company.id) : null, [user.id, company.id]);
-  return (
-    <div className="ws-activity">
-      <p className="ws-strong">{company.name}</p>
-      <ul className="ws-rows">
-        <li>
-          <Link href={`/consultoria/${company.id}/portal`}>{consultant ? "Vista previa del portal corporativo" : "Portal corporativo"}</Link>
-          <span className="ws-note">Solo contenido publicado</span>
-        </li>
-        <Status load={campaigns}>
-          {(list: Campaign[]) => <>
-            {list.filter((c) => c.status !== "abierta").reverse().map((c) => (
-              <li key={c.id}>
-                <Link href={`/consultoria/${company.id}/${c.id}`}>Campaña de {c.label.toLowerCase()}</Link>
-                <Link className="ws-row-secondary" href={`/consultoria/${company.id}/${c.id}/revision`}>Revisión de hallazgos y planes <span aria-hidden="true">→</span></Link>
-              </li>
-            ))}
-            {list.filter((c) => c.status === "abierta").map((c) => (
-              <li key={c.id}>
-                <Link href={`/consultoria/${company.id}/campanas`}>Campaña de {c.label.toLowerCase()}</Link>
-                <span className="ws-note">Abierta: recogiendo respuestas</span>
-              </li>
-            ))}
-          </>}
-        </Status>
-      </ul>
-    </div>
-  );
+// One row of the portfolio: the company's latest closed campaign and whether one is open.
+function PortfolioRow({ user, company }: { user: DemoUser; company: Company }) {
+  const campaigns = useLoad(() => api.campaigns(user.id, company.id), [user.id, company.id]);
+  const list = campaigns?.state === "ready" ? campaigns.data : [];
+  const latest = list.filter((c) => c.status !== "abierta").at(-1);
+  const open = list.find((c) => c.status === "abierta");
+  return <tr>
+    <th scope="row">{company.name}</th>
+    <td>{campaigns?.state === "loading" ? "Cargando…" : latest ? latest.label : "Sin campañas cerradas"}</td>
+    <td>{open ? <span className="ws-status">Abierta: {open.label.toLowerCase()}</span> : "Ninguna abierta"}</td>
+    <td><Link href={`/consultoria/${company.id}`}>Ver resumen de {company.name.replace(/ \(ficticia.*\)$/, "")} <span aria-hidden="true">→</span></Link></td>
+  </tr>;
 }
 
-// 8.1 "La cultura se construye": choose a company, then its campaigns, review and portal.
+// The consultancy's whole portfolio: no company is chosen for the user; each row leads to that company's summary.
 function Portfolio({ user }: { user: DemoUser }) {
   const companies = useLoad(() => api.companies(user.id), [user.id]);
-  const [chosen, setChosen] = useState("");
-  const consultant = user.role === "consultor";
+  if (user.role !== "consultor") return <Redirect to="/consultoria/inicio" />;
   return (
     <div className="ws-page">
       <AnalysisHeader title="Cartera de empresas" context="none" />
       <Status load={companies}>
-        {(list: Company[]) => {
-          if (!list.length) return <p role="status">Esta identidad no tiene acceso a datos de ninguna empresa.</p>;
-          const current = list.find((c) => c.id === chosen) ?? list[0];
-          return <>
-            <section className="workspace-card" aria-labelledby="portfolio-title">
-              <h3 id="portfolio-title">Empresas de tu cartera</h3>
-              <div className="table-scroll" tabIndex={0} role="region" aria-label="Cartera de empresas">
-                <table className="ws-table">
-                  <caption className="workspace-sr-only">Empresas disponibles para esta identidad</caption>
-                  <thead><tr><th scope="col">Empresa</th><th scope="col">{consultant ? "Campañas" : "Acceso"}</th><th scope="col">Acción</th></tr></thead>
-                  <tbody>{list.map((company) => <tr key={company.id} className={company.id === current.id ? "ws-row-current" : undefined}>
-                    <th scope="row">{company.name}</th>
-                    <td>{consultant ? <Link href={`/consultoria/${company.id}/campanas`}>Ver campañas <span aria-hidden="true">→</span></Link> : "Contenido publicado"}</td>
-                    <td><button type="button" className="ws-link-button" onClick={() => setChosen(company.id)} aria-pressed={company.id === current.id}>Ver detalle de {company.name}</button></td>
-                  </tr>)}</tbody>
-                </table>
-              </div>
-            </section>
-            <div className="ws-split">
-              <section className="workspace-card" aria-labelledby="activity-title">
-                <h3 id="activity-title">Actividad reciente</h3>
-                <CompanyCampaigns key={current.id} user={user} company={current} />
-              </section>
-              <nav className="workspace-card ws-side ws-actions" aria-labelledby="quick-title">
-                <h3 id="quick-title">Acciones rápidas</h3>
-                <ul>
-                  {consultant && <li><Link href={`/consultoria/${current.id}/campanas`}><strong>Gestionar campañas Pulse</strong><span>Abrir, cerrar y consultar</span></Link></li>}
-                  {consultant && <li><Link href={`/consultoria/${current.id}/evolucion`}><strong>Revisar evolución</strong><span>Comparación entre campañas</span></Link></li>}
-                  <li><Link href={`/consultoria/${current.id}/copilot`}><strong>Consultar al Copilot</strong><span>Evidencias y políticas</span></Link></li>
-                </ul>
-              </nav>
+        {(list: Company[]) => !list.length ? <p role="status">Esta identidad no tiene acceso a datos de ninguna empresa.</p> : (
+          <section className="workspace-card" aria-labelledby="portfolio-title">
+            <h3 id="portfolio-title">Empresas de tu cartera</h3>
+            <p className="ws-note">Selecciona una empresa para ver su evolución, los resultados de su última encuesta y lo que requiere atención.</p>
+            <div className="table-scroll" tabIndex={0} role="region" aria-label="Cartera de empresas">
+              <table className="ws-table">
+                <caption className="workspace-sr-only">Empresas de la cartera</caption>
+                <thead><tr><th scope="col">Empresa</th><th scope="col">Última encuesta cerrada</th><th scope="col">Campaña en curso</th><th scope="col">Acción</th></tr></thead>
+                <tbody>{list.map((company) => <PortfolioRow key={company.id} user={user} company={company} />)}</tbody>
+              </table>
             </div>
-          </>;
-        }}
+          </section>
+        )}
       </Status>
+    </div>
+  );
+}
+
+// Summary of one company for the consultancy: evolution first, then the latest survey, then what needs attention,
+// and from there the analysis, findings, plans, reports and publication.
+function CompanySummary({ user }: { user: DemoUser }) {
+  const { company = "" } = useParams<{ company: string }>();
+  const { company: current } = useWorkspace();
+  const campaigns = useLoad(() => api.campaigns(user.id, company), [user.id, company]);
+  const list = campaigns?.state === "ready" ? campaigns.data : [];
+  const latest = list.filter((c) => c.status !== "abierta").at(-1);
+  const open = list.find((c) => c.status === "abierta");
+  const evolution = useLoad(() => api.evolution(user.id, company), [user.id, company]);
+  const results = useLoad(latest ? () => api.results(user.id, company, latest.id) : null, [user.id, company, latest?.id]);
+  const findings = useLoad(latest ? () => review.list(user.id, company, latest.id) : null, [user.id, company, latest?.id]);
+  const portal = useLoad(() => api.portal(user.id, company), [user.id, company]);
+  const name = (current?.id === company ? current.name : company).replace(/ \(ficticia.*\)$/, "");
+  const base = latest ? `/consultoria/${company}/${latest.id}` : `/consultoria/${company}/campanas`;
+  const group = results?.state === "ready" ? results.data.company : null;
+  const pending = findings?.state === "ready" ? findings.data.filter((item) => !["aprobado", "descartado"].includes(item.status)).length : 0;
+  const published = portal?.state === "ready" && latest ? portal.data.results.some((r) => r.campaign.id === latest.id) : true;
+  const alerts = results?.state === "ready" ? results.data.alerts.length : 0;
+  const attention = [
+    open && { href: `/consultoria/${company}/campanas`, title: `Campaña de ${open.label.toLowerCase()} abierta`, note: "Recogiendo respuestas; ciérrala para analizarla" },
+    pending > 0 && { href: `${base}/revision`, title: `${pending} ${pending === 1 ? "hallazgo pendiente" : "hallazgos pendientes"} de revisión`, note: latest?.label ?? "" },
+    latest && !published && { href: `${base}/informes`, title: "Resultados sin publicar en el portal", note: `${latest.label}: la empresa todavía no los ve` },
+    alerts > 0 && { href: `${base}/analisis/areas`, title: `${alerts} ${alerts === 1 ? "área" : "áreas"} con menos de 10 personas`, note: "Se recomienda agruparlas" },
+  ].filter(Boolean) as { href: string; title: string; note: string }[];
+  return (
+    <div className="ws-page">
+      <AnalysisHeader title={`Resumen de ${name}`} context="company" />
+      <section className="workspace-card" aria-labelledby="summary-evolution-title">
+        <h3 id="summary-evolution-title">Evolución entre campañas</h3>
+        <Status load={evolution}>
+          {(data: EvolutionResult) => data.status === "comparable"
+            ? <Suspense fallback={<p role="status">Cargando el gráfico…</p>}><Evolution key={company} data={data} company={name} compact /></Suspense>
+            : <p role="status">{data.reason}</p>}
+        </Status>
+        <p><Link href={`/consultoria/${company}/evolucion`}>Ver la evolución en detalle <span aria-hidden="true">→</span></Link></p>
+      </section>
+      <div className="ws-split">
+        <section className="workspace-card" aria-labelledby="summary-latest-title">
+          <h3 id="summary-latest-title">Última encuesta{latest ? `: ${latest.label.toLowerCase()}` : ""}</h3>
+          {campaigns?.state === "loading" ? <p role="status">Cargando…</p> : !latest ? <p role="status">Todavía no hay ninguna campaña cerrada.</p> : (
+            <Status load={results}>
+              {(data: CampaignResults) => data.company.status !== "published" ? <p role="status">Los resultados de la empresa en esta campaña están protegidos: no se muestran cifras.</p> : <>
+                {typeof group?.responses === "number" && typeof group.headcount === "number" && typeof group.participation_percent === "number" && <Participation responses={group.responses} headcount={group.headcount} percent={group.participation_percent} />}
+                <div className="table-scroll" tabIndex={0} role="region" aria-label="Fortaleza por dimensión en la última encuesta">
+                  <table className="ws-table">
+                    <caption className="workspace-sr-only">Fortaleza por dimensión en la última encuesta</caption>
+                    <thead><tr><th scope="col">Dimensión</th><th scope="col">Fortaleza</th></tr></thead>
+                    <tbody>{(data.company.dimensions ?? []).map((d) => <tr key={d.id}><th scope="row">{d.label}</th><td>{d.status === "published" && typeof d.strength_percent === "number" ? `${d.strength_percent.toLocaleString("es-ES", { maximumFractionDigits: 1 })} %` : "Sin datos suficientes"}</td></tr>)}</tbody>
+                  </table>
+                </div>
+              </>}
+            </Status>
+          )}
+          {latest && <p><Link href={base}>Analizar la encuesta de {latest.label.toLowerCase()} <span aria-hidden="true">→</span></Link></p>}
+        </section>
+        <section className="workspace-card ws-side ws-actions" aria-labelledby="summary-attention-title">
+          <h3 id="summary-attention-title">Requiere atención</h3>
+          {attention.length ? <ul>{attention.map((item) => <li key={item.title}><Link href={item.href}><strong>{item.title}</strong><span>{item.note}</span></Link></li>)}</ul> : <p role="status">Nada pendiente en esta empresa.</p>}
+        </section>
+      </div>
+      <nav className="workspace-card ws-actions" aria-labelledby="summary-next-title">
+        <h3 id="summary-next-title">Continuar el trabajo</h3>
+        <ul className="ws-next">
+          <li><Link href={base}><strong>Análisis</strong><span>Bloques, preguntas y áreas</span></Link></li>
+          <li><Link href={latest ? `${base}/revision` : base}><strong>Hallazgos</strong><span>Revisión y aprobación</span></Link></li>
+          <li><Link href={latest ? `${base}/planes` : base}><strong>Planes de acción</strong><span>Seguimiento de intervenciones</span></Link></li>
+          <li><Link href={latest ? `${base}/informes` : base}><strong>Informes y publicación</strong><span>Informe ejecutivo y resultados en el portal</span></Link></li>
+          <li><Link href={`/consultoria/${company}/campanas`}><strong>Campañas Pulse</strong><span>Abrir y cerrar campañas</span></Link></li>
+          <li><Link href={`/consultoria/${company}/portal`}><strong>Vista previa del portal</strong><span>Lo que ve la empresa</span></Link></li>
+        </ul>
+      </nav>
     </div>
   );
 }
@@ -256,19 +293,14 @@ function greeting(now = new Date()) {
 
 function WorkspaceHome({ user }: { user: DemoUser | null }) {
   const companies = useLoad(user ? () => api.companies(user.id) : null, [user?.id]);
-  const [chosen, setChosen] = useState("");
   if (!user) return <div className="workspace-card"><h2>La cultura se construye.</h2><p>Inicia sesión con una identidad de demostración para abrir su cartera.</p></div>;
-  // The employee only answers the Pulse: their home leads there instead of an empty portfolio.
-  if (user.role === "empleado") return <div className="ws-page"><section className="workspace-card ws-employee-home" aria-labelledby="employee-home-title">
-    <h2 id="employee-home-title">Tu voz importa.</h2>
-    <p>12 preguntas para conocer cómo vivimos la cultura de cumplimiento. La encuesta es anónima y dura unos 3 minutos.</p>
-    <p className="ws-note">Participación voluntaria · Respuestas anónimas y agregadas</p>
-    <Link className="button button-primary" href="/pulse">Responder el Pulse <span aria-hidden="true">→</span></Link>
-  </section></div>;
+  // The employee's space is the Pulse itself: the same journey as the public Pulse, with their identity.
+  if (user.role === "empleado") return <div className="ws-page ws-employee-pulse"><Pulse user={user.id} /></div>;
   return <Status load={companies}>{(list: Company[]) => {
     if (!list.length) return <p role="status">Esta identidad no tiene empresas disponibles.</p>;
-    const company = list.find((item) => item.id === chosen) ?? list[0];
-    return <HomeCompany key={company.id} user={user} company={company} companies={list} onCompany={setChosen} />;
+    // The client company enters its own portal: only what the consultancy published.
+    if (user.role !== "consultor") return <Redirect to={`/consultoria/${list[0].id}/portal`} replace />;
+    return <ConsultantHome user={user} companies={list} />;
   }}</Status>;
 }
 
@@ -286,12 +318,8 @@ function Participation({ responses, headcount, percent }: { responses: number; h
   </div>;
 }
 
-function HomeCompany({ user, company, companies, onCompany }: { user: DemoUser; company: Company; companies: Company[]; onCompany: (id: string) => void }) {
-  const consultant = user.role === "consultor";
-  const campaigns = useLoad(consultant ? () => api.campaigns(user.id, company.id) : null, [user.id, company.id]);
-  const latest = campaigns?.state === "ready" ? campaigns.data.filter((item) => item.status !== "abierta").at(-1) : undefined;
-  const results = useLoad(latest ? () => api.results(user.id, company.id, latest.id) : null, [user.id, company.id, latest?.id]);
-  const group = results?.state === "ready" && results.data.company.status === "published" ? results.data.company : null;
+// "La cultura se construye": the consultancy's welcome leads to the whole portfolio, never to one company.
+function ConsultantHome({ user, companies }: { user: DemoUser; companies: Company[] }) {
   const name = user.label.split(",")[0];
   return <div className="workspace-home">
     <div className="workspace-hero">
@@ -299,33 +327,17 @@ function HomeCompany({ user, company, companies, onCompany }: { user: DemoUser; 
       <div className="workspace-hero-copy">
         <h2>La cultura se construye.</h2>
         <p>{greeting()}{name.length <= 22 ? `, ${name}` : ""}.</p>
-        <Link className="button button-primary" href={consultant ? `/consultoria/${company.id}/campanas` : `/consultoria/${company.id}/portal`}>Explorar {company.name.replace(/ \(ficticia\)$/, "")} <span aria-hidden="true">→</span></Link>
+        <Link className="button button-primary" href="/consultoria">Ver la cartera de empresas <span aria-hidden="true">→</span></Link>
       </div>
     </div>
     <section className="workspace-overview" aria-labelledby="overview-title">
       <div className="workspace-overview-intro">
-        <h3 id="overview-title">Visión operativa</h3>
-        <p>Participación, estado de la campaña y próximos pasos de tu empresa.</p>
-      </div>
-      <div className="workspace-overview-company">
-        <label htmlFor="home-company">Empresa</label>
-        <select id="home-company" value={company.id} onChange={(e) => onCompany(e.target.value)}>
-          {companies.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-        </select>
-      </div>
-      <div className="workspace-overview-metric">
-        {group && typeof group.responses === "number" && typeof group.headcount === "number" && typeof group.participation_percent === "number"
-          ? <Participation responses={group.responses} headcount={group.headcount} percent={group.participation_percent} />
-          : <p role="status">{!consultant ? "La participación se consulta en el portal." : results?.state === "loading" || campaigns?.state === "loading" ? "Cargando participación…" : "Sin campaña cerrada publicable."}</p>}
-        {latest && <small>{latest.label}</small>}
+        <h3 id="overview-title">Tu cartera</h3>
+        <p>{companies.length === 1 ? "1 empresa" : `${companies.length} empresas`}. Elige una para ver su evolución, su última encuesta y lo que requiere atención.</p>
       </div>
       <ul className="workspace-overview-links">
-        {consultant ? <>
-          {latest && <li><Link href={`/consultoria/${company.id}/${latest.id}/revision`}>Revisar hallazgos <span aria-hidden="true">→</span></Link></li>}
-          <li><Link href={`/consultoria/${company.id}/campanas`}>Gestionar campañas <span aria-hidden="true">→</span></Link></li>
-        </> : <li><Link href={`/consultoria/${company.id}/portal`}>Abrir el portal <span aria-hidden="true">→</span></Link></li>}
+        <li><Link href="/consultoria">Ver la cartera completa <span aria-hidden="true">→</span></Link></li>
       </ul>
-      {results?.state === "error" && <p role="alert">{results.message}</p>}
     </section>
   </div>;
 }
@@ -426,7 +438,8 @@ export default function Consultancy() {
   const users = useLoad(() => api.demoUsers(), []);
   const selected = users?.state === "ready" ? (users.data.find((u) => u.id === user) ?? null) : null;
   const companies = useLoad(selected ? () => api.companies(selected.id) : null, [selected?.id]);
-  const company = companies?.state === "ready" ? companies.data.find((item) => item.id === path.split("/")[2]) ?? companies.data[0] : undefined;
+  // The company comes from the route; it is implicit only for an identity with a single company (the client's own).
+  const company = companies?.state === "ready" ? companies.data.find((item) => item.id === path.split("/")[2]) ?? (companies.data.length === 1 ? companies.data[0] : undefined) : undefined;
   const campaigns = useLoad(selected?.role === "consultor" && company ? () => api.campaigns(selected.id, company.id) : null, [selected?.id, company?.id]);
   const campaign = campaigns?.state === "ready" ? campaigns.data.find((item) => item.id === path.split("/")[3]) ?? campaigns.data.filter((item) => item.status !== "abierta").at(-1) : undefined;
   if (path === "/consultoria/sesion-cerrada") return <SessionClosed />;
@@ -450,6 +463,7 @@ export default function Consultancy() {
           {selected && <Route path="/consultoria/:company/:campaign/planes"><ReviewView user={user} mode="planes" /></Route>}
           {selected && <Route path="/consultoria/:company/:campaign/informes"><ReviewView user={user} mode="informes" /></Route>}
           {selected && <Route path="/consultoria/:company/:campaign"><CampaignView user={user} /></Route>}
+          {selected && <Route path="/consultoria/:company">{selected.role === "consultor" ? <CompanySummary key={path} user={selected} /> : <Redirect to="/consultoria/inicio" />}</Route>}
           <Route>{selected ? <Portfolio user={selected} /> : <WorkspaceHome user={null} />}</Route>
         </Switch>
       </WorkspaceShell></WorkspaceContext.Provider>}</Status>

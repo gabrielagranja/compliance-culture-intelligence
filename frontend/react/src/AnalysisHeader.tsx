@@ -18,7 +18,7 @@ export default function AnalysisHeader({ title, tab, context = "campaign" }: { t
   const changeCompany = (id: string) => {
     if (!user || id === company?.id) return;
     const rest = segments.slice(3);
-    if (!isCampaignId(rest[0])) return navigate(`/consultoria/${id}/${rest.join("/")}`);
+    if (!isCampaignId(rest[0])) return navigate(rest.length ? `/consultoria/${id}/${rest.join("/")}` : `/consultoria/${id}`);
     api.campaigns(user.id, id).then(
       (list) => {
         const latest = list.filter((c) => c.status !== "abierta").at(-1);
