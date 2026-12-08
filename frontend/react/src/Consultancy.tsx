@@ -5,6 +5,8 @@ import Review from "./Review";
 import CopilotPanel from "./CopilotPanel";
 import WorkspaceShell from "./WorkspaceShell";
 import Login from "./Login";
+import AnalysisHeader from "./AnalysisHeader";
+import { WorkspaceContext } from "./workspaceContext";
 import AnalysisWorkspace from "./AnalysisWorkspace";
 import EditorialPhoto from "./EditorialPhoto";
 // Recharts is only downloaded when the comparison is opened.
@@ -185,70 +187,19 @@ function Portfolio({ user }: { user: DemoUser }) {
   );
 }
 
-// 8.1: the analysis screens keep the review at one click and the contextual copilot at hand.
-function WithCopilot({ user, company, children }: { user: string; company: string; children: ReactNode }) {
-  const [open, setOpen] = useState(false);
-  const campaigns = useLoad(() => api.campaigns(user, company), [user, company]);
-  const latest = campaigns?.state === "ready" ? campaigns.data.filter((c) => c.status !== "abierta").at(-1) : undefined;
-  return (
-    <div className="analysis-layout">
-      <div>{children}</div>
-      <aside aria-label="Copiloto durante el análisis">
-        {latest && (
-          <nav aria-label="Seguir el análisis" className="next-steps">
-            <h2 className="accent-heading">Hallazgos y siguientes pasos</h2>
-            <ul>
-              <li>
-                <Link href={`/consultoria/${company}/${latest.id}/revision`}>
-                  Revisión de hallazgos · {latest.label.toLowerCase()} <span aria-hidden="true">→</span>
-                </Link>
-              </li>
-              <li>
-                <Link href={`/consultoria/${company}/${latest.id}`}>
-                  Resultados por bloque y pregunta <span aria-hidden="true">→</span>
-                </Link>
-              </li>
-              <li>
-                <Link href={`/consultoria/${company}/evolucion`}>
-                  Comparativa de campañas <span aria-hidden="true">→</span>
-                </Link>
-              </li>
-              <li>
-                <Link href={`/consultoria/${company}/portal`}>
-                  Vista previa del portal <span aria-hidden="true">→</span>
-                </Link>
-              </li>
-            </ul>
-          </nav>
-        )}
-        <button type="button" className="button-primary copilot-toggle" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
-          {open ? "Ocultar el copiloto" : "Consultar al copiloto"} <span aria-hidden="true">{open ? "↑" : "→"}</span>
-        </button>
-        {open && <CopilotPanel user={user} company={company} audience="consultora" />}
-      </aside>
-    </div>
-  );
-}
-
 function CampaignView({ user }: { user: string }) {
   const { company = "", campaign = "", tab, question } = useParams<{ company: string; campaign: string; tab?: string; question?: string }>();
   const results = useLoad(() => api.results(user, company, campaign), [user, company, campaign]);
   const campaignList = useLoad(() => api.campaigns(user, company), [user, company]);
   const findings = useLoad(() => review.list(user, company, campaign), [user, company, campaign]);
   const evolution = useLoad(() => api.evolution(user, company), [user, company]);
+  const pending = findings?.state === "ready" ? findings.data.filter((item) => !["aprobado", "publicado", "descartado"].includes(item.status)).length : undefined;
   return (
-    <>
-      <p>
-        <Link href="/consultoria">Volver a las empresas</Link>
-      </p>
-      <WithCopilot user={user} company={company}>
-        <Status load={results}>
-          {(data: CampaignResults) => (
-            <AnalysisWorkspace key={`${company}/${campaign}/${tab ?? "resumen"}/${question ?? ""}`} data={data} company={company} campaign={campaign} tab={question ? "detalle-pregunta" : tab} questionId={question} evolution={evolution?.state === "ready" ? evolution.data : undefined} campaignsCount={campaignList?.state === "ready" ? campaignList.data.filter((item) => item.status !== "abierta").length : undefined} findingsCount={findings?.state === "ready" ? findings.data.length : undefined} />
-          )}
-        </Status>
-      </WithCopilot>
-    </>
+    <Status load={results}>
+      {(data: CampaignResults) => (
+        <AnalysisWorkspace key={`${company}/${campaign}/${tab ?? "resumen"}/${question ?? ""}`} data={data} company={company} campaign={campaign} tab={question ? "detalle-pregunta" : tab} questionId={question} evolution={evolution?.state === "ready" ? evolution.data : undefined} campaignsCount={campaignList?.state === "ready" ? campaignList.data.filter((item) => item.status !== "abierta").length : undefined} pendingFindings={pending} />
+      )}
+    </Status>
   );
 }
 
@@ -257,9 +208,6 @@ function PortalView({ user }: { user: DemoUser }) {
   const portal = useLoad(() => api.portal(user.id, company), [user.id, company]);
   return (
     <>
-      <p>
-        <Link href="/consultoria">Volver a las empresas</Link>
-      </p>
       <Status load={portal}>
         {(data: PortalContent) => <Portal data={data} preview={user.role === "consultor"} user={user.id} />}
       </Status>
@@ -270,38 +218,38 @@ function PortalView({ user }: { user: DemoUser }) {
 
 function ReviewView({ user, mode = "hallazgos" }: { user: string; mode?: "hallazgos" | "planes" | "informes" }) {
   const { company = "", campaign = "" } = useParams<{ company: string; campaign: string }>();
-  return (
-    <>
-      <p>
-        <Link href="/consultoria">Volver a las empresas</Link>
-      </p>
-      <WithCopilot user={user} company={company}>
-        <Review key={`${user}/${company}/${campaign}/${mode}`} user={user} company={company} campaign={campaign} mode={mode} />
-      </WithCopilot>
-    </>
-  );
+  return <Review key={`${user}/${company}/${campaign}/${mode}`} user={user} company={company} campaign={campaign} mode={mode} />;
 }
 
 function EvolutionView({ user }: { user: string }) {
   const { company = "" } = useParams<{ company: string }>();
   const evolution = useLoad(() => api.evolution(user, company), [user, company]);
   const companies = useLoad(() => api.companies(user), [user]);
-  const campaigns = useLoad(() => api.campaigns(user, company), [user, company]);
   const name = companies?.state === "ready" ? companies.data.find((c) => c.id === company)?.name : undefined;
-  const latest = campaigns?.state === "ready" ? campaigns.data.filter((item) => item.status !== "abierta").at(-1) : undefined;
   return (
-    <div className="workspace-stack workspace-evolution">
-      <header className="workspace-heading"><p>Análisis · {name ?? company}</p><h2>Evolución de la cultura</h2><p>Comparación de campañas y dimensiones publicables.</p></header>
-      <nav className="workspace-tabs" aria-label="Secciones del análisis"><Link href={latest ? `/consultoria/${company}/${latest.id}` : `/consultoria/${company}/campanas`}>Resumen</Link><Link href={latest ? `/consultoria/${company}/${latest.id}/analisis/bloques` : `/consultoria/${company}/campanas`}>8 bloques</Link><Link href={latest ? `/consultoria/${company}/${latest.id}/analisis/preguntas` : `/consultoria/${company}/campanas`}>12 preguntas</Link><Link href={latest ? `/consultoria/${company}/${latest.id}/analisis/areas` : `/consultoria/${company}/campanas`}>Áreas</Link><Link href={`/consultoria/${company}/evolucion`} aria-current="page">Evolución</Link></nav>
-      <WithCopilot user={user} company={company}>
-        <Status load={evolution}>
-          {(data: EvolutionResult) => (
-            <Suspense fallback={<p role="status">Cargando el gráfico…</p>}>
-              <div className="workspace-card"><Evolution key={company} data={data} company={name} /></div>
-            </Suspense>
-          )}
-        </Status>
-      </WithCopilot>
+    <div className="ws-page">
+      <AnalysisHeader title="Evolución de la cultura" tab="evolucion" />
+      <Status load={evolution}>
+        {(data: EvolutionResult) => (
+          <div className="ws-split">
+            <section className="workspace-card" aria-labelledby="evolution-title">
+              <h3 id="evolution-title">Evolución por dimensión</h3>
+              <Suspense fallback={<p role="status">Cargando el gráfico…</p>}>
+                <Evolution key={company} data={data} company={name} compact />
+              </Suspense>
+            </section>
+            <aside className="workspace-card ws-side ws-actions" aria-labelledby="comparison-title">
+              <h3 id="comparison-title">Comparación</h3>
+              <ul>
+                <li><div><strong>Campañas comparables</strong><span>{data.status === "comparable" ? `${data.campaigns.length} · misma versión del Pulse (${data.questionnaire_version})` : data.reason}</span></div></li>
+                <li><div><strong>Variación observada</strong><span>En puntos porcentuales, entre la primera y la última campaña (tabla de valores)</span></div></li>
+                <li><div><strong>Sin cambio concluyente</strong><span>Una diferencia pequeña puede deberse al azar: evita sobreinterpretarla</span></div></li>
+                <li><div><strong>Privacidad</strong><span>{data.status === "comparable" ? `Solo agregados publicados; un grupo con menos de ${data.privacy.minimum_publication} respuestas en alguna campaña no se muestra` : "Solo agregados publicados"}</span></div></li>
+              </ul>
+            </aside>
+          </div>
+        )}
+      </Status>
     </div>
   );
 }
@@ -430,7 +378,7 @@ export default function Consultancy() {
   if (path === "/consultoria/sesion-cerrada") return <SessionClosed />;
   return (
     <section className="consultancy-root">
-      <Status load={users}>{(list: DemoUser[]) => !selected ? <Login users={list} onSignIn={setUser} /> : <WorkspaceShell users={list} user={selected} companies={companies?.state === "ready" ? companies.data : []} company={company} campaign={campaign} campaigns={campaigns?.state === "ready" ? campaigns.data : []} onUserChange={setUser}>
+      <Status load={users}>{(list: DemoUser[]) => !selected ? <Login users={list} onSignIn={setUser} /> : <WorkspaceContext.Provider value={{ user: selected, companies: companies?.state === "ready" ? companies.data : [], company, campaigns: campaigns?.state === "ready" ? campaigns.data : [], campaign }}><WorkspaceShell users={list} user={selected} companies={companies?.state === "ready" ? companies.data : []} company={company} campaign={campaign} campaigns={campaigns?.state === "ready" ? campaigns.data : []} onUserChange={setUser}>
         <p className="notice">Identidad de demostración: eliges un usuario ficticio. No es un inicio de sesión ni autenticación de producción.</p>
         <Switch>
           <Route path="/consultoria/inicio"><WorkspaceHome user={selected} /></Route>
@@ -450,7 +398,7 @@ export default function Consultancy() {
           {selected && <Route path="/consultoria/:company/:campaign"><CampaignView user={user} /></Route>}
           <Route>{selected ? <Portfolio user={selected} /> : <WorkspaceHome user={null} />}</Route>
         </Switch>
-      </WorkspaceShell>}</Status>
+      </WorkspaceShell></WorkspaceContext.Provider>}</Status>
     </section>
   );
 }

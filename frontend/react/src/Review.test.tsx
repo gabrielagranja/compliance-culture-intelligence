@@ -85,7 +85,7 @@ async function open(identity: string) {
   const user = userEvent.setup();
   render(<App />);
   await signIn(user, identity);
-  await user.click(await screen.findByRole("button", { name: "Viabilidad en descenso" }));
+  await user.click(await screen.findByRole("button", { name: /^Viabilidad en descenso/ }));
   await screen.findByRole("heading", { name: "Viabilidad en descenso" });
   return user;
 }
@@ -130,22 +130,39 @@ test("las hipótesis del modelo se presentan como borrador pendiente de revisió
   expect(await screen.findByRole("note")).toBeTruthy();
 });
 
-test("el informe de la campaña: borradores para la consultora y aprobación reservada a Alejandro", async () => {
-  await open("consultora");
-  expect(await screen.findByRole("button", { name: "Descargar versión 1" })).toBeTruthy();
-  expect(screen.queryByRole("button", { name: /Aprobar versión 1 del informe/ })).toBeNull();
-  cleanup();
-  const user = await open("alejandro");
-  await user.click(await screen.findByRole("button", { name: "Aprobar versión 1 del informe" }));
-  expect(posts.at(-1)!.url).toBe("/api/v1/companies/empresa-fixture/campaigns/2026-11/reports/1/approve");
-});
-
-test("la ruta de Informes separa el flujo de PDF de la revisión de hallazgos", async () => {
+async function openReports(identity: string) {
   location.hash = "#/consultoria/empresa-fixture/2026-11/informes";
   const user = userEvent.setup();
   render(<App />);
-  await signIn(user, "alejandro");
-  expect(await screen.findByRole("heading", { name: "Informes" })).toBeTruthy();
-  expect(await screen.findByRole("button", { name: "Descargar versión 1" })).toBeTruthy();
+  await signIn(user, identity);
+  return user;
+}
+
+test("el informe de la campaña: borradores para la consultora y aprobación reservada a Alejandro", async () => {
+  await openReports("consultora");
+  expect(await screen.findByRole("button", { name: "Descargar borrador v1" })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Generar versión PDF" })).toBeTruthy();
+  expect(screen.queryByRole("button", { name: /Aprobar versión/ })).toBeNull();
+  cleanup();
+  const user = await openReports("alejandro");
+  await user.click(await screen.findByRole("button", { name: "Aprobar versión 1" }));
+  expect(posts.at(-1)).toMatchObject({ user: "alejandro", url: "/api/v1/companies/empresa-fixture/campaigns/2026-11/reports/1/approve" });
+});
+
+test("la ruta de Informes separa el flujo de PDF de la revisión de hallazgos", async () => {
+  await openReports("alejandro");
+  expect(await screen.findByRole("heading", { level: 2, name: "Informes y publicación" })).toBeTruthy();
+  expect(await screen.findByRole("button", { name: "Descargar borrador v1" })).toBeTruthy();
   expect(screen.queryByRole("button", { name: "Importar propuestas del motor" })).toBeNull();
+  expect(screen.queryByLabelText("Nuevo estado")).toBeNull();
+});
+
+test("la revisión no ofrece el informe y Planes sin acciones lleva a la revisión", async () => {
+  location.hash = "#/consultoria/empresa-fixture/2026-11/planes";
+  const user = userEvent.setup();
+  render(<App />);
+  await signIn(user, "alejandro");
+  expect(await screen.findByRole("heading", { level: 2, name: "Planes de acción" })).toBeTruthy();
+  expect((await screen.findByRole("link", { name: /Revisar y aprobar hallazgos/ })).getAttribute("href")).toBe("#/consultoria/empresa-fixture/2026-11/revision");
+  expect(screen.queryByRole("button", { name: /Descargar borrador/ })).toBeNull();
 });

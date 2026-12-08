@@ -209,7 +209,7 @@ export default function WorkspaceShell({ users, user, companies = [], company, c
         </button>
       </nav>
       <div className="workspace-content" ref={content} tabIndex={-1} aria-label="Contenido de consultoría"><h1 className="workspace-sr-only">Espacio de consultoría</h1>{children}</div>
-      {user && company && !/\/analisis(?:\/|$)|\/evolucion$|\/revision$|\/planes$|\/informes$|\/portal$|\/copilot$|\/\d{4}-\d{2}$/.test(path) && <>
+      {user && company && !/\/portal$|\/copilot$/.test(path) && <>
         <button type="button" className="workspace-copilot-launch" aria-expanded={copilotOpen} aria-controls="workspace-copilot" onClick={() => setCopilotOpen((value) => !value)}><span aria-hidden="true" className="workspace-copilot-mark"><img src={dot} alt="" width={275} height={230} /><b>IA</b></span> <span className="workspace-copilot-text">Copilot IA <small>Abrir asistente</small></span></button>
         {copilotOpen && <aside id="workspace-copilot" className="workspace-copilot-drawer" aria-label="Copilot IA"><button type="button" className="workspace-copilot-close" onClick={() => setCopilotOpen(false)}>Cerrar panel</button><CopilotPanel user={user.id} company={company.id} audience={user.role === "consultor" ? "consultora" : "empresa"} /></aside>}
       </>}

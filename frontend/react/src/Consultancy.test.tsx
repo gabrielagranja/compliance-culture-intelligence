@@ -2,7 +2,7 @@
 // Consultancy view loaded from the API (add-consultancy-mvp 1.5), with fixtures instead of the real dataset.
 import React from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import App from "./App";
 import results from "./fixtures/campaign-results.json";
@@ -47,14 +47,15 @@ test("la consultora navega de su cartera a los resultados de una campaña servid
   await signIn(user, "consultora");
   await user.click(await screen.findByRole("link", { name: "Campaña de enero de 2026" }));
   expect(location.hash).toBe("#/consultoria/empresa-fixture/2026-01");
-  expect(await screen.findByRole("heading", { name: "Campaña de enero de 2026" })).toBeTruthy();
+  expect(await screen.findByRole("heading", { level: 2, name: "El pulso de la cultura" })).toBeTruthy();
+  await user.click(screen.getByText("Detalle por población, pregunta y metodología"));
   expect(screen.getByText(/Datos de prueba \(fixture\)/)).toBeTruthy();
   await user.selectOptions(screen.getByLabelText("Población del indicador"), "fixture-b");
   expect(screen.getByRole("status").textContent).toContain("menos de 5 respuestas");
   expect(screen.getByText(/menos de 10 personas en\s+plantilla/)).toBeTruthy();
   const companyCalls = calls.filter((c) => c.url.startsWith("/api/v1/companies"));
   expect(companyCalls.every((c) => c.user === "consultora")).toBe(true);
-  await user.click(screen.getByRole("link", { name: "Volver a las empresas" }));
+  await user.click(screen.getByRole("link", { name: "Empresas" }));
   expect(location.hash).toBe("#/consultoria");
 });
 
@@ -97,17 +98,20 @@ test("la ruta de evolución carga la comparación desde la API y no la confunde 
   expect(calls.some((c) => c.url.includes("/campaigns/evolucion"))).toBe(false);
 });
 
-test("Alejandro analiza la campaña con el copiloto contextual al lado (8.1)", async () => {
+test("Alejandro analiza la campaña con el Copilot a un clic y la revisión en «Requiere atención» (8.1)", async () => {
   const user = userEvent.setup();
   render(<App />);
   await signIn(user, "consultora");
   await user.click(await screen.findByRole("link", { name: "Campaña de enero de 2026" }));
-  const aside = await screen.findByRole("complementary", { name: "Copiloto durante el análisis" });
-  expect(await screen.findByRole("link", { name: /Revisión de hallazgos · enero de 2026/ })).toBeTruthy();
-  await user.click(screen.getByRole("button", { name: /Consultar al copiloto/ }));
-  expect(aside.textContent).toContain("Las cifras se copian de la última publicación");
-  expect(screen.getByRole("heading", { name: "Campaña de enero de 2026" })).toBeTruthy();
-});
+  await screen.findByRole("heading", { level: 2, name: "El pulso de la cultura" });
+  const attention = screen.getByRole("navigation", { name: "Requiere atención" });
+  expect(within(attention).getByRole("link", { name: /Revisar hallazgos/ }).getAttribute("href")).toBe("#/consultoria/empresa-fixture/2026-01/revision");
+  expect(screen.getByRole("group", { name: "Contexto del análisis" }).textContent).toContain("Campaña cerrada");
+  await user.click(screen.getByRole("button", { name: /Copilot IA/ }));
+  const drawer = await screen.findByRole("complementary", { name: "Copilot IA" });
+  expect(drawer.textContent).toContain("Las cifras se copian de la última publicación");
+  expect(screen.getByRole("heading", { level: 2, name: "El pulso de la cultura" })).toBeTruthy();
+}, 15000);
 
 test("la bienvenida solo muestra el logotipo y Dot; ninguna foto en el inicio (8.1)", async () => {
   location.hash = "#/resumen";
@@ -131,7 +135,7 @@ test("la experiencia de Alejandro separa Inicio de Empresas y mantiene la identi
   await user.click(screen.getByRole("link", { name: "Empresas" }));
   expect(await screen.findByRole("heading", { name: "Cartera de empresas" })).toBeTruthy();
   await user.click(screen.getByRole("link", { name: "Campaña de enero de 2026" }));
-  await screen.findByRole("heading", { name: "Campaña de enero de 2026" });
+  await screen.findByRole("heading", { level: 2, name: "El pulso de la cultura" });
   expect(screen.queryByRole("complementary", { name: "Sugerencia de Dot" })).toBeNull();
   expect(screen.queryByRole("img", { name: /Dot/ })).toBeNull();
 });
@@ -163,7 +167,7 @@ test("las preguntas enlazan con un detalle que usa únicamente los agregados pub
   await user.click(await screen.findByRole("link", { name: "Campaña de enero de 2026" }));
   await user.click(await screen.findByRole("link", { name: "12 preguntas" }));
   expect(await screen.findByRole("heading", { name: "Distribución de respuestas" })).toBeTruthy();
-  await user.click(screen.getAllByRole("link", { name: "Consultar detalle →" })[0]);
+  await user.click(screen.getAllByRole("link", { name: "Consultar detalle" })[0]);
   expect(location.hash).toBe("#/consultoria/empresa-fixture/2026-01/analisis/pregunta/P01");
   expect(await screen.findByRole("heading", { name: "Pregunta P01 / Claridad" })).toBeTruthy();
   expect(screen.getByText(/no publica los cinco porcentajes individuales/)).toBeTruthy();

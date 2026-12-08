@@ -26,8 +26,8 @@ const trendLabel: Record<string, string> = {
   empeora: "empeora",
 };
 
-// Single series: the chart title names it, so no legend. Colour validated with the dataviz checks.
-const SERIES_COLOR = "#2859A1";
+// Single series: the chart title names it, so no legend. Darkest step of the validated campaign ramp (approved green palette).
+const SERIES_COLOR = "#2F5317";
 
 // "Noviembre de 2026" → month over year, so three campaigns fit on a phone without overlapping.
 function CampaignTick({
@@ -244,9 +244,11 @@ function CultureDotPlot({
 export default function Evolution({
   data,
   company,
+  compact = false,
 }: {
   data: EvolutionResult;
   company?: string;
+  compact?: boolean;
 }) {
   const [dimension, setDimension] = useState(
     data.status === "comparable" ? data.dimensions[0].id : "",
@@ -261,9 +263,9 @@ export default function Evolution({
   const label = (id: string) =>
     data.dimensions.find((d) => d.id === id)?.label ?? id;
   return (
-    <section>
-      <h2 className="accent-heading">Evolución por dimensión</h2>
-      <p className="dashboard-meta">
+    <section className={compact ? "evolution-compact" : undefined}>
+      {!compact && <h2 className="accent-heading">Evolución por dimensión</h2>}
+      {!compact && <p className="dashboard-meta">
         {company && <strong>{company}</strong>}
         {selected?.status === "published" && (
           <span>
@@ -275,13 +277,13 @@ export default function Evolution({
             )}
           </span>
         )}
-      </p>
-      <p className="notice">{data.scenario.notice}</p>
-      <p>
+      </p>}
+      <p className={compact ? "ws-note" : "notice"}>{data.scenario.notice}</p>
+      {!compact && <p>
         Solo se comparan resultados agregados y publicados de cada campaña, sin
         seguir a ninguna persona. Un grupo protegido en alguna campaña no se
         muestra en ninguna.
-      </p>
+      </p>}
       <label htmlFor="evolution-group">Población</label>
       <select
         id="evolution-group"
@@ -319,6 +321,7 @@ export default function Evolution({
             campaigns={labels}
             series={selected.dimensions[dimension]}
           />
+          {!compact && <>
           <h3>
             Evolución entre campañas: los {data.dimensions.length} bloques
           </h3>
@@ -327,6 +330,9 @@ export default function Evolution({
             campaigns={labels}
             series={selected.dimensions}
           />
+          </>}
+          <details className="ws-table-details" open={!compact}>
+          <summary>Ver tabla de valores</summary>
           <div className="table-scroll" tabIndex={0} role="region" aria-label="Tabla (desplazable en horizontal)">
             <table>
               <caption>
@@ -371,6 +377,7 @@ export default function Evolution({
               </tbody>
             </table>
           </div>
+          </details>
         </>
       )}
     </section>
