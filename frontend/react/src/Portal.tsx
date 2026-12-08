@@ -1,6 +1,5 @@
 // Corporate portal (add-consultancy-mvp 5.1): read-only, built only from the snapshots
 // that the approver published. This view never asks for live results.
-import EditorialPhoto from "./EditorialPhoto";
 import { useState } from "react";
 import {
   ApiError,
@@ -200,11 +199,9 @@ function Reports({ data, user }: { data: PortalContent; user: string }) {
 export default function Portal({ data, preview, user }: { data: PortalContent; preview: boolean; user: string }) {
   const empty = !data.results.length && !data.insights.length;
   return (
-    <>
-      <div className="hero">
-        <h2>Portal de {data.company.name}</h2>
-        <EditorialPhoto slot="portal" />
-      </div>
+    <div className="workspace-portal workspace-stack">
+      <header className="workspace-heading"><p>Portal del cliente · {data.company.name}</p><h2>Portal del cliente</h2><p>Contenido publicado para la empresa. Vista de solo lectura.</p></header>
+      <div className="workspace-card workspace-portal-overview"><h3>Portal de {data.company.name}</h3><p>Vista previa del portal corporativo</p><div className="workspace-portal-summary"><div><strong>Resultados publicados</strong><span>{data.results.length ? `${data.results.length} campaña${data.results.length === 1 ? "" : "s"} publicada${data.results.length === 1 ? "" : "s"}` : "Sin publicación"}</span></div><div><strong>Hallazgos finales y recomendaciones</strong><span>{data.insights.length ? `${data.insights.length} hallazgo${data.insights.length === 1 ? "" : "s"} publicado${data.insights.length === 1 ? "" : "s"}` : "Sin publicación"}</span></div><div><strong>Planes compartidos e informes aprobados</strong><span>{data.actions.length} acciones · {data.reports.length} informes</span></div></div></div>
       <p className="notice">
         {preview ? "Vista previa de la consultora: así lo ve la empresa. " : ""}
         Solo lectura. {data.notice}
@@ -227,6 +224,6 @@ export default function Portal({ data, preview, user }: { data: PortalContent; p
           ))}
         </section>
       )}
-    </>
+    </div>
   );
 }

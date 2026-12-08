@@ -170,7 +170,7 @@ function NewAction({ me, company, insight, onDone }: { me: Me; company: string; 
   );
 }
 
-function InsightPanel({ me, company, id, onChanged }: { me: Me; company: string; id: number; onChanged: () => void }) {
+function InsightPanel({ me, company, id, onChanged, focusPlan = false }: { me: Me; company: string; id: number; onChanged: () => void; focusPlan?: boolean }) {
   const [insight, setInsight] = useState<InsightDetail | null>(null);
   const [error, setError] = useState("");
   const [version, setVersion] = useState(0);
@@ -221,6 +221,8 @@ function InsightPanel({ me, company, id, onChanged }: { me: Me; company: string;
         ))}
       </ul>
       <p className="source">{insight.content.evidence.length} evidencias verificadas</p>
+
+      {focusPlan && <><h4>Nueva acción vinculada al hallazgo aprobado</h4><NewAction me={me} company={company} insight={insight} onDone={reload} /></>}
 
       <h4>Revisión</h4>
       <form
@@ -315,7 +317,7 @@ function InsightPanel({ me, company, id, onChanged }: { me: Me; company: string;
           <ActionRow key={`${a.id}:${a.revision}`} me={me} company={company} action={a} onDone={reload} />
         ))}
       </ul>
-      <NewAction me={me} company={company} insight={insight} onDone={reload} />
+      {!focusPlan && <NewAction me={me} company={company} insight={insight} onDone={reload} />}
 
       <details>
         <summary>Historial ({insight.versions.length} versiones, {insight.comments.length} observaciones)</summary>
@@ -338,61 +340,36 @@ function InsightPanel({ me, company, id, onChanged }: { me: Me; company: string;
 }
 
 function CampaignReport({ me, company, campaign }: { me: Me; company: string; campaign: string }) {
-  const [versions, setVersions] = useState<ReportVersion[]>([]);
+  const [versions, setVersions] = useState<ReportVersion[] | null>(null);
+  const [error, setError] = useState("");
   const [tick, setTick] = useState(0);
   const { message, busy, run } = useAction(() => setTick((t) => t + 1));
   useEffect(() => {
     let active = true;
+    setVersions(null);
     review.reports(me.id, company).then(
-      (list) => active && setVersions(list.filter((r) => r.campaign_id === campaign)),
-      () => active && setVersions([]),
+      (list) => active && (setVersions(list.filter((r) => r.campaign_id === campaign)), setError("")),
+      (cause: unknown) => active && setError(cause instanceof ApiError ? cause.message : "No se han podido cargar los informes."),
     );
     return () => {
       active = false;
     };
   }, [me.id, company, campaign, tick]);
   return (
-    <section aria-labelledby="report-title">
-      <h3 id="report-title">Informe de la campaña</h3>
-      <p>Se genera solo con el contenido ya publicado en el portal. La empresa solo descarga versiones aprobadas.</p>
-      <button disabled={busy} onClick={() => run(() => review.createReport(me.id, company, campaign), "Borrador del informe generado.")}>
-        Generar borrador del informe
-      </button>
-      <ul>
-        {versions.map((v) => (
-          <li key={v.version}>
-            Versión {v.version} · {v.status === "aprobado" ? "Aprobada" : "Borrador"}{" "}
-            <button
-              disabled={busy}
-              onClick={() =>
-                run(
-                  () => apiDownload(reportPath(company, campaign, v.version), me.id, reportFile(company, campaign, v.version)),
-                  "Informe descargado.",
-                )
-              }
-            >
-              Descargar versión {v.version}
-            </button>
-            {v.status === "borrador" && me.permissions.includes("aprobar") && (
-              <button
-                disabled={busy}
-                onClick={() => run(() => review.approveReport(me.id, company, campaign, v.version), "Informe aprobado.")}
-              >
-                Aprobar versión {v.version} del informe
-              </button>
-            )}
-          </li>
-        ))}
-      </ul>
+    <section aria-labelledby="report-title" className="workspace-report workspace-stack">
+      <div className="workspace-card table-scroll" tabIndex={0} role="region" aria-label="Versiones del informe"><h3 id="report-title">Versiones del informe</h3>{error ? <p role="alert">{error}</p> : versions === null ? <p role="status">Cargando versiones…</p> : versions.length === 0 ? <p role="status">Todavía no hay versiones del informe.</p> : <table><caption>Informes de la campaña</caption><thead><tr><th scope="col">Informe</th><th scope="col">Versión</th><th scope="col">Estado</th><th scope="col">Acción</th></tr></thead><tbody>{versions.map((v) => <tr key={v.version}><th scope="row">Informe de {campaign}</th><td>{v.version}</td><td>{v.status === "aprobado" ? "Aprobado" : "Borrador"}</td><td><button disabled={busy} onClick={() => run(() => apiDownload(reportPath(company, campaign, v.version), me.id, reportFile(company, campaign, v.version)), "Informe descargado.")}>Descargar versión {v.version}</button>{v.status === "borrador" && me.permissions.includes("aprobar") && <button disabled={busy} onClick={() => run(() => review.approveReport(me.id, company, campaign, v.version), "Informe aprobado.")}>Aprobar versión {v.version} del informe</button>}</td></tr>)}</tbody></table>}</div>
+      <div className="workspace-card"><h3>Preparar informe ejecutivo</h3><p>Se genera solo con contenido ya publicado en el portal. La empresa descarga únicamente versiones aprobadas.</p><button disabled={busy} onClick={() => run(() => review.createReport(me.id, company, campaign), "Borrador del informe generado.")}>Generar borrador del informe</button></div>
       <Feedback message={message} />
     </section>
   );
 }
 
-export default function Review({ user, company, campaign }: { user: string; company: string; campaign: string }) {
+export default function Review({ user, company, campaign, mode = "hallazgos" }: { user: string; company: string; campaign: string; mode?: "hallazgos" | "planes" | "informes" }) {
   const [me, setMe] = useState<Me | null>(null);
   const [items, setItems] = useState<InsightSummary[] | null>(null);
   const [selected, setSelected] = useState<number | null>(null);
+  const [planRows, setPlanRows] = useState<ActionPlan[] | null>(null);
+  const [planError, setPlanError] = useState("");
   const [error, setError] = useState("");
   const [version, setVersion] = useState(0);
   const refresh = () => setVersion((v) => v + 1);
@@ -407,52 +384,27 @@ export default function Review({ user, company, campaign }: { user: string; comp
       active = false;
     };
   }, [user, company, campaign, version]);
+  useEffect(() => {
+    if (mode !== "planes" || !me || !items) return;
+    let active = true;
+    setPlanRows(null);
+    Promise.all(items.map((item) => review.detail(user, company, item.id))).then(
+      (details) => active && (setPlanRows(details.flatMap((detail) => detail.actions)), setPlanError("")),
+      (cause: unknown) => active && setPlanError(cause instanceof ApiError ? cause.message : "No se han podido cargar los planes."),
+    );
+    return () => { active = false; };
+  }, [mode, me, items, user, company]);
   if (error) return <p role="alert">{error}</p>;
   if (!me || !items) return <p role="status">Cargando la revisión…</p>;
+  const selectedId = selected ?? (mode === "planes" ? items.find((item) => item.status === "aprobado")?.id ?? null : items[0]?.id ?? null);
   return (
-    <section aria-labelledby="review-title">
-      <h2 id="review-title">Revisión de hallazgos</h2>
-      <p className="notice">
-        Las propuestas del motor y del modelo son borradores: nada llega a la empresa sin la aprobación y la publicación
-        de Alejandro.
-      </p>
-      <button disabled={busy} onClick={() => run(() => review.import(user, company, campaign), "Propuestas importadas.")}>
-        Importar propuestas del motor
-      </button>
+    <section aria-labelledby="review-title" className="workspace-review workspace-stack">
+      <header className="workspace-heading"><p>{mode === "planes" ? "Planes de acción" : mode === "informes" ? "Informes · Publicación" : "Hallazgos · Revisión profesional"} · {campaign}</p><h2 id="review-title">{mode === "planes" ? "Planes de acción" : mode === "informes" ? "Informes" : "Revisión de hallazgos"}</h2><p>{mode === "planes" ? "Seguimiento de intervenciones y acciones vinculadas a hallazgos aprobados." : mode === "informes" ? "Versiones aprobadas y preparación del informe ejecutivo." : "Los hallazgos requieren revisión antes de su aprobación y publicación."}</p></header>
+      {mode === "hallazgos" && <button className="workspace-review-import" disabled={busy} onClick={() => run(() => review.import(user, company, campaign), "Propuestas importadas.")}>Importar propuestas del motor</button>}
       <Feedback message={message} />
-      {items.length === 0 ? (
-        <p role="status">Todavía no hay hallazgos en revisión para esta campaña.</p>
-      ) : (
-        <div className="table-scroll" tabIndex={0} role="region" aria-label="Tabla (desplazable en horizontal)"><table>
-          <caption>Hallazgos de la campaña</caption>
-          <thead>
-            <tr>
-              <th scope="col">Hallazgo</th>
-              <th scope="col">Tipo</th>
-              <th scope="col">Origen</th>
-              <th scope="col">Estado</th>
-              <th scope="col">Publicado</th>
-            </tr>
-          </thead>
-          <tbody>
-            {items.map((i) => (
-              <tr key={i.id} aria-selected={selected === i.id}>
-                <th scope="row">
-                  <button className="link-button" onClick={() => setSelected(i.id)}>
-                    {i.title}
-                  </button>
-                </th>
-                <td>{i.type}</td>
-                <td>{originLabels[i.origin]}</td>
-                <td>{label(i.status)}</td>
-                <td>{i.published_version ? `Versión ${i.published_version}` : "No"}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table></div>
-      )}
-      {selected !== null && <InsightPanel key={selected} me={me} company={company} id={selected} onChanged={refresh} />}
-      <CampaignReport me={me} company={company} campaign={campaign} />
+      {mode === "hallazgos" && (items.length === 0 ? <p role="status">Todavía no hay hallazgos en revisión para esta campaña.</p> : <div className="workspace-review-grid"><div className="workspace-card"><h3>Hallazgos · cola de revisión</h3><div className="workspace-review-list">{items.map((item) => <button key={item.id} type="button" aria-label={item.title} aria-pressed={selectedId === item.id} onClick={() => setSelected(item.id)}><strong>{item.title}</strong><small>{label(item.status)} · {originLabels[item.origin]} · {item.published_version ? `Publicada v${item.published_version}` : "Sin publicar"}</small></button>)}</div></div><div className="workspace-card workspace-review-detail" aria-label="Detalle del hallazgo seleccionado">{selectedId !== null && <InsightPanel key={selectedId} me={me} company={company} id={selectedId} onChanged={refresh} />}</div></div>)}
+      {mode === "planes" && <><div className="workspace-card table-scroll" tabIndex={0} role="region" aria-label="Seguimiento de intervenciones"><h3>Seguimiento de intervenciones</h3>{planError ? <p role="alert">{planError}</p> : planRows === null ? <p role="status">Cargando planes…</p> : planRows.length === 0 ? <p role="status">Todavía no hay acciones vinculadas a hallazgos aprobados.</p> : <table><caption>Acciones del plan</caption><thead><tr><th scope="col">Acción</th><th scope="col">Hallazgo</th><th scope="col">Responsable</th><th scope="col">Prioridad</th><th scope="col">Plazo</th><th scope="col">Estado</th></tr></thead><tbody>{planRows.map((action) => <tr key={action.id}><th scope="row"><button type="button" className="link-button" onClick={() => setSelected(action.insight_id)}>{action.title}</button></th><td>{items.find((item) => item.id === action.insight_id)?.title ?? "Hallazgo aprobado"}</td><td>{action.owner}</td><td>{action.priority}</td><td>{new Date(`${action.due_date}T00:00:00`).toLocaleDateString("es-ES")}</td><td>{label(action.status)}</td></tr>)}</tbody></table>}</div><div className="workspace-card workspace-review-detail"><h3>Nueva acción vinculada a hallazgo aprobado</h3>{selectedId !== null ? <InsightPanel key={selectedId} me={me} company={company} id={selectedId} onChanged={refresh} focusPlan /> : <p role="status">Selecciona o aprueba un hallazgo antes de crear una acción.</p>}</div></>}
+      {mode !== "planes" && <CampaignReport me={me} company={company} campaign={campaign} />}
     </section>
   );
 }

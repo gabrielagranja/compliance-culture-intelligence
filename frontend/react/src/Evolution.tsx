@@ -262,7 +262,7 @@ export default function Evolution({
     data.dimensions.find((d) => d.id === id)?.label ?? id;
   return (
     <section>
-      <h2 className="accent-heading">El pulso de la cultura</h2>
+      <h2 className="accent-heading">Evolución por dimensión</h2>
       <p className="dashboard-meta">
         {company && <strong>{company}</strong>}
         {selected?.status === "published" && (
@@ -302,14 +302,6 @@ export default function Evolution({
         </p>
       ) : (
         <>
-          <h3>
-            Evolución entre campañas: los {data.dimensions.length} bloques
-          </h3>
-          <CultureDotPlot
-            dimensions={data.dimensions}
-            campaigns={labels}
-            series={selected.dimensions}
-          />
           <label htmlFor="evolution-dimension">Dimensión del gráfico</label>
           <select
             id="evolution-dimension"
@@ -326,6 +318,14 @@ export default function Evolution({
             title={label(dimension)}
             campaigns={labels}
             series={selected.dimensions[dimension]}
+          />
+          <h3>
+            Evolución entre campañas: los {data.dimensions.length} bloques
+          </h3>
+          <CultureDotPlot
+            dimensions={data.dimensions}
+            campaigns={labels}
+            series={selected.dimensions}
           />
           <div className="table-scroll" tabIndex={0} role="region" aria-label="Tabla (desplazable en horizontal)">
             <table>

@@ -1,17 +1,19 @@
 import { lazy, Suspense, useEffect, useState, type ReactNode } from "react";
-import { Link, Route, Switch, useParams } from "wouter";
-import DotPrompt from "./DotPrompt";
-import EditorialPhoto from "./EditorialPhoto";
-import Results from "./Results";
+import { Link, Route, Switch, useLocation, useParams } from "wouter";
 import Portal from "./Portal";
 import Review from "./Review";
 import CopilotPanel from "./CopilotPanel";
+import WorkspaceShell from "./WorkspaceShell";
+import AnalysisWorkspace from "./AnalysisWorkspace";
+import EditorialPhoto from "./EditorialPhoto";
+import dot from "../../assets/dot/dot-original.png";
 // Recharts is only downloaded when the comparison is opened.
 const Evolution = lazy(() => import("./Evolution"));
 import {
   api,
   apiPost,
   ApiError,
+  review,
   type Campaign,
   type CampaignResults,
   type Company,
@@ -23,25 +25,26 @@ import {
 type Load<T> = { state: "loading" } | { state: "error"; message: string } | { state: "ready"; data: T };
 
 function useLoad<T>(load: (() => Promise<T>) | null, deps: unknown[]): Load<T> | null {
-  const [value, setValue] = useState<Load<T> | null>(null);
+  const key = JSON.stringify(deps);
+  const [result, setResult] = useState<{ key: string; value: Load<T> | null }>(() => ({ key, value: load ? { state: "loading" } : null }));
   useEffect(() => {
     if (!load) {
-      setValue(null);
+      setResult({ key, value: null });
       return;
     }
     let active = true;
-    setValue({ state: "loading" });
+    setResult({ key, value: { state: "loading" } });
     load().then(
-      (data) => active && setValue({ state: "ready", data }),
+      (data) => active && setResult({ key, value: { state: "ready", data } }),
       (error: unknown) =>
         active &&
-        setValue({ state: "error", message: error instanceof ApiError ? error.message : "Error inesperado." }),
+        setResult({ key, value: { state: "error", message: error instanceof ApiError ? error.message : "Error inesperado." } }),
     );
     return () => {
       active = false;
     };
-  }, deps);
-  return value;
+  }, [key]);
+  return result.key === key ? result.value : load ? { state: "loading" } : null;
 }
 
 function Status<T>({ load, children }: { load: Load<T> | null; children: (data: T) => ReactNode }) {
@@ -99,8 +102,7 @@ function CampaignControl({ user, company, list, done }: { user: string; company:
 
 function CompanyCampaigns({ user, company }: { user: DemoUser; company: Company }) {
   const consultant = user.role === "consultor";
-  const [reload, setReload] = useState(0);
-  const campaigns = useLoad(consultant ? () => api.campaigns(user.id, company.id) : null, [user.id, company.id, reload]);
+  const campaigns = useLoad(consultant ? () => api.campaigns(user.id, company.id) : null, [user.id, company.id]);
   return (
     <li>
       <strong>{company.name}</strong>
@@ -121,9 +123,7 @@ function CompanyCampaigns({ user, company }: { user: DemoUser; company: Company 
                 <Link href={`/consultoria/${company.id}/${c.id}/revision`}>Revisión de hallazgos y planes</Link>
               </li>
             ))}
-            <li>
-              <CampaignControl user={user.id} company={company.id} list={list} done={() => setReload((n) => n + 1)} />
-            </li>
+            <li><Link href={`/consultoria/${company.id}/campanas`}>Gestionar campañas Pulse</Link></li>
             {list.filter((c) => c.status !== "abierta").length > 1 && (
               <li>
                 <Link href={`/consultoria/${company.id}/evolucion`}>Evolución entre campañas</Link>
@@ -146,49 +146,38 @@ function Portfolio({ user }: { user: DemoUser }) {
         if (!list.length) return <p role="status">Esta identidad no tiene acceso a datos de ninguna empresa.</p>;
         const current = list.find((c) => c.id === chosen) ?? list[0];
         return (
-          <div className="landing">
-            <div className="landing-hero immersive-hero">
-            <div className="hero-copy">
-            <h2 className="accent-heading display">La cultura se construye.</h2>
-            <p className="landing-lead">{list.length > 1 ? "Elige una empresa para comenzar" : "Tu empresa"}</p>
-            {list.length > 1 && (
-              <div className="company-tabs" role="group" aria-label="Empresas">
-                {list.map((c) => (
-                  <button
-                    key={c.id}
-                    type="button"
-                    aria-pressed={c.id === current.id}
-                    onClick={() => setChosen(c.id)}
-                  >
-                    {c.name}
-                  </button>
-                ))}
+          <div className="landing workspace-stack">
+            <header className="workspace-heading">
+              <p>Empresas · Cartera de demostración</p>
+              <h2>Cartera de empresas</h2>
+              <p>Selecciona una empresa para consultar sus campañas y resultados protegidos.</p>
+            </header>
+            <div className="workspace-card table-scroll" tabIndex={0} role="region" aria-label="Cartera de empresas">
+              <table>
+                <caption>Empresas disponibles para esta identidad</caption>
+                <thead><tr><th scope="col">Empresa</th><th scope="col">Campañas</th><th scope="col">Acción</th></tr></thead>
+                <tbody>{list.map((company) => <tr key={company.id}>
+                  <th scope="row">{company.name}</th>
+                  <td>Consultar campañas</td>
+                  <td><button type="button" className="link-button" onClick={() => setChosen(company.id)} aria-pressed={company.id === current.id}>Ver detalle de {company.name}</button></td>
+                </tr>)}</tbody>
+              </table>
+            </div>
+            <div className="workspace-grid">
+              <div className="workspace-card">
+                <h3>Actividad reciente</h3>
+                <p>Consulta las campañas de {current.name} y continúa el trabajo desde su estado actual.</p>
+                <ul className="portfolio"><CompanyCampaigns key={current.id} user={user} company={current} /></ul>
               </div>
-            )}
-            {user.role === "consultor" ? (
-              <Link className="button button-primary" href={`/consultoria/${current.id}/evolucion`}>
-                Explorar {current.name} <span aria-hidden="true">→</span>
-              </Link>
-            ) : (
-              <Link className="button button-primary" href={`/consultoria/${current.id}/portal`}>
-                Abrir el portal <span aria-hidden="true">→</span>
-              </Link>
-            )}
-            <p className="fine-print landing-note">Entorno de demostración · Datos sintéticos</p>
+              <div className="workspace-card">
+                <h3>Acciones rápidas</h3>
+                <ul>
+                  <li><Link href={`/consultoria/${current.id}/campanas`}>Gestionar campañas Pulse</Link></li>
+                  <li><Link href={`/consultoria/${current.id}/evolucion`}>Revisar evolución</Link></li>
+                  <li><Link href={`/consultoria/${current.id}/portal`}>Ver portal del cliente</Link></li>
+                </ul>
+              </div>
             </div>
-            <div className="hero-scene">
-              <EditorialPhoto slot="cartera" />
-              <DotPrompt pose="original" title="Observa, pregunta, contrasta, actúa.">
-                <p>
-                  Empieza por la evolución de la empresa. Las hipótesis se contrastan y se aprueban antes de llegar
-                  al portal.
-                </p>
-              </DotPrompt>
-            </div>
-            </div>
-            <ul className="portfolio">
-              <CompanyCampaigns key={current.id} user={user} company={current} />
-            </ul>
           </div>
         );
       }}
@@ -242,8 +231,11 @@ function WithCopilot({ user, company, children }: { user: string; company: strin
 }
 
 function CampaignView({ user }: { user: string }) {
-  const { company = "", campaign = "" } = useParams<{ company: string; campaign: string }>();
+  const { company = "", campaign = "", tab, question } = useParams<{ company: string; campaign: string; tab?: string; question?: string }>();
   const results = useLoad(() => api.results(user, company, campaign), [user, company, campaign]);
+  const campaignList = useLoad(() => api.campaigns(user, company), [user, company]);
+  const findings = useLoad(() => review.list(user, company, campaign), [user, company, campaign]);
+  const evolution = useLoad(() => api.evolution(user, company), [user, company]);
   return (
     <>
       <p>
@@ -252,12 +244,7 @@ function CampaignView({ user }: { user: string }) {
       <WithCopilot user={user} company={company}>
         <Status load={results}>
           {(data: CampaignResults) => (
-            <Results
-              key={`${company}/${campaign}`}
-              data={data}
-              title={`Campaña de ${data.campaign.label.toLowerCase()}`}
-              source={`${data.synthetic_notice} Cuestionario ${data.questionnaire_version}. Calculado y protegido en el servidor.`}
-            />
+            <AnalysisWorkspace key={`${company}/${campaign}/${tab ?? "resumen"}/${question ?? ""}`} data={data} company={company} campaign={campaign} tab={question ? "detalle-pregunta" : tab} questionId={question} evolution={evolution?.state === "ready" ? evolution.data : undefined} campaignsCount={campaignList?.state === "ready" ? campaignList.data.filter((item) => item.status !== "abierta").length : undefined} findingsCount={findings?.state === "ready" ? findings.data.length : undefined} />
           )}
         </Status>
       </WithCopilot>
@@ -281,7 +268,7 @@ function PortalView({ user }: { user: DemoUser }) {
   );
 }
 
-function ReviewView({ user }: { user: string }) {
+function ReviewView({ user, mode = "hallazgos" }: { user: string; mode?: "hallazgos" | "planes" | "informes" }) {
   const { company = "", campaign = "" } = useParams<{ company: string; campaign: string }>();
   return (
     <>
@@ -289,7 +276,7 @@ function ReviewView({ user }: { user: string }) {
         <Link href="/consultoria">Volver a las empresas</Link>
       </p>
       <WithCopilot user={user} company={company}>
-        <Review user={user} company={company} campaign={campaign} />
+        <Review key={`${user}/${company}/${campaign}/${mode}`} user={user} company={company} campaign={campaign} mode={mode} />
       </WithCopilot>
     </>
   );
@@ -299,70 +286,126 @@ function EvolutionView({ user }: { user: string }) {
   const { company = "" } = useParams<{ company: string }>();
   const evolution = useLoad(() => api.evolution(user, company), [user, company]);
   const companies = useLoad(() => api.companies(user), [user]);
+  const campaigns = useLoad(() => api.campaigns(user, company), [user, company]);
   const name = companies?.state === "ready" ? companies.data.find((c) => c.id === company)?.name : undefined;
+  const latest = campaigns?.state === "ready" ? campaigns.data.filter((item) => item.status !== "abierta").at(-1) : undefined;
   return (
-    <>
-      <p>
-        <Link href="/consultoria">Volver a las empresas</Link>
-      </p>
-      <div className="analysis-banner"><EditorialPhoto slot="resultados" /></div>
+    <div className="workspace-stack workspace-evolution">
+      <header className="workspace-heading"><p>Análisis · {name ?? company}</p><h2>Evolución de la cultura</h2><p>Comparación de campañas y dimensiones publicables.</p></header>
+      <nav className="workspace-tabs" aria-label="Secciones del análisis"><Link href={latest ? `/consultoria/${company}/${latest.id}` : `/consultoria/${company}/campanas`}>Resumen</Link><Link href={latest ? `/consultoria/${company}/${latest.id}/analisis/bloques` : `/consultoria/${company}/campanas`}>8 bloques</Link><Link href={latest ? `/consultoria/${company}/${latest.id}/analisis/preguntas` : `/consultoria/${company}/campanas`}>12 preguntas</Link><Link href={latest ? `/consultoria/${company}/${latest.id}/analisis/areas` : `/consultoria/${company}/campanas`}>Áreas</Link><Link href={`/consultoria/${company}/evolucion`} aria-current="page">Evolución</Link></nav>
       <WithCopilot user={user} company={company}>
         <Status load={evolution}>
           {(data: EvolutionResult) => (
             <Suspense fallback={<p role="status">Cargando el gráfico…</p>}>
-              <Evolution key={company} data={data} company={name} />
+              <div className="workspace-card"><Evolution key={company} data={data} company={name} /></div>
             </Suspense>
           )}
         </Status>
       </WithCopilot>
-    </>
+    </div>
   );
+}
+
+function WorkspaceHome({ user }: { user: DemoUser | null }) {
+  const companies = useLoad(user ? () => api.companies(user.id) : null, [user?.id]);
+  if (!user) return <div className="workspace-card"><h2>La cultura se construye.</h2><p>Selecciona una identidad de demostración en la cabecera para abrir su cartera. Este selector no es autenticación de producción.</p></div>;
+  return <Status load={companies}>{(list: Company[]) => list.length ? <HomeCompany user={user} company={list[0]} /> : <p role="status">Esta identidad no tiene empresas disponibles.</p>}</Status>;
+}
+
+function HomeCompany({ user, company }: { user: DemoUser; company: Company }) {
+  const campaigns = useLoad(user.role === "consultor" ? () => api.campaigns(user.id, company.id) : null, [user.id, company.id]);
+  const latest = campaigns?.state === "ready" ? campaigns.data.filter((item) => item.status !== "abierta").at(-1) : undefined;
+  const results = useLoad(latest ? () => api.results(user.id, company.id, latest.id) : null, [user.id, company.id, latest?.id]);
+  return <div className="workspace-stack">
+    <div className="workspace-hero">
+      <div className="workspace-hero-copy">
+        <p className="eyebrow">Inicio · {company.name}</p>
+        <h2>La cultura se construye.</h2>
+        <p>Continúa el trabajo con los datos agregados y protegidos de tu cartera.</p>
+        <Link className="button button-primary" href="/consultoria">Explorar empresas →</Link>
+      </div>
+      <div className="workspace-hero-photo"><EditorialPhoto slot="cartera" /><img className="workspace-hero-dot" src={dot} alt="Dot, el personaje de Ethical Strategists, en la bienvenida de consultoría" width={124} height={121} /></div>
+    </div>
+    <div className="workspace-grid">
+      <div className="workspace-card"><h3>Visión operativa</h3><p>Participación, estado de campañas y resultados protegidos para {company.name}.</p></div>
+      <div className="workspace-card"><h3>Próximo paso</h3>{latest ? <Link href={`/consultoria/${company.id}/${latest.id}/revision`}>Revisar hallazgos de {latest.label.toLowerCase()} →</Link> : <Link href={`/consultoria/${company.id}/campanas`}>Gestionar campañas Pulse →</Link>}</div>
+    </div>
+    {results?.state === "ready" && results.data.company.status === "published" && <dl className="workspace-kpis"><div><dt>Participación · {latest?.label}</dt><dd>{results.data.company.participation_percent?.toLocaleString("es-ES", { maximumFractionDigits: 1 }) ?? "—"} %</dd></div><div><dt>Campañas cerradas</dt><dd>{campaigns?.state === "ready" ? campaigns.data.filter((item) => item.status !== "abierta").length : "—"}</dd></div><div><dt>Resultados</dt><dd>{results.data.company.dimensions?.filter((item) => item.status === "published").length ?? 0}<small>Dimensiones publicables</small></dd></div></dl>}
+    {results?.state === "error" && <p role="alert">{results.message}</p>}
+  </div>;
+}
+
+function CampaignsView({ user, companyName }: { user: DemoUser; companyName?: string }) {
+  const { company = "" } = useParams<{ company: string }>();
+  const [reload, setReload] = useState(0);
+  const campaigns = useLoad(user.role === "consultor" ? () => api.campaigns(user.id, company) : null, [user.id, company, reload]);
+  if (user.role !== "consultor") return <p role="status">Esta identidad no gestiona campañas. Puedes consultar el portal de tu empresa.</p>;
+  return <div className="workspace-stack">
+    <header className="workspace-heading"><p>Campañas Pulse · {companyName ?? company}</p><h2>Campañas Pulse</h2><p>Abre una campaña, consulta las cerradas y sigue su análisis.</p></header>
+    <Status load={campaigns}>{(list: Campaign[]) => <>
+      <div className="workspace-card table-scroll" tabIndex={0} role="region" aria-label="Campañas Pulse"><table><caption>Campañas de la empresa</caption><thead><tr><th scope="col">Campaña</th><th scope="col">Estado</th><th scope="col">Análisis</th><th scope="col">Revisión</th></tr></thead><tbody>{list.map((item) => <tr key={item.id}><th scope="row">{item.label}</th><td>{item.status === "abierta" ? "Abierta" : item.status === "cerrada" ? "Cerrada" : item.status}</td><td>{item.status !== "abierta" ? <Link href={`/consultoria/${company}/${item.id}`}>Ver análisis</Link> : "Disponible al cerrar"}</td><td>{item.status !== "abierta" ? <Link href={`/consultoria/${company}/${item.id}/revision`}>Revisar hallazgos</Link> : "Pendiente"}</td></tr>)}</tbody></table></div>
+      <div className="workspace-card"><h3>Gestionar campaña</h3><CampaignControl user={user.id} company={company} list={list} done={() => setReload((value) => value + 1)} /></div>
+    </>}</Status>
+  </div>;
+}
+
+function CopilotView({ user, companyName }: { user: DemoUser; companyName?: string }) {
+  const { company = "" } = useParams<{ company: string }>();
+  return <div className="workspace-stack">
+    <header className="workspace-heading"><p>Copilot IA · {companyName ?? company}</p><h2>Copilot IA</h2><p>Consulta el contenido autorizado para esta identidad y empresa.</p></header>
+    <div className="workspace-copilot-grid">
+      <div className="workspace-card"><h3>Contexto autorizado</h3><dl className="workspace-context-list"><div><dt>Empresa y campaña</dt><dd>{companyName ?? company}</dd></div><div><dt>Modo de respuesta</dt><dd>Políticas y resultados publicados</dd></div><div><dt>Fuentes documentales</dt><dd>Solo las autorizadas por la API</dd></div><div><dt>Resultados publicados</dt><dd>El asistente comprueba su disponibilidad antes de responder.</dd></div><div><dt>Protección de datos</dt><dd>Sin respuestas individuales ni grupos protegidos.</dd></div></dl></div>
+      <div className="workspace-card workspace-copilot-conversation"><CopilotPanel user={user.id} company={company} audience={user.role === "consultor" ? "consultora" : "empresa"} /></div>
+    </div>
+  </div>;
+}
+
+function TeamSettingsView({ user, users }: { user: DemoUser | null; users: DemoUser[] }) {
+  const me = useLoad(user ? () => review.me(user.id) : null, [user?.id]);
+  return <div className="workspace-stack">
+    <header className="workspace-heading"><p>Equipo · Configuración · Auditoría</p><h2>Equipo, configuración y auditoría</h2><p>Identidades de demostración y estado de las funciones del piloto.</p></header>
+    <div className="workspace-card table-scroll" tabIndex={0} role="region" aria-label="Identidades de demostración"><h3>Equipo y permisos</h3><table><caption>Accesos de la demostración</caption><thead><tr><th scope="col">Identidad</th><th scope="col">Rol</th><th scope="col">Permisos</th><th scope="col">Estado</th></tr></thead><tbody>{users.filter((candidate) => candidate.role === "consultor").map((candidate) => <tr key={candidate.id}><th scope="row">{candidate.label}</th><td>Consultoría</td><td>{candidate.id === user?.id && me?.state === "ready" ? me.data.permissions.join(" · ") || "Consulta" : "Verificar con su identidad"}</td><td>Demo</td></tr>)}</tbody></table></div>
+    <div className="workspace-grid"><div className="workspace-card"><h3>Configuración</h3><dl className="workspace-context-list"><div><dt>Perfil y preferencias</dt><dd>La API del piloto no ofrece edición de perfil.</dd></div><div><dt>Conexiones</dt><dd>Los datos se consultan mediante la API de demostración.</dd></div><div><dt>Identidad de demo</dt><dd>Se cambia en la cabecera; no es autenticación de producción.</dd></div></dl></div><div className="workspace-card"><h3>Gobernanza y auditoría</h3><dl className="workspace-context-list"><div><dt>Historial de decisiones</dt><dd>Las aprobaciones se registran en los flujos de hallazgos, planes e informes.</dd></div><div><dt>Metodología</dt><dd>Los indicadores y las reglas de privacidad se calculan en el servidor.</dd></div><div><dt>Privacidad</dt><dd>No se muestran grupos protegidos ni respuestas individuales.</dd></div></dl></div></div>
+  </div>;
+}
+
+function SessionClosed() {
+  return <section className="workspace-session-closed"><div><p className="workspace-product">Compliance Culture Intelligence</p><h2>Has cerrado sesión.</h2><p>Vuelve a iniciar para acceder a tu espacio.</p><Link className="button button-primary" href="/consultoria/inicio">Volver a iniciar →</Link></div></section>;
 }
 
 export default function Consultancy() {
   const [user, setUser] = useState("");
+  const [path] = useLocation();
   const users = useLoad(() => api.demoUsers(), []);
   const selected = users?.state === "ready" ? (users.data.find((u) => u.id === user) ?? null) : null;
+  const companies = useLoad(selected ? () => api.companies(selected.id) : null, [selected?.id]);
+  const company = companies?.state === "ready" ? companies.data.find((item) => item.id === path.split("/")[2]) ?? companies.data[0] : undefined;
+  const campaigns = useLoad(selected?.role === "consultor" && company ? () => api.campaigns(selected.id, company.id) : null, [selected?.id, company?.id]);
+  const campaign = campaigns?.state === "ready" ? campaigns.data.find((item) => item.id === path.split("/")[3]) ?? campaigns.data.filter((item) => item.status !== "abierta").at(-1) : undefined;
+  if (path === "/consultoria/sesion-cerrada") return <SessionClosed />;
   return (
-    <section>
-      <p className="notice">
-        Identidad de demostración: eliges un usuario ficticio. No es un inicio de sesión ni autenticación de producción.
-      </p>
-      <Status load={users}>
-        {(list: DemoUser[]) => (
-          <>
-
-            <label htmlFor="demo-user">Identidad de demostración</label>
-            <select id="demo-user" value={user} onChange={(e) => setUser(e.target.value)}>
-              <option value="">Selecciona un usuario ficticio</option>
-              {list.map((u) => (
-                <option key={u.id} value={u.id}>
-                  {u.label}
-                </option>
-              ))}
-            </select>
-          </>
-        )}
-      </Status>
-      {user && selected && (
+    <section className="consultancy-root">
+      <Status load={users}>{(list: DemoUser[]) => <WorkspaceShell users={list} user={selected} company={company} campaign={campaign} onUserChange={setUser}>
+        <p className="notice">Identidad de demostración: eliges un usuario ficticio. No es un inicio de sesión ni autenticación de producción.</p>
         <Switch>
+          <Route path="/consultoria/inicio"><WorkspaceHome user={selected} /></Route>
+          <Route path="/consultoria/equipo"><TeamSettingsView user={selected} users={list} /></Route>
+          <Route path="/consultoria/configuracion"><TeamSettingsView user={selected} users={list} /></Route>
+          {selected && <Route path="/consultoria/:company/campanas"><CampaignsView user={selected} companyName={company && company.id === path.split("/")[2] ? company.name : undefined} /></Route>}
+          {selected && <Route path="/consultoria/:company/copilot"><CopilotView user={selected} companyName={company && company.id === path.split("/")[2] ? company.name : undefined} /></Route>}
           <Route path="/consultoria/:company/portal">
-            <PortalView user={selected} />
+            {selected ? <PortalView user={selected} /> : <WorkspaceHome user={null} />}
           </Route>
-          <Route path="/consultoria/:company/:campaign/revision">
-            <ReviewView user={user} />
-          </Route>
-          <Route path="/consultoria/:company/evolucion">
-            <EvolutionView user={user} />
-          </Route>
-          <Route path="/consultoria/:company/:campaign">
-            <CampaignView user={user} />
-          </Route>
-          <Route>
-            <Portfolio user={selected} />
-          </Route>
+          {selected && <Route path="/consultoria/:company/evolucion"><EvolutionView user={user} /></Route>}
+          {selected && <Route path="/consultoria/:company/:campaign/analisis/pregunta/:question"><CampaignView user={user} /></Route>}
+          {selected && <Route path="/consultoria/:company/:campaign/analisis/:tab"><CampaignView user={user} /></Route>}
+          {selected && <Route path="/consultoria/:company/:campaign/revision"><ReviewView user={user} /></Route>}
+          {selected && <Route path="/consultoria/:company/:campaign/planes"><ReviewView user={user} mode="planes" /></Route>}
+          {selected && <Route path="/consultoria/:company/:campaign/informes"><ReviewView user={user} mode="informes" /></Route>}
+          {selected && <Route path="/consultoria/:company/:campaign"><CampaignView user={user} /></Route>}
+          <Route>{selected ? <Portfolio user={selected} /> : <WorkspaceHome user={null} />}</Route>
         </Switch>
-      )}
+      </WorkspaceShell>}</Status>
     </section>
   );
 }
