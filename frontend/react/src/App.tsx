@@ -152,7 +152,10 @@ export function Pulse({ visible = true }: { visible?: boolean }) {
     [attempted, setAttempted] = useState(false),
     [live, setLive] = useState<{ user: string; data: PulseCampaign } | null>(null),
     [sendError, setSendError] = useState(""),
-    [sending, setSending] = useState(false);
+    [sending, setSending] = useState(false),
+    // Whether the last completed journey was really stored: the closing text must never call a
+    // local practice a response, nor a stored response a practice.
+    [sent, setSent] = useState(false);
   // 6.1: with the consultancy API running and an open campaign, the same journey answers it
   // anonymously; otherwise it stays a local practice that sends nothing. The section stays mounted,
   // so the campaign is checked again each time the Pulse is shown before starting: a campaign opened
@@ -225,6 +228,7 @@ export function Pulse({ visible = true }: { visible?: boolean }) {
           setSending(false);
         }
       }
+      setSent(Boolean(live));
       setArea("");
       setAnswers({});
       setComment("");
@@ -235,7 +239,7 @@ export function Pulse({ visible = true }: { visible?: boolean }) {
     <>
       <p className="eyebrow" hidden={step === 0}>
         {step === 5
-          ? "Recorrido completado"
+          ? sent ? "Respuesta enviada" : "Prueba completada"
           : Object.keys(answers).length + " de 12 preguntas respondidas"}
       </p>
       <progress
@@ -256,7 +260,7 @@ export function Pulse({ visible = true }: { visible?: boolean }) {
           {step === 4
               ? "Revisa tu recorrido"
               : step === 5
-                ? "Gracias por probar el Pulse"
+                ? sent ? "Gracias por tu respuesta" : "Gracias por probar el Pulse"
                 : `Bloque ${step} de 3`}
         </h2>
         )}
@@ -372,12 +376,12 @@ export function Pulse({ visible = true }: { visible?: boolean }) {
         {step === 5 ? (
           <>
             <p>
-              {live
+              {sent
                 ? "Tu respuesta se ha enviado de forma anónima. No se ha guardado tu identidad."
-                : "Las respuestas de prueba se han borrado. No se ha enviado información."}
+                : "Era una prueba local: las respuestas se han borrado y no se ha enviado información."}
             </p>
             <button type="button" onClick={() => go(0)}>
-              {live ? "Volver al inicio" : "Volver a probar"}
+              {sent ? "Volver al inicio" : "Volver a probar"}
             </button>
           </>
         ) : step !== 0 ? (

@@ -186,6 +186,29 @@
 .workspace-review .review-panel form > button:disabled { background: #8a9a7e; }
 .workspace-review .review-panel form label { display: grid; gap: .3rem; margin: 0; }
 .workspace-review .review-panel textarea { min-height: 5rem; }
+/* Results publication: explicit selection, then a summary to confirm. */
+.ws-publication fieldset { display: flex; flex-wrap: wrap; gap: .4rem 1.2rem; margin: .8rem 0 0; padding: .6rem .9rem .8rem; border: 1px solid #e3e7de; border-radius: 4px; }
+.ws-publication legend { padding: 0 .3rem; color: var(--navy); font-size: .8rem; font-weight: 700; }
+.ws-publication fieldset .ws-note { flex-basis: 100%; }
+.ws-publication .ws-check { display: inline-flex; align-items: center; gap: .45rem; min-height: 24px; font-size: .82rem; }
+.ws-publication .ws-check input { width: 18px; height: 18px; accent-color: #2f5114; }
+.ws-publication-form > label { display: grid; gap: .3rem; margin-top: .8rem; max-width: 36rem; font-size: .82rem; font-weight: 600; color: var(--navy); }
+.ws-publication-form > label input { min-height: 38px; padding: .35rem .7rem; border: 1px solid #cfd5c8; border-radius: 4px; }
+.ws-publication-summary { margin-top: .8rem; padding: .9rem 1rem; border: 1px solid #dfe4d8; border-radius: 6px; background: #fafbf8; }
+.ws-publication-summary h4 { margin: 0 0 .4rem; }
+.ws-publication-summary ul { margin: 0; padding-left: 1.2rem; font-size: .85rem; line-height: 1.6; }
+/* Insight editor: one column, each list item with its own label and remove link. */
+.workspace-review .ws-editor { margin: .8rem 0 1rem; padding: .9rem 1rem; border: 1px solid #dfe4d8; border-radius: 6px; background: #fafbf8; }
+.workspace-review .ws-editor h4 { margin-top: 0; }
+.workspace-review .ws-editor form { grid-template-columns: 1fr; align-items: start; margin-bottom: 0; }
+.workspace-review .ws-editor textarea { min-height: 3.2rem; }
+.workspace-review .ws-editor .ws-list-field { display: grid; gap: .55rem; margin: 0; padding: .6rem .8rem .8rem; border: 1px solid #e3e7de; border-radius: 4px; background: #fff; }
+.workspace-review .ws-editor .ws-list-field legend { padding: 0 .3rem; color: var(--navy); font-size: .78rem; font-weight: 700; }
+.workspace-review .ws-editor .ws-list-item { display: grid; gap: .2rem; }
+.workspace-review .review-panel .ws-link-button { min-height: 24px; padding: 0; background: none; color: var(--green-text); font-size: .76rem; justify-self: start; }
+.workspace-review .ws-editor .ws-buttons { margin-top: .2rem; }
+.workspace-review .ws-editor > .ws-button, .workspace-review .ws-editor .ws-buttons .ws-button { border: 0; border-radius: 3px; background: #2f5114; color: #fff; font-weight: 600; }
+.workspace-review .ws-editor .ws-button:disabled { background: #8a9a7e; }
 .workspace-report .workspace-card button { min-height: 34px; margin: .15rem .4rem .15rem 0; padding: .45rem .7rem; font-size: .75rem; }
 .workspace-report .workspace-card > button { background: var(--green-text); }
 .workspace-portal > .notice { margin: 0; font-size: .78rem; }

@@ -53,7 +53,18 @@ beforeEach(() => {
       if (url.endsWith("/status") && body.status === "descarte_propuesto" && !body.note) {
         return json(422, { error: "Justifica la propuesta de descarte en la nota." });
       }
-      if (url.endsWith("/approve") && url.includes("/insights/")) insight = freshInsight("aprobado");
+      if (url.endsWith("/versions")) {
+        const content = insight.content as Record<string, unknown>;
+        const { base_version: _base, note: _note, recommendations, ...fields } = body;
+        insight = {
+          ...insight, status: "en_revision", approved_version: null, current_version: (insight.current_version as number) + 1,
+          content: { ...content, ...fields, ...(recommendations ? { recommendations: recommendations.map((text: string) => ({ text, origin: "manual" })) } : {}) },
+        };
+        return json(201, insight);
+      }
+      if (url.endsWith("/approve") && url.includes("/insights/")) {
+        insight = { ...insight, status: "aprobado", approved_version: insight.current_version };
+      }
       if (url.endsWith("/actions")) {
         (insight.actions as unknown[]).push({
           id: 9, insight_id: 5, revision: 1, title: body.title, owner: body.owner, priority: body.priority,
@@ -68,6 +79,17 @@ beforeEach(() => {
       "/api/v1/me": { ...users.find((u) => u.id === user), company_id: null, permissions: permissions[user ?? ""] ?? [] },
       "/api/v1/companies/empresa-fixture/campaigns/2026-11/insights": [insight],
       "/api/v1/companies/empresa-fixture/insights/5": insight,
+      "/api/v1/companies/empresa-fixture/campaigns/2026-11/results": {
+        privacy: { minimum_publication: 5, minimum_publication_status: "", small_area_alert: 10, allowed_crossings: [] },
+        alerts: [{ area: "b", type: "agrupacion_recomendada", below: 10 }],
+        company: { status: "published", dimensions: [
+          { id: "claridad", label: "Claridad", status: "published" },
+          { id: "apoyo", label: "Apoyo", status: "published" },
+          { id: "viabilidad", label: "Viabilidad", status: "published" },
+        ] },
+        areas: [{ id: "a", label: "Área A", status: "published" }, { id: "b", label: "Área B", status: "protected" }],
+      },
+      "/api/v1/companies/empresa-fixture/portal": { results: [], insights: [], actions: [], reports: [], company: { id: "empresa-fixture", name: "Empresa" }, read_only: true },
       "/api/v1/companies/empresa-fixture/reports": [
         { campaign_id: "2026-11", version: 1, status: "borrador", sha256: "x", created_at: "", approved_at: null },
       ],
@@ -123,6 +145,48 @@ test("Alejandro aprueba, y desde la recomendación aprobada se crea un plan de a
   expect(within(state).getByRole("option", { name: "Cancelada" })).toBeTruthy();  // only the approver cancels
 });
 
+test("una propuesta del motor sin recomendaciones se edita, se aprueba y permite crear la acción", async () => {
+  const engineProposal = freshInsight();
+  engineProposal.content.recommendations = [];
+  insight = engineProposal;
+  const user = await open("alejandro");
+  expect(screen.getByText(/no tiene recomendaciones: añádelas/)).toBeTruthy();
+  await user.click(screen.getByRole("button", { name: "Editar hallazgo y recomendaciones" }));
+  expect((screen.getByRole("button", { name: "Guardar versión 2" }) as HTMLButtonElement).disabled).toBe(true);
+  await user.click(screen.getByRole("button", { name: /Añadir recomendación/ }));
+  await user.type(screen.getByLabelText("Recomendación 1"), "Reunir a los mandos para revisar objetivos.");
+  await user.type(screen.getByLabelText("Motivo del cambio (opcional)"), "Recomendación de la consultora.");
+  await user.click(screen.getByRole("button", { name: "Guardar versión 2" }));
+  const edit = posts.at(-1)!;
+  expect(edit.url).toBe("/api/v1/companies/empresa-fixture/insights/5/versions");
+  // Only the changed field travels; the evidence is never sent, so it cannot be dropped.
+  expect(edit.body).toEqual({ base_version: 1, note: "Recomendación de la consultora.", recommendations: ["Reunir a los mandos para revisar objetivos."] });
+  expect((await screen.findByText(/Versión 2 guardada y en revisión/)).textContent).toContain("Aprobar versión 2");
+  await user.click(await screen.findByRole("button", { name: "Aprobar versión 2" }));
+  await user.type(await screen.findByLabelText("Acción"), "Taller con mandos");
+  await user.type(screen.getByLabelText("Responsable (persona o rol)"), "Dirección de Operaciones");
+  expect(within(screen.getByLabelText("Recomendación")).getByRole("option", { name: "Reunir a los mandos para revisar objetivos." })).toBeTruthy();
+  await user.click(screen.getByRole("button", { name: "Crear acción" }));
+  expect(posts.at(-1)).toMatchObject({ url: "/api/v1/companies/empresa-fixture/insights/5/actions", body: { recommendation: 0 } });
+});
+
+test("la edición avisa de que un hallazgo aprobado vuelve a revisión y de las acciones desvinculadas", async () => {
+  insight = freshInsight("aprobado");
+  (insight.actions as unknown[]).push({
+    id: 9, insight_id: 5, revision: 1, title: "Taller con mandos", owner: "RR. HH.", priority: "media", due_date: "2027-01-31",
+    status: "pendiente", recommendation: "Revisar objetivos con los mandos.", overdue: false, recommendation_current: true,
+    approved_revision: 1, published_revision: null,
+  });
+  const user = await open("consultora");
+  await user.click(screen.getByRole("button", { name: "Editar hallazgo y recomendaciones" }));
+  expect(screen.getByText(/vuelve a revisión: hay que aprobarlo de nuevo/)).toBeTruthy();
+  await user.click(screen.getByRole("button", { name: "Quitar recomendación 1" }));
+  expect(screen.getByText(/La acción «Taller con mandos» quedará marcada/)).toBeTruthy();
+  await user.click(screen.getByRole("button", { name: "Cancelar" }));
+  expect(screen.queryByLabelText("Recomendación 1")).toBeNull();
+  expect(posts).toHaveLength(0);
+});
+
 test("las hipótesis del modelo se presentan como borrador pendiente de revisión", async () => {
   const user = await open("consultora");
   await user.click(screen.getByRole("button", { name: "Proponer hipótesis con el modelo" }));
@@ -147,6 +211,39 @@ test("el informe de la campaña: borradores para la consultora y aprobación res
   const user = await openReports("alejandro");
   await user.click(await screen.findByRole("button", { name: "Aprobar versión 1" }));
   expect(posts.at(-1)).toMatchObject({ user: "alejandro", url: "/api/v1/companies/empresa-fixture/campaigns/2026-11/reports/1/approve" });
+});
+
+test("Alejandro elige explícitamente qué resultados publica y confirma un resumen antes de publicar", async () => {
+  const user = await openReports("alejandro");
+  expect(await screen.findByText(/no están publicados: la empresa no los ve/)).toBeTruthy();
+  const boxes = screen.getAllByRole("checkbox") as HTMLInputElement[];
+  expect(boxes.filter((b) => b.checked)).toHaveLength(0); // nothing preselected
+  expect((screen.getByRole("button", { name: "Revisar la publicación" }) as HTMLButtonElement).disabled).toBe(true);
+  expect(screen.getByText(/1 área está protegida .*menos de 5 respuestas válidas/)).toBeTruthy();
+  expect(screen.getByText(/1 área tiene menos de 10 personas/)).toBeTruthy();
+  await user.click(screen.getByRole("checkbox", { name: "Claridad" }));
+  await user.click(screen.getByRole("checkbox", { name: "Viabilidad" }));
+  await user.click(screen.getByRole("checkbox", { name: "Incluir resultados por área" }));
+  await user.click(screen.getByRole("button", { name: "Revisar la publicación" }));
+  expect(posts.filter((p) => p.url.includes("results-publications"))).toHaveLength(0); // reviewing publishes nothing
+  const summary = screen.getByRole("group", { name: "Confirma lo que verá la empresa" });
+  expect(summary.textContent).toContain("2 dimensiones: Claridad y Viabilidad");
+  expect(summary.textContent).toContain("1 área protegida aparece solo como «protegida», sin cifras");
+  expect(summary.textContent).toContain("Sin evolución");
+  await user.click(screen.getByRole("button", { name: "Confirmar y publicar" }));
+  expect(posts.at(-1)).toMatchObject({
+    user: "alejandro",
+    url: "/api/v1/companies/empresa-fixture/campaigns/2026-11/results-publications",
+    body: { dimensions: ["claridad", "viabilidad"], include_areas: true, include_evolution: false, note: "" },
+  });
+  expect(await screen.findByText("Resultados publicados en el Portal.")).toBeTruthy();
+});
+
+test("sin permiso de publicación la consultora solo ve el estado de los resultados en el Portal", async () => {
+  await openReports("consultora");
+  expect(await screen.findByText(/Solo Alejandro selecciona y publica resultados/)).toBeTruthy();
+  expect(screen.queryByRole("checkbox")).toBeNull();
+  expect(screen.queryByRole("button", { name: /Revisar la publicación|Confirmar y publicar/ })).toBeNull();
 });
 
 test("la ruta de Informes separa el flujo de PDF de la revisión de hallazgos", async () => {
