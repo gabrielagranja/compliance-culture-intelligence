@@ -7,7 +7,6 @@ import WorkspaceShell from "./WorkspaceShell";
 import Login from "./Login";
 import AnalysisWorkspace from "./AnalysisWorkspace";
 import EditorialPhoto from "./EditorialPhoto";
-import dot from "../../assets/dot/dot-acompana.png";
 // Recharts is only downloaded when the comparison is opened.
 const Evolution = lazy(() => import("./Evolution"));
 import {
@@ -346,13 +345,12 @@ function HomeCompany({ user, company, companies, onCompany }: { user: DemoUser; 
   const name = user.label.split(",")[0];
   return <div className="workspace-home">
     <div className="workspace-hero">
-      <EditorialPhoto slot="cartera" />
+      <EditorialPhoto slot="consultoria-inicio" />
       <div className="workspace-hero-copy">
         <h2>La cultura se construye.</h2>
         <p>{greeting()}{name.length <= 22 ? `, ${name}` : ""}.</p>
         <Link className="button button-primary" href={consultant ? `/consultoria/${company.id}/campanas` : `/consultoria/${company.id}/portal`}>Explorar {company.name.replace(/ \(ficticia\)$/, "")} <span aria-hidden="true">→</span></Link>
       </div>
-      <img className="workspace-hero-dot" src={dot} alt="Dot, el personaje de Ethical Strategists, en la bienvenida de consultoría" width={275} height={230} />
     </div>
     <section className="workspace-overview" aria-labelledby="overview-title">
       <div className="workspace-overview-intro">

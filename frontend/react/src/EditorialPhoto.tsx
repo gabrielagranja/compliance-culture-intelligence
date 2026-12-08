@@ -1,13 +1,14 @@
 import cartera from "../../assets/photos/cartera.webp";
 import analisis from "../../assets/photos/analisis.webp";
 import pulse from "../../assets/photos/pulse.webp";
+import inicioConsultoria from "../../assets/photos/inicio-consultoria.webp";
 
 // Editorial photography of work environments (8.1, direction B "Human Culture").
 // The three images were generated for the pilot and show fictitious scenes, not real employees or
 // premises. Their use in the pilot and the private repository is recorded in
 // docs/design/autorizacion-activos-marca.md; they carry no stock licence and are not for public use.
 export type PhotoSlot =
-  "inicio" | "cartera" | "pulse" | "resultados" | "portal";
+  "inicio" | "cartera" | "pulse" | "resultados" | "portal" | "consultoria-inicio";
 
 export type Photo = {
   src: string;
@@ -35,6 +36,12 @@ export const photos: Partial<Record<PhotoSlot, Photo>> = {
     credit: GENERATED,
   },
   resultados: team,
+  // Approved home of Alejandro's workspace (8-12-2026): Dot is part of the generated scene.
+  "consultoria-inicio": {
+    src: inicioConsultoria,
+    alt: "Dot, el personaje de Ethical Strategists, sostiene una tablilla junto a cuatro personas que conversan sentadas frente a un edificio de oficinas",
+    credit: GENERATED,
+  },
   portal: team,
 };
 
@@ -46,8 +53,8 @@ export default function EditorialPhoto({ slot }: { slot: PhotoSlot }) {
       <img
         src={photo.src}
         alt={photo.alt}
-        width={1672}
-        height={941}
+        width={slot === "consultoria-inicio" ? 1303 : 1672}
+        height={slot === "consultoria-inicio" ? 658 : 941}
         loading="lazy"
       />
       <figcaption>{photo.credit}</figcaption>

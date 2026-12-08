@@ -344,3 +344,31 @@
   .workspace-home .workspace-hero { min-height: 0; }
 }
 .workspace-home .workspace-hero::before { background: linear-gradient(90deg, rgba(250,249,244,.92) 0%, rgba(250,249,244,.85) 40%, rgba(250,249,244,0) 60%); }
+
+/* Approved home photo: the left wall carries the copy, Dot is in the scene. */
+.workspace-home .workspace-hero::before { background: linear-gradient(90deg, rgba(250,249,244,.55) 0%, rgba(250,249,244,.25) 30%, rgba(250,249,244,0) 45%); }
+.workspace-home .workspace-hero .editorial-photo img { object-position: center 55%; }
+@media (max-width: 640px) {
+  .workspace-home .workspace-hero .editorial-photo { height: 210px; }
+  .workspace-home .workspace-hero .editorial-photo img { object-position: 40% center; }
+}
+
+/* Header, as in the approved Figma screen */
+.workspace-topbar { height: 62px; }
+.workspace-logo { position: relative; }
+.workspace-product { padding-left: 1.25rem; border-left: 1px solid var(--border); font-size: 1.3rem; letter-spacing: -.01em; }
+.workspace .workspace-search input { min-height: 38px; border: 0; background: #f3f1ea; }
+.workspace .workspace-search input:focus { background: #fff; box-shadow: 0 0 0 2px var(--green-text); }
+.workspace-tools { gap: .5rem; }
+.workspace-user { margin-left: .5rem; padding-left: 1.25rem; }
+.workspace-user-button { font-size: 1rem; }
+/* Copilot chip with Dot (approved by Gabriela on 8-12-2026) */
+.workspace-copilot-launch { gap: .7rem; min-height: 56px; padding: .4rem 1.4rem .4rem .45rem; border: 0; box-shadow: 0 6px 24px #10264d26; }
+.workspace-copilot-mark { position: relative; width: 46px; height: 46px; background: #f3f1ea; overflow: visible; }
+.workspace-copilot-mark img { width: 46px; height: 46px; border-radius: 50%; object-fit: cover; object-position: 30% 20%; mix-blend-mode: multiply; }
+.workspace-copilot-mark b { position: absolute; right: -4px; bottom: -2px; display: grid; place-items: center; width: 20px; height: 20px; border: 2px solid #fff; border-radius: 50%; background: #2f5114; color: #fff; font-size: .55rem; font-weight: 700; }
+.workspace-copilot-text { display: grid; text-align: left; font-size: 1.05rem; line-height: 1.15; }
+.workspace-copilot-launch .workspace-copilot-text small { font-size: .78rem; font-weight: 400; color: var(--secondary); }
+@media (max-width: 900px) { .workspace-product { font-size: 1.05rem; } }
+@media (max-width: 640px) { .workspace-product { padding-left: 0; border-left: 0; } }
+.workspace-copilot-mark img { object-view-box: inset(4% 44% 28% 6%); object-position: center; }

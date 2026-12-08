@@ -126,9 +126,8 @@ test("la experiencia de Alejandro separa Inicio de Empresas y mantiene la identi
   await signIn(user, "consultora");
   await user.click(screen.getByRole("link", { name: "Inicio" }));
   expect(await screen.findByRole("heading", { name: "La cultura se construye." })).toBeTruthy();
-  const photo = screen.getByRole("img", { name: /caminan por la terraza/ });
+  const photo = screen.getByRole("img", { name: /Dot, el personaje de Ethical Strategists, sostiene una tablilla/ });
   expect(photo.closest("figure")?.textContent).toContain("Imagen generada para el piloto · escena ficticia");
-  expect(screen.getByRole("img", { name: /Dot, el personaje/ })).toBeTruthy();
   await user.click(screen.getByRole("link", { name: "Empresas" }));
   expect(await screen.findByRole("heading", { name: "Cartera de empresas" })).toBeTruthy();
   await user.click(screen.getByRole("link", { name: "Campaña de enero de 2026" }));
