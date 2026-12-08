@@ -111,9 +111,10 @@ function Help() {
     <Popover id="workspace-help" label="Ayuda" icon="ayuda">
       <h2>Ayuda</h2>
       <ul>
-        <li><a href="#/fuentes">Metodología, referencias y modelo</a></li>
-        <li><a href="#/asistente">Asistente documental de políticas</a></li>
-        <li><a href="#/pulse">Cómo responde una persona el Pulse</a></li>
+        {/* New tab: leaving the workspace in this tab would close the demo session. */}
+        <li><a href="#/fuentes" target="_blank" rel="noopener">Metodología, referencias y modelo <span className="workspace-sr-only">(se abre en una pestaña nueva)</span></a></li>
+        <li><a href="#/asistente" target="_blank" rel="noopener">Asistente documental de políticas <span className="workspace-sr-only">(se abre en una pestaña nueva)</span></a></li>
+        <li><a href="#/pulse" target="_blank" rel="noopener">Cómo responde una persona el Pulse <span className="workspace-sr-only">(se abre en una pestaña nueva)</span></a></li>
       </ul>
       <p>Los resultados se calculan y protegen en el servidor: mínimo de 5 respuestas válidas y alerta en áreas de menos de 10 personas.</p>
     </Popover>

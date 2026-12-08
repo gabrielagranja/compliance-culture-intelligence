@@ -15,7 +15,15 @@ afterEach(() => {
   location.hash = "";
 });
 
-test("la aplicación abre en el inicio que explica el producto", () => {
+test("la aplicación abre en el acceso al espacio de trabajo, no en las páginas públicas", () => {
+  render(<App />);
+  expect(screen.getByRole("main").dataset.view).toBe("consultoria");
+  expect(screen.queryByRole("navigation", { name: "Navegación principal" })).toBeNull();
+  expect(screen.queryByText("Saber dónde mirar primero.")).toBeNull();
+});
+
+test("el inicio público que explica el producto sigue en su ruta", () => {
+  location.hash = "#/resumen";
   render(<App />);
   expect(screen.getByRole("heading", { level: 1, name: "Inicio" })).toBeTruthy();
   expect(screen.getByText("Saber dónde mirar primero.")).toBeTruthy();
