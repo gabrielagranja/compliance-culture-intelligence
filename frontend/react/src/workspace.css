@@ -316,3 +316,4 @@
 @media (max-width: 640px) { .workspace-hero-dot { left: auto; } }
 .workspace-session-closed .workspace-product { color: var(--green-text); font-size: 1.05rem; }
 @media (max-width: 640px) { .workspace-hero-dot { display: none; } }
+.workspace-hero-dot { left: 33%; bottom: .25rem; width: 190px; height: auto; }
