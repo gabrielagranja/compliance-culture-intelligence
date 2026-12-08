@@ -24,7 +24,7 @@
       "height": 230,
       "source": "Imagen «Dot acompaña» incrustada en Ethical_Strategists_UI_preview_v0.2.html (blueprint v0.2 aportado por la usuaria), bytes sin cambios",
       "status": "Render original de Dot como referencia de interfaz (blueprint §9); fondo crema sin transparencia; arte final RGBA pendiente",
-      "allowed_use": "Bienvenida, bienvenida de consultoría e inicio del Pulse (aprobado el 7-12-2026), a 96 px o más; nunca en resultados, casos sensibles, acoso, denuncias ni como asistente"
+      "allowed_use": "Bienvenida, bienvenida de consultoría e inicio del Pulse (aprobado el 7-12-2026), a 96 px o más; y botón «Copilot IA» del espacio de consultoría (aprobado por Gabriela el 8-12-2026); nunca en resultados, casos sensibles, acoso ni denuncias, ni dentro de las respuestas del asistente"
     },
     {
       "path": "photos/cartera.webp",
@@ -52,6 +52,15 @@
       "source": "Imagen fotorrealista generada con ChatGPT para el piloto (Human Culture, 7-12-2026); escena ficticia, sin personas ni instalaciones reales, sin logotipo, Dot ni texto",
       "status": "Uso autorizado en el piloto y el repositorio privado; sin licencia de stock ni autorización de uso público",
       "allowed_use": "Inicio del Pulse; nunca como captura de pantalla ni como imagen de personas reales"
+    },
+    {
+      "path": "photos/inicio-consultoria.webp",
+      "sha256": "8a316510bebf3350378fc01dd5063694dbdc4b0038a4e405ca98c80d4f2c6637",
+      "width": 1303,
+      "height": 658,
+      "source": "Imagen generada con Dot integrado en la escena, facilitada por Gabriela el 8-12-2026 como portada aprobada de Inicio de Alejandro (Figma, 01 · Alejandro / Inicio); escena ficticia, sin personas ni instalaciones reales; convertida a WebP desde el PNG original. Herramienta de generación pendiente de confirmar",
+      "status": "Uso autorizado en el piloto y el repositorio privado; sin licencia de stock ni autorización de uso público",
+      "allowed_use": "Portada de Inicio del espacio de consultoría (bienvenida de consultoría); nunca como captura de pantalla ni como imagen de personas reales"
     }
   ]
 }

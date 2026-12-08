@@ -14,6 +14,7 @@
 | `frontend/assets/photos/cartera.webp` | `08aea7a9…` | Imagen generada con ChatGPT para el piloto (7-12-2026) |
 | `frontend/assets/photos/analisis.webp` | `8eb6e2cd…` | Imagen generada con ChatGPT para el piloto (7-12-2026) |
 | `frontend/assets/photos/pulse.webp` | `89914b93…` | Imagen generada con ChatGPT para el piloto (7-12-2026) |
+| `frontend/assets/photos/inicio-consultoria.webp` | `8a316510…` | Imagen generada con Dot integrado, facilitada por Gabriela (8-12-2026); herramienta pendiente de confirmar |
 
 **Carpeta `blueprint/`** (excluida en `.gitignore` desde el 6-12-2026): blueprint v0.2 en Markdown, vista previa HTML de 2 MB y una imagen. Se considera confidencial de forma provisional. El blueprint cita los manuales originales de identidad y de Dot.
 
@@ -36,6 +37,8 @@
 | --- | --- | --- | --- |
 | 7-12-2026 | Dirección creativa B, «Human Culture» | Gabriela y Alejandro | Piloto y repositorio privado |
 | 7-12-2026 | `photos/cartera.webp`, `photos/analisis.webp`, `photos/pulse.webp` | Gabriela | Piloto y repositorio privado. **No** autoriza el uso público. |
+| 8-12-2026 | `photos/inicio-consultoria.webp`, portada de Inicio de Alejandro con Dot en la escena (Figma «01 · Alejandro / Inicio», aprobada) | Gabriela | Piloto y repositorio privado; bienvenida de consultoría. **No** autoriza el uso público. |
+| 8-12-2026 | Dot (`dot-acompana.png`, recortado a la cara) en el botón «Copilot IA» del espacio de consultoría, según el Figma aprobado | Gabriela | Piloto y repositorio privado. Modifica la prohibición «nunca como asistente» del manifiesto solo para ese botón; Dot sigue sin aparecer dentro de las respuestas del asistente, en resultados ni en casos sensibles. Conviene que Ethical Strategists, titular de la marca, lo ratifique. |
 | 7-12-2026 | Dot original (`dot-original.png`, `dot-acompana.png`) en la bienvenida, la bienvenida de consultoría y el inicio del Pulse | Gabriela | Piloto y repositorio privado. Se mantienen las prohibiciones del manifiesto: nunca en resultados, casos sensibles, acoso, denuncias ni como asistente. |
 | 7-12-2026 | Logotipo original (`wordmark-positive.png`) sobre fondo claro | Gabriela | Piloto y repositorio privado. Sin versión en negativo. |
 
