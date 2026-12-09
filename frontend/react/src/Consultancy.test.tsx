@@ -64,7 +64,7 @@ test("el resumen de empresa presenta la evolución, la última encuesta y lo que
 });
 
 // A stateful fake of the campaign lifecycle: draft → personalised → open with its link.
-function campaignServer(initial: Partial<{ status: string; label: string; welcome: string; closes_on: string | null }> = {}) {
+function campaignServer(initial: Partial<{ status: string; label: string; welcome: string; closes_on: string | null; custom_questions: { id: string; text: string; kind: string }[] }> = {}) {
   const state = { status: "", label: "", welcome: "", closes_on: null as string | null, link_code: null as string | null, ...initial };
   const sent: { method: string; url: string; body: unknown; user: string | null }[] = [];
   const settings = () => ({ id: "2027-03", questionnaire_version: "pulse-v2", ...state, link_code: state.status === "abierta" ? state.link_code : null });
@@ -82,7 +82,17 @@ function campaignServer(initial: Partial<{ status: string; label: string; welcom
     }
     if (url === base && method === "POST") return (Object.assign(state, { status: "borrador", label: body.label }), reply(201, settings()));
     if (url === `${base}/2027-03/settings` && method === "GET") return reply(200, settings());
-    if (url === `${base}/2027-03/settings` && method === "PUT") return (Object.assign(state, body), reply(200, settings()));
+    if (url === `${base}/2027-03/settings` && method === "PUT") {
+      const own = body.custom_questions?.map((q: { text: string; kind: string }, i: number) => ({ id: `E${i + 1}`, ...q }));
+      return (Object.assign(state, body, own ? { custom_questions: own } : {}), reply(200, settings()));
+    }
+    if (url === `${base}/2027-03/custom-results`) return reply(200, {
+      minimum: 5,
+      questions: [
+        { id: "E1", text: "¿Conoces el protocolo?", kind: "escala", protected: false, valid: 12, strength: 75, dont_know: 8 },
+        { id: "E2", text: "¿Qué formación quieres?", kind: "abierta", protected: true },
+      ],
+    });
     if (url === `${base}/2027-03/open`) return (Object.assign(state, { status: "abierta", link_code: "codigo-de-prueba-123456" }), reply(200, settings()));
     if (url === `${base}/2027-03/link`) return (Object.assign(state, { link_code: state.link_code ?? "codigo-generado-654321" }), reply(200, settings()));
     const route = routes[url];
@@ -149,6 +159,54 @@ test("la consultora prepara la campaña en borrador, la personaliza, la previsua
   expect(screen.queryByLabelText("Nombre de la campaña")).toBeNull();
   expect(sent.some((s) => s.url.startsWith("/api/v1/pulse"))).toBe(false);
 }, 20000);
+
+test("la consultora añade preguntas propias: se ven en la vista previa al escribirlas y se guardan con la campaña", async () => {
+  const sent = campaignServer({ status: "borrador", label: "Marzo de 2027" });
+  const user = userEvent.setup();
+  render(<App />);
+  await signIn(user, "consultora");
+  location.hash = "#/consultoria/empresa-fixture/campanas/2027-03";
+  await screen.findByRole("heading", { level: 3, name: "Personaliza la encuesta" });
+  expect(screen.getByText(/No cuentan en los indicadores, la evolución ni los hallazgos/)).toBeTruthy();
+  await user.click(screen.getByRole("button", { name: "Añadir pregunta propia" }));
+  await user.click(screen.getByLabelText("Pregunta propia 1"));
+  await user.paste("¿Conoces el protocolo de regalos?");
+  await user.click(screen.getByRole("button", { name: "Añadir pregunta propia" }));
+  await user.click(screen.getByLabelText("Pregunta propia 2"));
+  await user.paste("¿Qué formación quieres?");
+  await user.selectOptions(screen.getByLabelText("Tipo de la pregunta 2"), "abierta");
+  // The preview walks the staff journey: the own questions appear after the official twelve.
+  const preview = screen.getByRole("region", { name: "Cuestionario en vista previa" });
+  await user.selectOptions(within(preview).getByLabelText("Área ficticia"), within(preview).getAllByRole("option")[1].getAttribute("value") ?? "");
+  await user.click(within(preview).getByRole("button", { name: /Comenzar cuestionario/ }));
+  for (let block = 0; block < 3; block++) {
+    for (const radio of within(preview).getAllByRole("radio", { name: "No lo sé" })) await user.click(radio);
+    await user.click(within(preview).getByText("Continuar"));
+  }
+  expect(within(preview).getByRole("group", { name: "¿Conoces el protocolo de regalos?" })).toBeTruthy();
+  expect(within(preview).getByLabelText("¿Qué formación quieres? (Opcional)")).toBeTruthy();
+  await user.click(screen.getByRole("button", { name: "Guardar cambios" }));
+  expect(await screen.findByText("Cambios guardados.")).toBeTruthy();
+  expect(sent.find((s) => s.method === "PUT")?.body).toEqual({
+    custom_questions: [{ text: "¿Conoces el protocolo de regalos?", kind: "escala" }, { text: "¿Qué formación quieres?", kind: "abierta" }],
+  });
+  expect(sent.some((s) => s.url.startsWith("/api/v1/pulse"))).toBe(false);
+}, 30000);
+
+test("una campaña cerrada muestra sus preguntas propias solo agregadas y protegidas", async () => {
+  campaignServer({ status: "cerrada", label: "Marzo de 2027", custom_questions: [
+    { id: "E1", text: "¿Conoces el protocolo?", kind: "escala" },
+    { id: "E2", text: "¿Qué formación quieres?", kind: "abierta" },
+  ] });
+  const user = userEvent.setup();
+  render(<App />);
+  await signIn(user, "consultora");
+  location.hash = "#/consultoria/empresa-fixture/campanas/2027-03";
+  const table = await screen.findByRole("region", { name: "Resultados de las preguntas propias" });
+  expect(within(table).getByText(/Fortaleza 75 %/)).toBeTruthy();
+  expect(within(table).getByText("Protegida: menos de 5 respuestas")).toBeTruthy();
+  expect(screen.getByText(/sin desglose por área/)).toBeTruthy();
+});
 
 test("una campaña abierta sin enlace lo genera a petición, también desde la antigua URL de vista previa", async () => {
   const sent = campaignServer({ status: "abierta", label: "Diciembre de 2026" });

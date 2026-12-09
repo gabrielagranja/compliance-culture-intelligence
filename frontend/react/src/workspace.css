@@ -632,6 +632,14 @@ button.ws-plot-label[aria-pressed="true"] { color: #24420f; font-weight: 800; bo
 .campaign-steps li.done::before { content: "✓"; background: #2f5114; color: #fff; }
 .campaign-steps li.current button { border-color: #2f5114; box-shadow: inset 0 0 0 1px #2f5114; background: #f6f9f2; }
 .campaign-steps li.current::before { background: #2f5114; color: #fff; }
+/* The company's own questions: their editor, their summary and their protected results. */
+.campaign-own { display: grid; gap: .5rem; margin: 1rem 0; padding: .9rem 1rem; border: 1px solid var(--border); border-radius: 8px; }
+.campaign-own legend { padding: 0 .3rem; font-weight: 700; color: var(--navy); }
+.campaign-own-item { display: grid; gap: .3rem; padding: .7rem 0; border-top: 1px solid var(--border); }
+.campaign-own-item .ws-link-button { justify-self: start; }
+.campaign-own-list { margin: 0; padding-left: 1.2rem; }
+.campaign-own-results { margin-top: 1.2rem; }
+.campaign-own-results h4 { margin: 0 0 .4rem; color: var(--navy); }
 .campaign-confirm { margin: .8rem 0; padding: .9rem 1rem; border: 1px solid #2f5114; border-radius: 8px; background: #f6f9f2; }
 .campaign-confirm p { margin: 0 0 .7rem; font-size: .85rem; }
 .campaign-confirm .ws-button { margin: 0 .6rem .3rem 0; }

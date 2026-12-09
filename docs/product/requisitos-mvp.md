@@ -1,6 +1,6 @@
 # Requisitos del MVP y trazabilidad
 
-**Actualizado:** 9-12-2026 (integración de #47, #48 y #63) · **Mantiene:** Gabriela Granja
+**Actualizado:** 9-12-2026 (integración de #47, #48 y #63; REQ-26 y REQ-27) · **Mantiene:** Gabriela Granja
 
 Registro de los requisitos de Ethical Strategists para el MVP del ciclo de consultoría, con su estado, su especificación y su criterio de aceptación. El comportamiento detallado vive en OpenSpec; las decisiones de arquitectura, en `docs/adr/`. Procedencia: [acta del 6-12-2026](../session-notes/2026-12-06-requisitos-mvp-y-decisiones.md).
 
@@ -39,6 +39,8 @@ Registro de los requisitos de Ethical Strategists para el MVP del ciclo de consu
 | REQ-23 | Integridad del archivo evaluado (SHA-256) | Confirmado | `add-source-integrity-check` | Un archivo con otro hash no se carga |
 | REQ-24 | Evaluación del modelo: discriminación, calibración, subgrupos, usos | Confirmado | `improve-model-evaluation-reporting`, `docs/model/harassment-v1-evaluacion.md` | Brier de referencia, aviso de calibración y muestras insuficientes marcadas |
 | REQ-25 | Microsoft Foundry y Azure | Fuera del MVP | ADR 0003 | — |
+| REQ-26 | Preguntas propias de cada empresa en una campaña, fuera de indicadores, evolución y hallazgos | Confirmado (Gabriela, 9-12-2026) | `add-campaign-questionnaire-editing` | Resultados solo de toda la empresa y con el mínimo de publicación; indicadores oficiales sin cambios |
+| REQ-27 | Editar las 12 preguntas oficiales en una campaña | Confirmado (Gabriela, 9-12-2026, con la conformidad de Ethical Strategists que ella comunica; pendiente de acta) | `add-campaign-questionnaire-editing` | Una pregunta modificada y su dimensión quedan fuera de indicadores y evolución; se implementa después de la demostración |
 
 ## Trazabilidad de los hallazgos de la auditoría del 6-12-2026
 
