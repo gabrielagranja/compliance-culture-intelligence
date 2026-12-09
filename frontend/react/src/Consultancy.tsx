@@ -19,6 +19,7 @@ import {
   review,
   type Campaign,
   type CampaignResults,
+  type CampaignSettings,
   type Company,
   type DemoUser,
   type EvolutionResult,
@@ -57,53 +58,51 @@ function Status<T>({ load, children }: { load: Load<T> | null; children: (data: 
   return <>{children(load.data)}</>;
 }
 
-// 6.1: the consultant opens one campaign at a time for the employees' Pulse and closes it;
-// an open campaign is never analysed.
-function CampaignControl({ user, company, list, done }: { user: string; company: string; list: Campaign[]; done: () => void }) {
-  const open = list.find((c) => c.status === "abierta");
+const campaignStatus: Record<string, string> = { borrador: "Borrador", abierta: "Abierta", cerrada: "Cerrada" };
+
+// 6.1: the consultant prepares one campaign at a time as a draft, personalises and previews it, then
+// opens it (which creates its link and QR) and closes it. Only a closed campaign is analysed.
+function CampaignControl({ user, company, list }: { user: string; company: string; list: Campaign[] }) {
+  const [, navigate] = useLocation();
+  const current = list.find((c) => c.status === "abierta") ?? list.find((c) => c.status === "borrador");
   const [id, setId] = useState("");
   const [label, setLabel] = useState("");
   const [message, setMessage] = useState("");
-  const send = async (path: string, body: unknown = {}) => {
-    setMessage("");
-    try {
-      await apiPost(path, user, body);
-      done();
-    } catch (err) {
-      setMessage(err instanceof ApiError ? err.message : "Error inesperado.");
-    }
-  };
-  const base = `/companies/${encodeURIComponent(company)}/campaigns`;
-  return (
-    <div className="campaign-control ws-form">
-      {open ? (
+  if (current)
+    return (
+      <div className="campaign-control">
         <p>
-          Campaña de {open.label.toLowerCase()} abierta: la plantilla responde en «Responder el Pulse». Sus resultados se
-          calculan al cerrarla.{" "}
-          <button type="button" className="ws-button" onClick={() => send(`${base}/${encodeURIComponent(open.id)}/close`)}>
-            Cerrar la campaña
-          </button>
+          {current.status === "abierta"
+            ? `La campaña de ${current.label.toLowerCase()} está abierta y recoge respuestas. Sus resultados se calculan al cerrarla.`
+            : `La campaña de ${current.label.toLowerCase()} está en borrador: todavía no la ha recibido nadie.`}
         </p>
-      ) : (
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            void send(base, { id, label });
-          }}
-        >
-          <label htmlFor={`campaign-id-${company}`}>Mes de la nueva campaña (AAAA-MM)</label>
-          <input id={`campaign-id-${company}`} value={id} onChange={(e) => setId(e.target.value)} pattern="\d{4}-\d{2}" required />
-          <label htmlFor={`campaign-label-${company}`}>Nombre</label>
-          <input id={`campaign-label-${company}`} value={label} onChange={(e) => setLabel(e.target.value)} required maxLength={60} />
-          <p className="ws-note">
-            Al abrirla, la plantilla puede responder de inmediato: no queda en borrador. El cuestionario es el mismo de las
-            campañas anteriores; puedes verlo en «Ver cuestionario» de cualquiera de ellas.
-          </p>
-          <button type="submit" className="ws-button">Abrir campaña</button>
-        </form>
-      )}
+        <Link className="ws-button" href={`/consultoria/${company}/campanas/${current.id}`}>
+          {current.status === "abierta" ? "Ver el enlace y el QR" : "Continuar preparándola"} <span aria-hidden="true">→</span>
+        </Link>
+      </div>
+    );
+  return (
+    <form
+      className="campaign-control ws-form"
+      onSubmit={async (e) => {
+        e.preventDefault();
+        setMessage("");
+        try {
+          await apiPost(`/companies/${encodeURIComponent(company)}/campaigns`, user, { id, label });
+          navigate(`/consultoria/${company}/campanas/${id}`);
+        } catch (err) {
+          setMessage(err instanceof ApiError ? err.message : "Error inesperado.");
+        }
+      }}
+    >
+      <label htmlFor={`campaign-id-${company}`}>Mes de la nueva campaña (AAAA-MM)</label>
+      <input id={`campaign-id-${company}`} value={id} onChange={(e) => setId(e.target.value)} pattern="\d{4}-\d{2}" required />
+      <label htmlFor={`campaign-label-${company}`}>Nombre</label>
+      <input id={`campaign-label-${company}`} value={label} onChange={(e) => setLabel(e.target.value)} required maxLength={60} />
+      <p className="ws-note">Se crea como borrador: podrás personalizarla y ver la vista previa antes de enviarla a la plantilla.</p>
+      <button type="submit" className="ws-button">Preparar campaña</button>
       {message && <p role="alert">{message}</p>}
-    </div>
+    </form>
   );
 }
 
@@ -111,7 +110,7 @@ function CampaignControl({ user, company, list, done }: { user: string; company:
 function PortfolioRow({ user, company }: { user: DemoUser; company: Company }) {
   const campaigns = useLoad(() => api.campaigns(user.id, company.id), [user.id, company.id]);
   const list = campaigns?.state === "ready" ? campaigns.data : [];
-  const latest = list.filter((c) => c.status !== "abierta").at(-1);
+  const latest = list.filter((c) => c.status === "cerrada").at(-1);
   const open = list.find((c) => c.status === "abierta");
   return <tr>
     <th scope="row">{company.name}</th>
@@ -154,7 +153,7 @@ function CompanySummary({ user }: { user: DemoUser }) {
   const { company: current } = useWorkspace();
   const campaigns = useLoad(() => api.campaigns(user.id, company), [user.id, company]);
   const list = campaigns?.state === "ready" ? campaigns.data : [];
-  const latest = list.filter((c) => c.status !== "abierta").at(-1);
+  const latest = list.filter((c) => c.status === "cerrada").at(-1);
   const open = list.find((c) => c.status === "abierta");
   const evolution = useLoad(() => api.evolution(user.id, company), [user.id, company]);
   const results = useLoad(latest ? () => api.results(user.id, company, latest.id) : null, [user.id, company, latest?.id]);
@@ -233,7 +232,7 @@ function CampaignView({ user }: { user: string }) {
   return (
     <Status load={results}>
       {(data: CampaignResults) => (
-        <AnalysisWorkspace key={`${company}/${campaign}/${tab ?? "resumen"}/${question ?? ""}`} data={data} company={company} campaign={campaign} tab={question ? "detalle-pregunta" : tab} questionId={question} evolution={evolution?.state === "ready" ? evolution.data : undefined} campaignsCount={campaignList?.state === "ready" ? campaignList.data.filter((item) => item.status !== "abierta").length : undefined} pendingFindings={pending} />
+        <AnalysisWorkspace key={`${company}/${campaign}/${tab ?? "resumen"}/${question ?? ""}`} data={data} company={company} campaign={campaign} tab={question ? "detalle-pregunta" : tab} questionId={question} evolution={evolution?.state === "ready" ? evolution.data : undefined} campaignsCount={campaignList?.state === "ready" ? campaignList.data.filter((item) => item.status === "cerrada").length : undefined} pendingFindings={pending} />
       )}
     </Status>
   );
@@ -329,7 +328,7 @@ function ConsultantHome({ user, companies }: { user: DemoUser; companies: Compan
   const lists = useLoad(() => Promise.all(companies.map((c) => api.campaigns(user.id, c.id))), [user.id, companies.map((c) => c.id).join()]);
   const all = lists?.state === "ready" ? lists.data.flat() : [];
   const open = all.filter((c) => c.status === "abierta").length;
-  const latest = all.filter((c) => c.status !== "abierta").sort((a, b) => b.id.localeCompare(a.id))[0];
+  const latest = all.filter((c) => c.status === "cerrada").sort((a, b) => b.id.localeCompare(a.id))[0];
   return <div className="workspace-home">
     <div className="workspace-hero">
       <EditorialPhoto slot="consultoria-inicio" />
@@ -367,60 +366,239 @@ function CampaignsView({ user }: { user: DemoUser }) {
         <div className="table-scroll" tabIndex={0} role="region" aria-label="Campañas Pulse">
           <table className="ws-table">
             <caption className="workspace-sr-only">Campañas de la empresa</caption>
-            <thead><tr><th scope="col">Campaña</th><th scope="col">Estado</th><th scope="col">Análisis</th><th scope="col">Revisión</th><th scope="col">Vista previa</th></tr></thead>
+            <thead><tr><th scope="col">Campaña</th><th scope="col">Estado</th><th scope="col">Análisis</th><th scope="col">Revisión</th><th scope="col">Cuestionario y envío</th></tr></thead>
             <tbody>{[...list].sort((a, b) => b.id.localeCompare(a.id)).map((item) => <tr key={item.id}>
               <th scope="row">{item.label}</th>
-              <td><span className="ws-status">{item.status === "abierta" ? "Abierta" : item.status === "cerrada" ? "Cerrada" : item.status}</span></td>
-              <td>{item.status !== "abierta" ? <Link href={`/consultoria/${company}/${item.id}`}>Ver análisis <span aria-hidden="true">→</span></Link> : "Disponible al cerrar"}</td>
-              <td>{item.status !== "abierta" ? <Link href={`/consultoria/${company}/${item.id}/revision`}>Revisar hallazgos <span aria-hidden="true">→</span></Link> : "Pendiente"}</td>
-              <td><Link href={`/consultoria/${company}/campanas/${item.id}/vista-previa`}>Ver cuestionario <span className="workspace-sr-only">de {item.label.toLowerCase()}</span><span aria-hidden="true">→</span></Link></td>
+              <td><span className="ws-status">{campaignStatus[item.status] ?? item.status}</span></td>
+              <td>{item.status === "cerrada" ? <Link href={`/consultoria/${company}/${item.id}`}>Ver análisis <span aria-hidden="true">→</span></Link> : "Disponible al cerrar"}</td>
+              <td>{item.status === "cerrada" ? <Link href={`/consultoria/${company}/${item.id}/revision`}>Revisar hallazgos <span aria-hidden="true">→</span></Link> : "Pendiente"}</td>
+              <td><Link href={`/consultoria/${company}/campanas/${item.id}`}>
+                {item.status === "borrador" ? "Personalizar y enviar" : item.status === "abierta" ? "Enlace y QR" : "Ver cuestionario"}
+                <span className="workspace-sr-only"> de {item.label.toLowerCase()}</span> <span aria-hidden="true">→</span>
+              </Link></td>
             </tr>)}</tbody>
           </table>
         </div>
       </section>
       <section className="workspace-card" aria-labelledby="campaign-manage-title">
-        <h3 id="campaign-manage-title">Gestionar campaña</h3>
-        <p className="ws-note">Una campaña abierta recoge respuestas; sus resultados solo se calculan y se analizan al cerrarla.</p>
-        <CampaignControl user={user.id} company={company} list={list} done={() => setReload((value) => value + 1)} />
+        <h3 id="campaign-manage-title">Nueva campaña</h3>
+        <p className="ws-note">Borrador → abierta (con enlace y QR para la plantilla) → cerrada. Solo una campaña cerrada se analiza.</p>
+        <CampaignControl user={user.id} company={company} list={list} />
       </section>
     </>}</Status>
   </div>;
 }
 
-// What the employees of a campaign will answer, as they will see it. The API offers no draft or edit of a
-// campaign: opening one starts it, and the questionnaire is the fixed, versioned Pulse.
-function CampaignPreview({ user }: { user: DemoUser }) {
+function surveyUrl(code: string) {
+  return `${location.origin}${location.pathname}#/encuesta/${encodeURIComponent(code)}`;
+}
+
+const longDate = (iso: string) =>
+  new Date(`${iso}T12:00:00`).toLocaleDateString("es-ES", { day: "numeric", month: "long", year: "numeric" });
+
+// A draft email in the consultant's own mail program: no recipient is chosen here and no address is stored.
+function invitationMail(settings: CampaignSettings, companyName: string, url: string) {
+  const subject = `Encuesta Pulse · ${settings.label}`;
+  const body = [
+    "Hola:",
+    "",
+    settings.welcome || `Te invitamos a responder el Pulse de cultura de cumplimiento de ${companyName}.`,
+    "",
+    `Responde aquí: ${url}`,
+    ...(settings.closes_on ? [`Puedes responder hasta el ${longDate(settings.closes_on)}.`] : []),
+    "",
+    "La respuesta es anónima: no se guarda tu identidad y los resultados solo se muestran agregados.",
+  ].join("\n");
+  return `mailto:?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+}
+
+// Generated in the browser: the link is never sent to a third-party service.
+function CampaignQr({ url, label }: { url: string; label: string }) {
+  const [svg, setSvg] = useState("");
+  useEffect(() => {
+    let active = true;
+    void import("qrcode").then((QRCode) =>
+      QRCode.toString(url, { type: "svg", margin: 2, errorCorrectionLevel: "M", color: { dark: "#000000", light: "#ffffff" } }),
+    ).then((value) => active && setSvg(value));
+    return () => {
+      active = false;
+    };
+  }, [url]);
+  if (!svg) return <p role="status">Generando el código QR…</p>;
+  const src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+  return <figure className="campaign-qr">
+    <img src={src} alt={`Código QR que abre la encuesta de ${label.toLowerCase()}`} width={196} height={196} />
+    <figcaption><a href={src} download={`pulse-${label.toLowerCase().replace(/\s+/g, "-")}.svg`}>Descargar el QR (SVG)</a></figcaption>
+  </figure>;
+}
+
+type Confirming = "open" | "discard" | "close" | null;
+
+type Notice = { kind: "status" | "alert"; text: string } | null;
+
+function CampaignDetail({ user, company, companyName, settings, reload, message, setMessage }: {
+  user: string; company: string; companyName: string; settings: CampaignSettings; reload: () => void;
+  message: Notice; setMessage: (notice: Notice) => void;
+}) {
+  const [, navigate] = useLocation();
+  const [label, setLabel] = useState(settings.label);
+  const [welcome, setWelcome] = useState(settings.welcome);
+  const [closesOn, setClosesOn] = useState(settings.closes_on ?? "");
+  const [confirming, setConfirming] = useState<Confirming>(null);
+  const [busy, setBusy] = useState(false);
+  const draft = settings.status === "borrador";
+  const dirty = label !== settings.label || welcome !== settings.welcome || closesOn !== (settings.closes_on ?? "");
+  const run = async (action: () => Promise<unknown>, after: () => void, done?: string) => {
+    setBusy(true);
+    setMessage(null);
+    try {
+      await action();
+      setConfirming(null);
+      after();
+      if (done) setMessage({ kind: "status", text: done });
+    } catch (err) {
+      setMessage({ kind: "alert", text: err instanceof ApiError ? err.message : "Error inesperado." });
+    } finally {
+      setBusy(false);
+    }
+  };
+  const save = () => {
+    const body: { label?: string; welcome?: string; closes_on?: string } = {};
+    if (label !== settings.label) body.label = label;
+    if (welcome !== settings.welcome) body.welcome = welcome;
+    if (closesOn !== (settings.closes_on ?? "")) body.closes_on = closesOn;
+    void run(() => api.personaliseCampaign(user, company, settings.id, body), reload, "Cambios guardados.");
+  };
+  const steps = [
+    { id: "borrador", title: "Personaliza", text: "Nombre, bienvenida y fecha prevista de cierre" },
+    { id: "revisar", title: "Revisa la vista previa", text: "Lo que verá la plantilla" },
+    { id: "abierta", title: "Envía a la plantilla", text: "Enlace y código QR" },
+    { id: "cerrada", title: "Cierra y analiza", text: "Los resultados se calculan al cerrar" },
+  ];
+  const reached = draft ? 1 : settings.status === "abierta" ? 2 : 3;
+  const url = settings.link_code ? surveyUrl(settings.link_code) : "";
+  return <>
+    <section className="workspace-card" aria-labelledby="campaign-title">
+      <div className="campaign-head">
+        <h3 id="campaign-title">{settings.label}</h3>
+        <span className="ws-status">{campaignStatus[settings.status] ?? settings.status}</span>
+      </div>
+      <ol className="campaign-steps">
+        {steps.map((step, i) => <li key={step.id} aria-current={i === reached ? "step" : undefined} className={i < reached ? "done" : i === reached ? "current" : undefined}>
+          <strong>{step.title}</strong><span>{step.text}</span>
+        </li>)}
+      </ol>
+      <p><Link href={`/consultoria/${company}/campanas`}><span aria-hidden="true">←</span> Volver a las campañas</Link></p>
+    </section>
+    {message && <p role={message.kind} className={message.kind === "alert" ? "ws-alert" : "ws-success"}>{message.text}</p>}
+    <div className="campaign-layout">
+      <section className="workspace-card" aria-labelledby="campaign-setup-title">
+        <h3 id="campaign-setup-title">{draft ? "Personalización" : "Datos de la campaña"}</h3>
+        {draft ? <form className="ws-form" onSubmit={(e) => { e.preventDefault(); save(); }}>
+          <label htmlFor="campaign-name">Nombre de la campaña</label>
+          <input id="campaign-name" value={label} onChange={(e) => setLabel(e.target.value)} required minLength={3} maxLength={60} />
+          <label htmlFor="campaign-welcome">Mensaje de bienvenida para la plantilla (opcional)</label>
+          <textarea id="campaign-welcome" value={welcome} onChange={(e) => setWelcome(e.target.value)} maxLength={600} rows={4} aria-describedby="campaign-welcome-help" />
+          <p id="campaign-welcome-help" className="ws-note">{welcome.length} de 600 caracteres. Aparece al inicio de la encuesta. No incluyas nombres ni datos personales.</p>
+          <label htmlFor="campaign-closes">Fecha prevista de cierre (opcional)</label>
+          <input id="campaign-closes" type="date" value={closesOn} onChange={(e) => setClosesOn(e.target.value)} aria-describedby="campaign-closes-help" />
+          <p id="campaign-closes-help" className="ws-note">Se muestra a la plantilla como referencia; la campaña se cierra cuando tú lo decidas.</p>
+          <button type="submit" className="ws-button" disabled={!dirty || busy}>Guardar cambios</button>
+        </form> : <dl className="campaign-data">
+          <div><dt>Mensaje de bienvenida</dt><dd>{settings.welcome || "Sin mensaje"}</dd></div>
+          <div><dt>Fecha prevista de cierre</dt><dd>{settings.closes_on ? longDate(settings.closes_on) : "Sin fecha"}</dd></div>
+        </dl>}
+        <p className="ws-note">
+          Las 12 preguntas son las del Pulse {settings.questionnaire_version} y no se editan: así las campañas son comparables entre
+          sí y con la evolución de la empresa.
+        </p>
+      </section>
+      <section className="workspace-card" aria-labelledby="campaign-send-title">
+        <h3 id="campaign-send-title">{draft ? "Enviar a la plantilla" : settings.status === "abierta" ? "Enlace para la plantilla" : "Campaña cerrada"}</h3>
+        {draft && <>
+          <p>Al abrirla se crea un enlace y un código QR para que la plantilla de {companyName} responda de forma anónima. Desde ese momento la campaña ya no se puede modificar.</p>
+          {dirty && <p className="ws-note">Guarda los cambios antes de abrirla.</p>}
+          {confirming === "open" ? <div className="campaign-confirm" role="group" aria-label="Confirmar apertura">
+            <p><strong>¿Abrir «{settings.label}» y generar el enlace?</strong> Ya no podrás cambiar el nombre, la bienvenida ni la fecha.</p>
+            <button type="button" className="ws-button" disabled={busy} onClick={() => run(() => api.openCampaign(user, company, settings.id), reload, "Campaña abierta: ya puedes compartir el enlace o el QR.")}>Sí, abrir y generar el enlace</button>
+            <button type="button" className="ws-button ws-button-secondary" onClick={() => setConfirming(null)}>Cancelar</button>
+          </div> : <button type="button" className="ws-button" disabled={dirty || busy} onClick={() => setConfirming("open")}>Abrir campaña y generar enlace</button>}
+          {confirming === "discard" ? <div className="campaign-confirm" role="group" aria-label="Confirmar descarte">
+            <p><strong>¿Descartar este borrador?</strong> Se borra la campaña y su personalización.</p>
+            <button type="button" className="ws-button" disabled={busy} onClick={() => run(() => api.discardCampaign(user, company, settings.id), () => navigate(`/consultoria/${company}/campanas`))}>Sí, descartar</button>
+            <button type="button" className="ws-button ws-button-secondary" onClick={() => setConfirming(null)}>Cancelar</button>
+          </div> : <button type="button" className="ws-link-button" onClick={() => setConfirming("discard")}>Descartar borrador</button>}
+        </>}
+        {settings.status === "abierta" && url && <>
+          <label htmlFor="campaign-url">Enlace de la encuesta</label>
+          <div className="campaign-url">
+            <input id="campaign-url" readOnly value={url} onFocus={(e) => e.currentTarget.select()} />
+            <button type="button" className="ws-button" onClick={() => navigator.clipboard?.writeText(url).then(
+              () => setMessage({ kind: "status", text: "Enlace copiado." }),
+              () => setMessage({ kind: "alert", text: "No se ha podido copiar: selecciónalo y cópialo a mano." }),
+            )}>Copiar enlace</button>
+          </div>
+          <p><a className="ws-button ws-button-secondary" href={invitationMail(settings, companyName, url)}>Preparar correo con el enlace</a></p>
+          <CampaignQr url={url} label={settings.label} />
+          <p className="ws-note">
+            Compártelo con la plantilla de {companyName} por sus canales internos. Es el mismo para todas las personas: no
+            identifica a nadie y no pide iniciar sesión. El correo se prepara en tu propio programa de correo: eliges tú los
+            destinatarios y la plataforma no guarda ninguna dirección.
+          </p>
+          <p className="ws-note"><strong>Demostración:</strong> cualquiera con el enlace puede responder, también más de una vez. Antes de un uso real hacen falta códigos de un solo uso.</p>
+          {confirming === "close" ? <div className="campaign-confirm" role="group" aria-label="Confirmar cierre">
+            <p><strong>¿Cerrar la campaña?</strong> El enlace dejará de funcionar y se calcularán los resultados.</p>
+            <button type="button" className="ws-button" disabled={busy} onClick={() => run(() => apiPost(`/companies/${encodeURIComponent(company)}/campaigns/${encodeURIComponent(settings.id)}/close`, user), reload, "Campaña cerrada.")}>Sí, cerrar</button>
+            <button type="button" className="ws-button ws-button-secondary" onClick={() => setConfirming(null)}>Cancelar</button>
+          </div> : <button type="button" className="ws-button ws-button-secondary" onClick={() => setConfirming("close")}>Cerrar la campaña</button>}
+        </>}
+        {settings.status === "abierta" && !url && <>
+          <p>Esta campaña se abrió antes de que existieran los enlaces. Genera su enlace y su QR para compartirlos con la plantilla de {companyName}; la campaña y sus respuestas no cambian.</p>
+          <button type="button" className="ws-button" disabled={busy} onClick={() => run(() => api.campaignLink(user, company, settings.id), reload, "Enlace generado: ya puedes compartirlo o descargar el QR.")}>Generar enlace y QR</button>
+        </>}
+        {settings.status === "cerrada" && <>
+          <p>El enlace ya no admite respuestas.</p>
+          <Link className="ws-button" href={`/consultoria/${company}/${settings.id}`}>Ver el análisis <span aria-hidden="true">→</span></Link>
+        </>}
+      </section>
+    </div>
+    <section className="workspace-card pulse-preview" aria-labelledby="campaign-preview-title">
+      <h3 id="campaign-preview-title">Vista previa · lo que verá la plantilla</h3>
+      <p className="ws-note">Con los cambios guardados. Desde aquí no se envía ninguna respuesta.</p>
+      <div role="region" aria-label="Cuestionario en vista previa">
+        <Pulse key={`${settings.label}|${settings.welcome}|${settings.closes_on}`} preview={{ company: companyName, campaign: settings.label, welcome: settings.welcome, closes_on: settings.closes_on }} />
+      </div>
+    </section>
+  </>;
+}
+
+// One campaign: its personalisation and preview while a draft, its link and QR while open.
+function CampaignPage({ user }: { user: DemoUser }) {
   const { company = "", campaign = "" } = useParams<{ company: string; campaign: string }>();
+  const [reload, setReload] = useState(0);
+  // Kept here: the detail remounts with the saved values, and the confirmation must survive it.
+  const [message, setMessage] = useState<Notice>(null);
   const data = useLoad(
     user.role === "consultor"
-      ? () => Promise.all([api.campaigns(user.id, company), api.companies(user.id)])
+      ? () => Promise.all([api.campaignSettings(user.id, company, campaign), api.companies(user.id)])
       : null,
-    [user.id, company],
+    [user.id, company, campaign, reload],
   );
   if (user.role !== "consultor") return <Redirect to="/consultoria/inicio" />;
   return <div className="ws-page">
-    <AnalysisHeader title="Vista previa del Pulse" context="company" />
-    <Status load={data}>{([list, companies]: [Campaign[], Company[]]) => {
-      const item = list.find((c) => c.id === campaign);
-      const name = (companies.find((c) => c.id === company)?.name ?? company).replace(/ \(ficticia.*\)$/, "");
-      if (!item) return <p role="alert">Esta campaña no existe en la empresa.</p>;
-      return <>
-        <section className="workspace-card" aria-labelledby="preview-title">
-          <h3 id="preview-title">Lo que verá la plantilla · {item.label}</h3>
-          <p className="ws-note">
-            {item.status === "abierta"
-              ? "La campaña está abierta: la plantilla ya puede responder este cuestionario."
-              : "Campaña cerrada: este fue el cuestionario que respondió la plantilla."}{" "}
-            Cuestionario {item.questionnaire_version}, el mismo en todas las campañas para que sean comparables. Desde aquí no
-            se envía ninguna respuesta.
-          </p>
-          <p><Link href={`/consultoria/${company}/campanas`}><span aria-hidden="true">←</span> Volver a las campañas</Link></p>
-        </section>
-        <section className="workspace-card pulse-preview" aria-label="Cuestionario en vista previa">
-          <Pulse preview={{ company: name, campaign: item.label }} />
-        </section>
-      </>;
-    }}</Status>
+    <AnalysisHeader title="Campaña Pulse" context="company" />
+    <Status load={data}>{([settings, companies]: [CampaignSettings, Company[]]) => (
+      <CampaignDetail
+        key={`${settings.id}|${settings.status}|${settings.label}|${settings.welcome}|${settings.closes_on}`}
+        user={user.id}
+        company={company}
+        companyName={(companies.find((c) => c.id === company)?.name ?? company).replace(/ \(ficticia.*\)$/, "")}
+        settings={settings}
+        reload={() => setReload((value) => value + 1)}
+        message={message}
+        setMessage={setMessage}
+      />
+    )}</Status>
   </div>;
 }
 
@@ -491,7 +669,7 @@ export default function Consultancy() {
   // The company comes from the route; it is implicit only for an identity with a single company (the client's own).
   const company = companies?.state === "ready" ? companies.data.find((item) => item.id === path.split("/")[2]) ?? (companies.data.length === 1 ? companies.data[0] : undefined) : undefined;
   const campaigns = useLoad(selected?.role === "consultor" && company ? () => api.campaigns(selected.id, company.id) : null, [selected?.id, company?.id]);
-  const campaign = campaigns?.state === "ready" ? campaigns.data.find((item) => item.id === path.split("/")[3]) ?? campaigns.data.filter((item) => item.status !== "abierta").at(-1) : undefined;
+  const campaign = campaigns?.state === "ready" ? campaigns.data.find((item) => item.id === path.split("/")[3]) ?? campaigns.data.filter((item) => item.status === "cerrada").at(-1) : undefined;
   if (path === "/consultoria/sesion-cerrada") return <SessionClosed />;
   return (
     <section className="consultancy-root">
@@ -501,7 +679,9 @@ export default function Consultancy() {
           <Route path="/consultoria/inicio"><WorkspaceHome user={selected} /></Route>
           <Route path="/consultoria/equipo"><TeamSettingsView user={selected} users={list} section="equipo" /></Route>
           <Route path="/consultoria/configuracion"><TeamSettingsView user={selected} users={list} section="configuracion" /></Route>
-          {selected && <Route path="/consultoria/:company/campanas/:campaign/vista-previa"><CampaignPreview user={selected} /></Route>}
+          {/* Links shared before preparing and previewing became one page still open it. */}
+          {selected && <Route path="/consultoria/:company/campanas/:campaign/vista-previa"><CampaignPage user={selected} /></Route>}
+          {selected && <Route path="/consultoria/:company/campanas/:campaign"><CampaignPage user={selected} /></Route>}
           {selected && <Route path="/consultoria/:company/campanas"><CampaignsView user={selected} /></Route>}
           {selected && <Route path="/consultoria/:company/copilot"><CopilotView user={selected} companyName={company && company.id === path.split("/")[2] ? company.name : undefined} /></Route>}
           <Route path="/consultoria/:company/portal">

@@ -170,6 +170,7 @@ Cada incremento termina integrado, probado y demostrable. Requisitos previos: `h
 ## 6. Pulse del empleado conectado
 
 - [x] 6.1 Reutilizar el recorrido actual para responder una campaña abierta sin identificadores; verificar el rechazo de campos identificativos.
+- [x] 6.2 Preparar la campaña en borrador (nombre, bienvenida y fecha prevista de cierre; el cuestionario no se edita), previsualizarla y abrirla con un enlace anónimo por campaña para copiar, en QR o en un correo preparado; generar a petición el enlace de una campaña abierta antes de que existieran; verificar aislamiento, idempotencia y anonimato.
 
 ### Notas de la tarea 6.1
 
@@ -181,6 +182,15 @@ Cada incremento termina integrado, probado y demostrable. Requisitos previos: `h
 - **Limitaciones.**
   - La identidad de demo no impide responder dos veces; evitarlo sin enlazar la respuesta con la persona requiere invitaciones con tokens de un solo uso no vinculables, fuera del MVP.
   - El comentario libre se guarda tal cual, con el aviso de no incluir datos identificativos, pero no se filtra automáticamente.
+
+### Notas de la tarea 6.2
+
+- **Borrador.** Una campaña nueva nace en borrador: no se responde, no se analiza y la empresa cliente no la ve. Solo se personalizan el nombre, la bienvenida y la fecha prevista de cierre (`PUT …/settings`); el cuestionario es el oficial para que las campañas sigan siendo comparables. Un borrador se puede descartar.
+- **Enlace anónimo.** Abrir (`POST …/open`) crea un código aleatorio por campaña en `campaign_settings`, tabla aparte que se añade al arrancar sin modificar las del piloto. `/api/v1/pulse/link/{código}` responde sin identidad y deja de funcionar al cerrar; el código no se guarda con la respuesta.
+- **Compartir.** Copiar el enlace, QR generado en el navegador (`qrcode`, sin servicios externos) y «Preparar correo con el enlace» (`mailto:` sin destinatarios): la plataforma no guarda direcciones.
+- **Campañas abiertas antes de los enlaces.** `POST …/link` crea el enlace a petición de la consultora, queda en la auditoría y es idempotente.
+- **Ruta.** La preparación, la vista previa y el envío son una sola página (`#/consultoria/<empresa>/campanas/<campaña>`); la antigua `…/vista-previa` abre la misma.
+- **Limitación.** Cualquiera con el enlace puede responder, también más de una vez; un uso real necesita códigos de un solo uso no vinculables.
 
 ## 7. Compliance Intelligence Copilot
 

@@ -9,6 +9,15 @@ export const DEMO_HEADER = "X-Demo-User";
 export type DemoUser = { id: string; label: string; role: "consultor" | "corporativo" | "empleado" };
 export type Company = { id: string; name: string; origin: string };
 export type Campaign = { id: string; label: string; questionnaire_version: string; status: string };
+export type CampaignSettings = {
+  id: string;
+  label: string;
+  status: string;
+  questionnaire_version: string;
+  welcome: string;
+  closes_on: string | null;
+  link_code: string | null;
+};
 export type CampaignResults = AggregatedResults & {
   campaign: { company_id: string; id: string; label: string };
   synthetic_notice: string;
@@ -130,13 +139,22 @@ export async function apiGet<T>(path: string, user?: string): Promise<T> {
 }
 
 // Writes (review and action plans). The server decides; its refusal message is shown as is.
-export async function apiPost<T>(path: string, user: string, body: unknown = {}): Promise<T> {
+export function apiPost<T>(path: string, user: string, body: unknown = {}): Promise<T> {
+  return apiSend<T>("POST", path, user, body);
+}
+
+// user undefined: the anonymous Pulse link, which sends no identity at all.
+export async function apiSend<T>(method: "POST" | "PUT" | "DELETE", path: string, user: string | undefined, body?: unknown): Promise<T> {
   let response: Response;
   try {
     response = await fetch(API_PREFIX + path, {
-      method: "POST",
-      headers: { [DEMO_HEADER]: user, Accept: "application/json", "Content-Type": "application/json" },
-      body: JSON.stringify(body),
+      method,
+      headers: {
+        ...(user ? { [DEMO_HEADER]: user } : {}),
+        Accept: "application/json",
+        ...(body === undefined ? {} : { "Content-Type": "application/json" }),
+      },
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     });
   } catch {
     throw new ApiError(0, "La API de consultoría no está disponible. Arráncala con «uv run cci api».");
@@ -167,8 +185,10 @@ export const reportFile = (c: string, k: string, v: number) => `informe-${c}-${k
 
 // Pulse connected to campaigns (6.1): only the open campaign and its areas, never data.
 export type PulseCampaign = {
-  company: { id: string; name: string };
+  company: { id?: string; name: string };
   campaign: { id: string; label: string };
+  welcome?: string;
+  closes_on?: string | null;
   questionnaire_version: string;
   areas: { id: string; label: string }[];
   notice: string;
@@ -281,6 +301,20 @@ export const api = {
   companies: (user: string) => apiGet<Company[]>("/companies", user),
   campaigns: (user: string, company: string) =>
     apiGet<Campaign[]>(`/companies/${encodeURIComponent(company)}/campaigns`, user),
+  campaignSettings: (user: string, company: string, campaign: string) =>
+    apiGet<CampaignSettings>(`/companies/${encodeURIComponent(company)}/campaigns/${encodeURIComponent(campaign)}/settings`, user),
+  personaliseCampaign: (user: string, company: string, campaign: string, body: Partial<Pick<CampaignSettings, "label" | "welcome">> & { closes_on?: string }) =>
+    apiSend<CampaignSettings>("PUT", `/companies/${encodeURIComponent(company)}/campaigns/${encodeURIComponent(campaign)}/settings`, user, body),
+  openCampaign: (user: string, company: string, campaign: string) =>
+    apiPost<CampaignSettings>(`/companies/${encodeURIComponent(company)}/campaigns/${encodeURIComponent(campaign)}/open`, user),
+  // For a campaign opened before links existed; asking again returns the same link.
+  campaignLink: (user: string, company: string, campaign: string) =>
+    apiPost<CampaignSettings>(`/companies/${encodeURIComponent(company)}/campaigns/${encodeURIComponent(campaign)}/link`, user),
+  discardCampaign: (user: string, company: string, campaign: string) =>
+    apiSend<unknown>("DELETE", `/companies/${encodeURIComponent(company)}/campaigns/${encodeURIComponent(campaign)}`, user),
+  pulseLink: (code: string) => apiGet<PulseCampaign>(`/pulse/link/${encodeURIComponent(code)}`),
+  answerPulseLink: (code: string, body: Record<string, string>) =>
+    apiSend<{ status: string }>("POST", `/pulse/link/${encodeURIComponent(code)}/responses`, undefined, body),
   portal: (user: string, company: string) =>
     apiGet<PortalContent>(`/companies/${encodeURIComponent(company)}/portal`, user),
   evolution: (user: string, company: string) =>

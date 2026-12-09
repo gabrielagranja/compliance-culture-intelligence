@@ -22,3 +22,28 @@ El sistema SHALL aceptar respuestas con un área de una lista conocida, las vari
 #### Scenario: Variable no ratificada con datos reales
 - **WHEN** una campaña con origen de cliente declara una variable de segmentación no ratificada
 - **THEN** la configuración de la campaña se rechaza
+
+
+## ADDED Requirements
+
+### Requirement: Preparación de la campaña en borrador
+El sistema SHALL permitir que una consultora de la cartera prepare cada campaña como borrador antes de abrirla, y SHALL limitar la personalización a lo que no cambia la metodología: nombre, mensaje de bienvenida y fecha prevista de cierre. El cuestionario SHALL ser la versión oficial, igual en todas las campañas, para que sean comparables.
+
+#### Scenario: Borrador personalizado
+- **WHEN** la consultora prepara y personaliza una campaña en borrador
+- **THEN** nadie puede responderla, no se analiza, la empresa cliente no la ve y las preguntas no se pueden modificar
+
+#### Scenario: Apertura del borrador
+- **WHEN** la consultora abre el borrador
+- **THEN** la campaña deja de poder modificarse y empieza a recoger respuestas
+
+### Requirement: Enlace anónimo de la campaña
+El sistema SHALL crear un único enlace anónimo por campaña abierta, nunca uno por persona, y SHALL ofrecerlo para copiar, como código QR generado en el navegador y en un correo preparado en el programa de correo de la consultora, sin guardar ninguna dirección.
+
+#### Scenario: Respuesta por enlace
+- **WHEN** alguien abre el enlace de una campaña abierta y responde
+- **THEN** la respuesta se guarda sin identidad ni código, y el enlace deja de funcionar al cerrar la campaña
+
+#### Scenario: Campaña abierta sin enlace
+- **WHEN** una campaña se abrió antes de que existieran los enlaces y la consultora pide su enlace
+- **THEN** se crea uno, queda en la auditoría y las peticiones siguientes devuelven el mismo, sin cambiar la campaña ni sus respuestas
