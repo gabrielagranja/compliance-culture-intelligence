@@ -37,7 +37,7 @@ from cci.portal import PortalStore
 from cci.campaign_report import ReportStore
 from cci.assistant import Assistant, AssistantError
 from cci.copilot import Copilot
-from cci.pulse_campaign import OPEN, PulseCampaigns
+from cci.pulse_campaign import CLOSED, DRAFT, OPEN, PulseCampaigns
 from cci.privacy import PRIVACY_RULES, PrivacyRules
 from cci.segmentation import align_across_campaigns, crossing
 from cci.pulse import aggregate, load_questionnaire
@@ -186,6 +186,15 @@ class CampaignIn(BaseModel):
     label: str
 
 
+class CampaignSettingsIn(BaseModel):
+    """Only what does not change the methodology: the questionnaire is the same in every campaign."""
+
+    model_config = {"extra": "forbid"}
+    label: str | None = None
+    welcome: str | None = None
+    closes_on: str | None = None
+
+
 class ResultsSelection(BaseModel):
     dimensions: list[str] = Field(min_length=1)
     include_areas: bool = False
@@ -258,7 +267,9 @@ def create_app(database: Path, rules: PrivacyRules = PRIVACY_RULES, generator: A
             ).first()
         if row is None:
             raise HTTPException(404, NOT_FOUND)
-        if row.status == OPEN:
+        if row.status == DRAFT:
+            raise HTTPException(409, "La campaña es un borrador: aún no recoge respuestas.")
+        if row.status != CLOSED:
             raise HTTPException(409, "La campaña sigue abierta: sus resultados se calculan al cerrarla.")
         return row
 
@@ -305,6 +316,9 @@ def create_app(database: Path, rules: PrivacyRules = PRIVACY_RULES, generator: A
             rows = conn.execute(
                 select(pilot.campaigns).where(pilot.campaigns.c.company_id == company_id).order_by(pilot.campaigns.c.id)
             ).all()
+        # A draft is the consultancy's work in progress: the company does not see it.
+        if user.role != "consultor":
+            rows = [r for r in rows if r.status != DRAFT]
         return [CampaignOut(id=r.id, label=r.label, questionnaire_version=r.questionnaire_version, status=r.status) for r in rows]
 
     @app.get(f"{API_PREFIX}/companies/{{company_id}}/campaigns/{{campaign_id}}/results")
@@ -323,7 +337,7 @@ def create_app(database: Path, rules: PrivacyRules = PRIVACY_RULES, generator: A
     def campaign_outputs(conn, company_id: str) -> tuple[list[Any], list[dict[str, Any]]]:
         """Every campaign of the company, in order, with its protected aggregated output."""
         rows = conn.execute(
-            select(pilot.campaigns).where(pilot.campaigns.c.company_id == company_id, pilot.campaigns.c.status != OPEN)
+            select(pilot.campaigns).where(pilot.campaigns.c.company_id == company_id, pilot.campaigns.c.status == CLOSED)
             .order_by(pilot.campaigns.c.id)
         ).all()
         outputs = []
@@ -617,7 +631,7 @@ def create_app(database: Path, rules: PrivacyRules = PRIVACY_RULES, generator: A
         variable = variable_for(variable_id, user)
         with engine.connect() as conn:
             rows = conn.execute(
-                select(pilot.campaigns).where(pilot.campaigns.c.company_id == company_id, pilot.campaigns.c.status != OPEN)
+                select(pilot.campaigns).where(pilot.campaigns.c.company_id == company_id, pilot.campaigns.c.status == CLOSED)
                 .order_by(pilot.campaigns.c.id)
             ).all()
             versions = {r.questionnaire_version for r in rows}
@@ -654,9 +668,34 @@ def create_app(database: Path, rules: PrivacyRules = PRIVACY_RULES, generator: A
     # --- Pulse connected to campaigns (6.1) -------------------------------------------------
     pulse_campaigns = PulseCampaigns(store, questionnaire)
 
+    campaign_path = f"{API_PREFIX}/companies/{{company_id}}/campaigns/{{campaign_id}}"
+
     @app.post(f"{API_PREFIX}/companies/{{company_id}}/campaigns", status_code=201)
-    def open_campaign(company_id: str, body: CampaignIn, user: Consultant) -> dict[str, Any]:
-        return pulse_campaigns.open(user.id, company_id, body.id, body.label)
+    def create_campaign(company_id: str, body: CampaignIn, user: Consultant) -> dict[str, Any]:
+        """A draft: nobody answers it until it is opened."""
+        return pulse_campaigns.create(user.id, company_id, body.id, body.label)
+
+    @app.get(f"{campaign_path}/settings")
+    def campaign_settings(company_id: str, campaign_id: str, user: Consultant) -> dict[str, Any]:
+        return pulse_campaigns.settings(company_id, campaign_id)
+
+    @app.put(f"{campaign_path}/settings")
+    def personalise_campaign(company_id: str, campaign_id: str, body: CampaignSettingsIn, user: Consultant) -> dict[str, Any]:
+        return pulse_campaigns.personalise(user.id, company_id, campaign_id, body.label, body.welcome, body.closes_on)
+
+    @app.delete(campaign_path, status_code=204)
+    def discard_campaign(company_id: str, campaign_id: str, user: Consultant) -> Response:
+        pulse_campaigns.discard(user.id, company_id, campaign_id)
+        return Response(status_code=204)
+
+    @app.post(f"{campaign_path}/open")
+    def open_campaign(company_id: str, campaign_id: str, user: Consultant) -> dict[str, Any]:
+        return pulse_campaigns.open(user.id, company_id, campaign_id)
+
+    @app.post(f"{campaign_path}/link")
+    def campaign_link(company_id: str, campaign_id: str, user: Consultant) -> dict[str, Any]:
+        """For a campaign opened before links existed; idempotent once it has one."""
+        return pulse_campaigns.link(user.id, company_id, campaign_id)
 
     @app.post(f"{API_PREFIX}/companies/{{company_id}}/campaigns/{{campaign_id}}/close")
     def close_campaign(company_id: str, campaign_id: str, user: Consultant) -> dict[str, Any]:
@@ -680,6 +719,8 @@ def create_app(database: Path, rules: PrivacyRules = PRIVACY_RULES, generator: A
         return {
             "company": {"id": company.id, "name": company.name},
             "campaign": {"id": campaign.id, "label": campaign.label},
+            "welcome": (settings := pulse_campaigns.settings(user.company_id, campaign.id))["welcome"],
+            "closes_on": settings["closes_on"],
             "questionnaire_version": campaign.questionnaire_version,
             "areas": [{"id": a.id, "label": a.label} for a in pulse_campaigns.areas(user.company_id, campaign.id)],
             "notice": "Respuesta anónima: no se guarda tu identidad, la hora ni ningún dato de tu equipo. "
@@ -689,6 +730,36 @@ def create_app(database: Path, rules: PrivacyRules = PRIVACY_RULES, generator: A
     @app.post(f"{API_PREFIX}/pulse/responses", status_code=201)
     def pulse_response(user: Employee, body: Annotated[dict[str, Any], Body()]) -> dict[str, str]:
         pulse_campaigns.submit(user.company_id, body)
+        return {"status": "recibida"}
+
+    # --- anonymous link: no identity at all; the code only says which campaign is answered ---
+
+    def linked(code: str) -> Any:
+        campaign = pulse_campaigns.by_link(code)
+        if campaign is None:
+            raise HTTPException(404, "Este enlace no corresponde a ninguna campaña abierta.")
+        return campaign
+
+    @app.get(f"{API_PREFIX}/pulse/link/{{code}}")
+    def pulse_by_link(code: str) -> dict[str, Any]:
+        campaign = linked(code)
+        with engine.connect() as conn:
+            company = conn.execute(select(pilot.companies).where(pilot.companies.c.id == campaign.company_id)).one()
+        return {
+            "company": {"name": company.name},
+            "campaign": {"id": campaign.id, "label": campaign.label},
+            "welcome": campaign.welcome,
+            "closes_on": campaign.closes_on,
+            "questionnaire_version": campaign.questionnaire_version,
+            "areas": [{"id": a.id, "label": a.label} for a in pulse_campaigns.areas(campaign.company_id, campaign.id)],
+            "notice": "Respuesta anónima: no se guarda tu identidad, la hora ni ningún dato de tu equipo. "
+                      "Los resultados solo se muestran agregados y protegidos.",
+        }
+
+    @app.post(f"{API_PREFIX}/pulse/link/{{code}}/responses", status_code=201)
+    def pulse_response_by_link(code: str, body: Annotated[dict[str, Any], Body()]) -> dict[str, str]:
+        campaign = linked(code)
+        pulse_campaigns.submit(campaign.company_id, {**body, "campaign": campaign.id})
         return {"status": "recibida"}
 
     app.state.engine = engine

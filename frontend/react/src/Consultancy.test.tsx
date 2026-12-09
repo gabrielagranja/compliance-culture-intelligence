@@ -62,21 +62,116 @@ test("el resumen de empresa presenta la evolución, la última encuesta y lo que
   expect(within(next).getByRole("link", { name: /Informes y publicación/ }).getAttribute("href")).toBe("#/consultoria/empresa-fixture/2026-01/informes");
 });
 
-test("la consultora ve el cuestionario de una campaña como lo verá la plantilla, sin enviar nada", async () => {
+// A stateful fake of the campaign lifecycle: draft → personalised → open with its link.
+function campaignServer(initial: Partial<{ status: string; label: string; welcome: string; closes_on: string | null }> = {}) {
+  const state = { status: "", label: "", welcome: "", closes_on: null as string | null, link_code: null as string | null, ...initial };
+  const sent: { method: string; url: string; body: unknown; user: string | null }[] = [];
+  const settings = () => ({ id: "2027-03", questionnaire_version: "pulse-v2", ...state, link_code: state.status === "abierta" ? state.link_code : null });
+  vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
+    const user = (init?.headers as Record<string, string> | undefined)?.["X-Demo-User"] ?? null;
+    const method = init?.method ?? "GET";
+    const body = init?.body ? JSON.parse(String(init.body)) : undefined;
+    calls.push({ url, user });
+    sent.push({ method, url, body, user });
+    const reply = (status: number, data: unknown) => new Response(JSON.stringify(data), { status, headers: { "Content-Type": "application/json" } });
+    const base = "/api/v1/companies/empresa-fixture/campaigns";
+    if (url === base && method === "GET") {
+      const closed = { id: "2026-01", label: "Enero de 2026", questionnaire_version: "pulse-v2", status: "cerrada" };
+      return reply(200, state.status ? [closed, { id: "2027-03", label: state.label, questionnaire_version: "pulse-v2", status: state.status }] : [closed]);
+    }
+    if (url === base && method === "POST") return (Object.assign(state, { status: "borrador", label: body.label }), reply(201, settings()));
+    if (url === `${base}/2027-03/settings` && method === "GET") return reply(200, settings());
+    if (url === `${base}/2027-03/settings` && method === "PUT") return (Object.assign(state, body), reply(200, settings()));
+    if (url === `${base}/2027-03/open`) return (Object.assign(state, { status: "abierta", link_code: "codigo-de-prueba-123456" }), reply(200, settings()));
+    if (url === `${base}/2027-03/link`) return (Object.assign(state, { link_code: state.link_code ?? "codigo-generado-654321" }), reply(200, settings()));
+    const route = routes[url];
+    const [status, data] = route ? route(user) : [404, {}];
+    return reply(status, data);
+  });
+  return sent;
+}
+
+test("la consultora prepara la campaña en borrador, la personaliza, la previsualiza y la abre con enlace y QR", async () => {
+  const sent = campaignServer();
   const user = userEvent.setup();
   render(<App />);
   await signIn(user, "consultora");
   location.hash = "#/consultoria/empresa-fixture/campanas";
-  await user.click(await screen.findByRole("link", { name: /Ver cuestionario de enero de 2026/ }));
-  expect(location.hash).toBe("#/consultoria/empresa-fixture/campanas/2026-01/vista-previa");
-  await screen.findByRole("heading", { level: 3, name: "Lo que verá la plantilla · Enero de 2026" });
+  await user.type(await screen.findByLabelText("Mes de la nueva campaña (AAAA-MM)"), "2027-03");
+  await user.type(screen.getByLabelText("Nombre"), "Marzo");
+  await user.click(screen.getByRole("button", { name: "Preparar campaña" }));
+  expect(await screen.findByRole("heading", { level: 3, name: "Marzo" })).toBeTruthy();
+  expect(location.hash).toBe("#/consultoria/empresa-fixture/campanas/2027-03");
+  // The draft cannot be sent with unsaved changes; the questionnaire is not editable.
+  await user.clear(screen.getByLabelText("Nombre de la campaña"));
+  await user.type(screen.getByLabelText("Nombre de la campaña"), "Marzo de 2027");
+  await user.type(screen.getByLabelText("Mensaje de bienvenida para la plantilla (opcional)"), "Gracias por participar.");
+  expect((screen.getByRole("button", { name: "Abrir campaña y generar enlace" }) as HTMLButtonElement).disabled).toBe(true);
+  expect(screen.getByText(/Las 12 preguntas son las del Pulse pulse-v2 y no se editan/)).toBeTruthy();
+  await user.click(screen.getByRole("button", { name: "Guardar cambios" }));
+  expect(await screen.findByText("Cambios guardados.")).toBeTruthy();
+  expect(sent.find((s) => s.method === "PUT")?.body).toEqual({ label: "Marzo de 2027", welcome: "Gracias por participar." });
+  // The preview shows the saved personalisation and sends nothing.
   const preview = screen.getByRole("region", { name: "Cuestionario en vista previa" });
+  expect(within(preview).getByText("Gracias por participar.")).toBeTruthy();
   expect(within(preview).getByText(/Vista previa para la consultora: sin envío ni almacenamiento/)).toBeTruthy();
-  expect(within(preview).getByText("Empresa de prueba")).toBeTruthy();
-  await user.selectOptions(within(preview).getByLabelText("Área ficticia"), within(preview).getAllByRole("option")[1]);
-  await user.click(within(preview).getByRole("button", { name: /Comenzar cuestionario/ }));
-  expect(await within(preview).findByRole("heading", { name: "Bloque 1 de 3" })).toBeTruthy();
-  expect(calls.some((c) => c.url.startsWith("/api/v1/pulse"))).toBe(false);
+  // Opening asks for confirmation, then shows the link and its QR.
+  await user.click(screen.getByRole("button", { name: "Abrir campaña y generar enlace" }));
+  expect(sent.some((s) => s.url.endsWith("/open"))).toBe(false);
+  await user.click(screen.getByRole("button", { name: "Sí, abrir y generar el enlace" }));
+  const link = (await screen.findByLabelText("Enlace de la encuesta")) as HTMLInputElement;
+  expect(link.value).toMatch(/#\/encuesta\/codigo-de-prueba-123456$/);
+  expect(await screen.findByRole("img", { name: /Código QR que abre la encuesta de marzo de 2027/ })).toBeTruthy();
+  // The email is drafted in the consultant's own mail program: no recipient, the welcome and the link.
+  const mail = new URL(screen.getByRole("link", { name: "Preparar correo con el enlace" }).getAttribute("href") ?? "");
+  expect(mail.protocol).toBe("mailto:");
+  expect(mail.pathname).toBe("");
+  expect(mail.searchParams.get("subject")).toBe("Encuesta Pulse · Marzo de 2027");
+  expect(mail.searchParams.get("body")).toContain("Gracias por participar.");
+  expect(mail.searchParams.get("body")).toContain(link.value);
+  expect(screen.getByText(/cualquiera con el enlace puede responder, también más de una vez/)).toBeTruthy();
+  expect(screen.queryByLabelText("Nombre de la campaña")).toBeNull();
+  expect(sent.some((s) => s.url.startsWith("/api/v1/pulse"))).toBe(false);
+});
+
+test("una campaña abierta sin enlace lo genera a petición, también desde la antigua URL de vista previa", async () => {
+  const sent = campaignServer({ status: "abierta", label: "Diciembre de 2026" });
+  const user = userEvent.setup();
+  render(<App />);
+  await signIn(user, "consultora");
+  location.hash = "#/consultoria/empresa-fixture/campanas/2027-03/vista-previa";
+  expect(await screen.findByRole("heading", { level: 3, name: "Diciembre de 2026" })).toBeTruthy();
+  expect(screen.queryByLabelText("Enlace de la encuesta")).toBeNull();
+  expect(sent.some((s) => s.url.endsWith("/link"))).toBe(false);
+  await user.click(screen.getByRole("button", { name: "Generar enlace y QR" }));
+  const link = (await screen.findByLabelText("Enlace de la encuesta")) as HTMLInputElement;
+  expect(link.value).toMatch(/#\/encuesta\/codigo-generado-654321$/);
+  expect(await screen.findByText(/Enlace generado/)).toBeTruthy();
+  expect(screen.getByRole("link", { name: "Preparar correo con el enlace" })).toBeTruthy();
+  expect(sent.filter((s) => s.url.endsWith("/link")).every((s) => s.method === "POST" && s.user === "consultora")).toBe(true);
+});
+
+test("el enlace anónimo abre solo el Pulse de su campaña y responde sin ninguna identidad", async () => {
+  const pulse = { company: { name: "Empresa de prueba" }, campaign: { id: "2027-03", label: "Marzo de 2027" }, welcome: "Gracias por participar.", closes_on: "2099-03-31", questionnaire_version: "pulse-v2", areas: [{ id: "a", label: "Área A" }], notice: "Respuesta anónima." };
+  const sent: { url: string; user: string | null; body: unknown }[] = [];
+  vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
+    const user = (init?.headers as Record<string, string> | undefined)?.["X-Demo-User"] ?? null;
+    sent.push({ url, user, body: init?.body ? JSON.parse(String(init.body)) : undefined });
+    if (url === "/api/v1/pulse/link/codigo-valido") return new Response(JSON.stringify(pulse), { status: 200 });
+    return new Response(JSON.stringify({ error: "Este enlace no corresponde a ninguna campaña abierta." }), { status: 404 });
+  });
+  location.hash = "#/encuesta/codigo-valido";
+  render(<App />);
+  expect(await screen.findByText("Gracias por participar.")).toBeTruthy();
+  expect(screen.getByText(/Puedes responder hasta el 31 de marzo de 2099/)).toBeTruthy();
+  expect(screen.queryByRole("navigation")).toBeNull();
+  expect(screen.queryByText(/Solo prueba local/)).toBeNull();
+  expect(sent.every((s) => s.user === null)).toBe(true);
+  cleanup();
+  location.hash = "#/encuesta/codigo-caducado";
+  render(<App />);
+  expect(await screen.findByRole("heading", { name: "Encuesta no disponible" })).toBeTruthy();
+  expect(screen.queryByRole("button", { name: /Comenzar cuestionario/ })).toBeNull();
 });
 
 test("la consultora navega de su cartera a los resultados de una campaña servidos por la API", async () => {

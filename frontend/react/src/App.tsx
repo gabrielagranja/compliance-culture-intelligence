@@ -65,15 +65,39 @@ export default function App() {
     </Router>
   );
 }
+// The campaign's anonymous link: only the Pulse of that campaign, with no navigation and no identity.
+function SurveyLink({ code }: { code: string }) {
+  useEffect(() => {
+    document.title = "Encuesta Pulse · Compliance Culture Intelligence";
+  }, []);
+  return (
+    <>
+      <header className="brand-header">
+        <img src={logo} alt="Ethical Strategists" />
+        <p>Pulse</p>
+      </header>
+      <main id="content" tabIndex={-1} data-view="encuesta" className="survey-link">
+        <p className="notice">Demostración · Utiliza únicamente datos ficticios.</p>
+        <h1 className="workspace-sr-only">Encuesta Pulse</h1>
+        <section aria-label="Encuesta">
+          <Pulse link={code} />
+        </section>
+      </main>
+    </>
+  );
+}
 function Shell() {
   const [path] = useHashLocation();
   const view = viewOf(path);
+  const survey = /^\/encuesta\/([^/]+)$/.exec(path);
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
+    if (survey) return;
     document.title =
       labels[views.indexOf(view)] + " · Compliance Culture Intelligence";
     heading.current?.focus();
-  }, [view]);
+  }, [view, Boolean(survey)]);
+  if (survey) return <SurveyLink code={decodeURIComponent(survey[1])} />;
   return (
     <>
       <a
@@ -145,24 +169,35 @@ function Shell() {
     </>
   );
 }
+type LiveCampaign = { data: PulseCampaign; send: (body: Record<string, string>) => Promise<unknown> };
+
+function closingDate(iso: string) {
+  return new Date(`${iso}T12:00:00`).toLocaleDateString("es-ES", { day: "numeric", month: "long", year: "numeric" });
+}
+
 // user: the signed-in employee in the workspace; without it, the first demo employee (public Pulse).
+// link: the campaign's anonymous link; it answers that campaign with no identity at all.
 // preview: the consultancy's look at a campaign's questionnaire; it never asks for a live campaign,
 // so it can never send a response on anyone's behalf.
 export function Pulse({
   visible = true,
   user: signedIn,
+  link,
   preview,
 }: {
   visible?: boolean;
   user?: string;
-  preview?: { company: string; campaign: string };
+  link?: string;
+  preview?: { company: string; campaign: string; welcome?: string; closes_on?: string | null };
 }) {
   const [step, setStep] = useState(0),
     [area, setArea] = useState(""),
     [answers, setAnswers] = useState<Record<string, string>>({}),
     [comment, setComment] = useState(""),
     [attempted, setAttempted] = useState(false),
-    [live, setLive] = useState<{ user: string; data: PulseCampaign } | null>(null),
+    [live, setLive] = useState<LiveCampaign | null>(null),
+    // A link that answers no open campaign must say so: it never falls back to a local practice.
+    [linkError, setLinkError] = useState(""),
     [sendError, setSendError] = useState(""),
     [sending, setSending] = useState(false),
     // Whether the last completed journey was really stored: the closing text must never call a
@@ -177,11 +212,31 @@ export function Pulse({
   useEffect(() => {
     if (!visible || step !== 0 || preview) return;
     let active = true;
+    if (link) {
+      api.pulseLink(link).then(
+        (data) => active && (setLinkError(""), setLive({ data, send: (body) => api.answerPulseLink(link, body) })),
+        (err: unknown) =>
+          active &&
+          (setLive(null),
+          setLinkError(
+            err instanceof ApiError && err.status === 404
+              ? "Este enlace no corresponde a ninguna campaña abierta. Puede que la campaña ya se haya cerrado."
+              : "No se ha podido cargar la encuesta. Inténtalo de nuevo más tarde.",
+          )),
+      );
+      return () => {
+        active = false;
+      };
+    }
     api
       .demoUsers()
       .then((users) => users.find((u) => (signedIn ? u.id === signedIn : u.role === "empleado")))
       .then((user) =>
-        user ? apiGet<PulseCampaign>("/pulse/campaign", user.id).then((data) => active && setLive({ user: user.id, data })) : null,
+        user
+          ? apiGet<PulseCampaign>("/pulse/campaign", user.id).then(
+              (data) => active && setLive({ data, send: (body) => apiPost("/pulse/responses", user.id, body) }),
+            )
+          : null,
       )
       .catch(() => active && setLive(null));
     return () => {
@@ -229,7 +284,7 @@ export function Pulse({
         setSending(true);
         setSendError("");
         try {
-          await apiPost("/pulse/responses", live.user, {
+          await live.send({
             campaign: live.data.campaign.id,
             area,
             ...answers,
@@ -249,6 +304,14 @@ export function Pulse({
     }
     go(step + 1);
   }
+  if (link && !live && !linkError) return <p role="status">Cargando la encuesta…</p>;
+  if (linkError)
+    return (
+      <div className="pulse-link-error">
+        <h2 className="accent-heading">Encuesta no disponible</h2>
+        <p role="alert">{linkError}</p>
+      </div>
+    );
   return (
     <>
       <p className="eyebrow" hidden={step === 0}>
@@ -289,7 +352,13 @@ export function Pulse({
               <strong>{live ? live.data.company.name : preview ? preview.company : "Empresa de demostración"}</strong>
               <span>{live ? `Campaña de ${live.data.campaign.label.toLowerCase()}` : preview ? `Campaña de ${preview.campaign.toLowerCase()}` : "Demostración"}</span>
             </p>
+            {(live?.data.welcome || preview?.welcome) && (
+              <p className="pulse-campaign-welcome">{live?.data.welcome || preview?.welcome}</p>
+            )}
             <p>{questionnaire.introduction}</p>
+            {(live?.data.closes_on || preview?.closes_on) && (
+              <p className="fine-print">Puedes responder hasta el {closingDate((live?.data.closes_on || preview?.closes_on)!)}.</p>
+            )}
             {preview ? (
               <p className="notice" role="note">
                 Vista previa para la consultora: sin envío ni almacenamiento. Las áreas son de ejemplo; cada persona

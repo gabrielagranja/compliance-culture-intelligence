@@ -14,14 +14,14 @@ export default function AnalysisHeader({ title, tab, context = "campaign" }: { t
   const [path, navigate] = useLocation();
   const { user, companies, company, campaigns, campaign } = useWorkspace();
   const segments = path.split("/"); // ["", "consultoria", company, campaign | section, ...]
-  const closed = campaigns.filter((c) => c.status !== "abierta");
+  const closed = campaigns.filter((c) => c.status === "cerrada");
   const changeCompany = (id: string) => {
     if (!user || id === company?.id) return;
     const rest = segments.slice(3);
     if (!isCampaignId(rest[0])) return navigate(rest.length ? `/consultoria/${id}/${rest.join("/")}` : `/consultoria/${id}`);
     api.campaigns(user.id, id).then(
       (list) => {
-        const latest = list.filter((c) => c.status !== "abierta").at(-1);
+        const latest = list.filter((c) => c.status === "cerrada").at(-1);
         navigate(latest ? `/consultoria/${id}/${[latest.id, ...rest.slice(1)].join("/")}` : `/consultoria/${id}/campanas`);
       },
       () => navigate(`/consultoria/${id}/campanas`),
