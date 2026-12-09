@@ -17,7 +17,9 @@ export type CampaignSettings = {
   welcome: string;
   closes_on: string | null;
   link_code: string | null;
-};
+} & CampaignTexts;
+// Texts the consultancy may rewrite; null keeps the official one. The twelve questions are never here.
+export type CampaignTexts = { introduction: string | null; open_question: string | null; thanks: string | null };
 export type CampaignResults = AggregatedResults & {
   campaign: { company_id: string; id: string; label: string };
   synthetic_notice: string;
@@ -189,6 +191,9 @@ export type PulseCampaign = {
   campaign: { id: string; label: string };
   welcome?: string;
   closes_on?: string | null;
+  introduction?: string | null;
+  open_question?: string | null;
+  thanks?: string | null;
   questionnaire_version: string;
   areas: { id: string; label: string }[];
   notice: string;
@@ -303,7 +308,7 @@ export const api = {
     apiGet<Campaign[]>(`/companies/${encodeURIComponent(company)}/campaigns`, user),
   campaignSettings: (user: string, company: string, campaign: string) =>
     apiGet<CampaignSettings>(`/companies/${encodeURIComponent(company)}/campaigns/${encodeURIComponent(campaign)}/settings`, user),
-  personaliseCampaign: (user: string, company: string, campaign: string, body: Partial<Pick<CampaignSettings, "label" | "welcome">> & { closes_on?: string }) =>
+  personaliseCampaign: (user: string, company: string, campaign: string, body: Partial<Pick<CampaignSettings, "label" | "welcome">> & { closes_on?: string } & Partial<Record<keyof CampaignTexts, string>>) =>
     apiSend<CampaignSettings>("PUT", `/companies/${encodeURIComponent(company)}/campaigns/${encodeURIComponent(campaign)}/settings`, user, body),
   openCampaign: (user: string, company: string, campaign: string) =>
     apiPost<CampaignSettings>(`/companies/${encodeURIComponent(company)}/campaigns/${encodeURIComponent(campaign)}/open`, user),

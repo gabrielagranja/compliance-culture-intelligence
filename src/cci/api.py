@@ -37,7 +37,7 @@ from cci.portal import PortalStore
 from cci.campaign_report import ReportStore
 from cci.assistant import Assistant, AssistantError
 from cci.copilot import Copilot
-from cci.pulse_campaign import CLOSED, DRAFT, OPEN, PulseCampaigns
+from cci.pulse_campaign import CLOSED, DRAFT, OPEN, TEXTS, PulseCampaigns
 from cci.privacy import PRIVACY_RULES, PrivacyRules
 from cci.segmentation import align_across_campaigns, crossing
 from cci.pulse import aggregate, load_questionnaire
@@ -193,6 +193,10 @@ class CampaignSettingsIn(BaseModel):
     label: str | None = None
     welcome: str | None = None
     closes_on: str | None = None
+    # Rewritten texts; an empty string goes back to the official one. The twelve questions are not here.
+    introduction: str | None = None
+    open_question: str | None = None
+    thanks: str | None = None
 
 
 class ResultsSelection(BaseModel):
@@ -681,7 +685,8 @@ def create_app(database: Path, rules: PrivacyRules = PRIVACY_RULES, generator: A
 
     @app.put(f"{campaign_path}/settings")
     def personalise_campaign(company_id: str, campaign_id: str, body: CampaignSettingsIn, user: Consultant) -> dict[str, Any]:
-        return pulse_campaigns.personalise(user.id, company_id, campaign_id, body.label, body.welcome, body.closes_on)
+        return pulse_campaigns.personalise(user.id, company_id, campaign_id, body.label, body.welcome, body.closes_on,
+                                           {name: getattr(body, name) for name in TEXTS})
 
     @app.delete(campaign_path, status_code=204)
     def discard_campaign(company_id: str, campaign_id: str, user: Consultant) -> Response:
@@ -721,6 +726,7 @@ def create_app(database: Path, rules: PrivacyRules = PRIVACY_RULES, generator: A
             "campaign": {"id": campaign.id, "label": campaign.label},
             "welcome": (settings := pulse_campaigns.settings(user.company_id, campaign.id))["welcome"],
             "closes_on": settings["closes_on"],
+            **{name: settings[name] for name in TEXTS},
             "questionnaire_version": campaign.questionnaire_version,
             "areas": [{"id": a.id, "label": a.label} for a in pulse_campaigns.areas(user.company_id, campaign.id)],
             "notice": "Respuesta anónima: no se guarda tu identidad, la hora ni ningún dato de tu equipo. "
@@ -750,6 +756,7 @@ def create_app(database: Path, rules: PrivacyRules = PRIVACY_RULES, generator: A
             "campaign": {"id": campaign.id, "label": campaign.label},
             "welcome": campaign.welcome,
             "closes_on": campaign.closes_on,
+            **{name: getattr(campaign, name) for name in TEXTS},
             "questionnaire_version": campaign.questionnaire_version,
             "areas": [{"id": a.id, "label": a.label} for a in pulse_campaigns.areas(campaign.company_id, campaign.id)],
             "notice": "Respuesta anónima: no se guarda tu identidad, la hora ni ningún dato de tu equipo. "

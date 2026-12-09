@@ -188,7 +188,7 @@ export function Pulse({
   visible?: boolean;
   user?: string;
   link?: string;
-  preview?: { company: string; campaign: string; welcome?: string; closes_on?: string | null };
+  preview?: { company: string; campaign: string; welcome?: string; closes_on?: string | null } & Partial<Record<"introduction" | "open_question" | "thanks", string | null>>;
 }) {
   const [step, setStep] = useState(0),
     [area, setArea] = useState(""),
@@ -245,6 +245,11 @@ export function Pulse({
     // Only when the Pulse is shown; never mid-questionnaire.
   }, [visible]);
   const areaOptions = live ? live.data.areas : areas;
+  // Texts the consultancy rewrote for this campaign; otherwise the official ones.
+  const custom = live?.data ?? preview;
+  const introduction = custom?.introduction || questionnaire.introduction;
+  const openQuestion = custom?.open_question || questionnaire.openQuestion.text;
+  const thanks = custom?.thanks || "";
   const heading = useRef<HTMLHeadingElement>(null),
     error = useRef<HTMLDivElement>(null);
   const questions = questionnaire.questions.slice((step - 1) * 4, step * 4);
@@ -355,7 +360,7 @@ export function Pulse({
             {(live?.data.welcome || preview?.welcome) && (
               <p className="pulse-campaign-welcome">{live?.data.welcome || preview?.welcome}</p>
             )}
-            <p>{questionnaire.introduction}</p>
+            <p>{introduction}</p>
             {(live?.data.closes_on || preview?.closes_on) && (
               <p className="fine-print">Puedes responder hasta el {closingDate((live?.data.closes_on || preview?.closes_on)!)}.</p>
             )}
@@ -445,7 +450,7 @@ export function Pulse({
               Has respondido las doce preguntas. Puedes volver para revisarlas.
             </p>
             <label htmlFor={`${ids}comment`}>
-              {questionnaire.openQuestion.text} (Opcional)
+              {openQuestion} (Opcional)
             </label>
             <textarea
               id={`${ids}comment`}
@@ -463,10 +468,13 @@ export function Pulse({
         )}
         {step === 5 ? (
           <>
+            {(sent || preview) && thanks && <p className="pulse-campaign-welcome">{thanks}</p>}
             <p>
               {sent
                 ? "Tu respuesta se ha enviado de forma anónima. No se ha guardado tu identidad."
-                : "Era una prueba local: las respuestas se han borrado y no se ha enviado información."}
+                : preview
+                  ? "Vista previa: no se ha enviado ninguna respuesta."
+                  : "Era una prueba local: las respuestas se han borrado y no se ha enviado información."}
             </p>
             <button type="button" onClick={() => go(0)}>
               {sent ? "Volver al inicio" : "Volver a probar"}

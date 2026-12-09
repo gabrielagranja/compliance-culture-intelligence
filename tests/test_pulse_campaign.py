@@ -199,3 +199,50 @@ def test_an_open_campaign_without_link_gets_one_on_request_and_keeps_it(legacy):
     assert legacy.get(f"{API_PREFIX}/pulse/link/{code}").json()["campaign"]["id"] == "2026-12"
     assert call(legacy, "POST", f"{path}/close", CONSULTANT).status_code == 200
     assert legacy.get(f"{API_PREFIX}/pulse/link/{code}").status_code == 404
+
+
+@pytest.fixture()
+def fresh(tmp_path):
+    app = create_app(pilot.generate(tmp_path / "pilot.sqlite").path)
+    with TestClient(app) as client:
+        yield client
+    app.state.engine.dispose()
+
+
+def test_the_consultant_rewrites_every_text_but_never_the_questions(fresh):
+    base = "/companies/empresa-1/campaigns"
+    assert call(fresh, "POST", base, CONSULTANT, {"id": "2027-05", "label": "Mayo de 2027"}).status_code == 201
+    settings = f"{base}/2027-05/settings"
+    texts = {"introduction": "Cinco minutos para mejorar juntos.", "open_question": "¿Qué cambiarías mañana?",
+             "thanks": "Gracias: lo revisaremos en el comité."}
+    saved = call(fresh, "PUT", settings, CONSULTANT, texts)
+    assert saved.status_code == 200 and {k: saved.json()[k] for k in texts} == texts
+    # An empty text goes back to the official one; a text never goes over its maximum.
+    assert call(fresh, "PUT", settings, CONSULTANT, {"thanks": ""}).json()["thanks"] is None
+    assert call(fresh, "PUT", settings, CONSULTANT, {"open_question": "x" * 201}).status_code == 422
+    # The questions are not editable: any field outside the allowed texts is refused.
+    assert call(fresh, "PUT", settings, CONSULTANT, {"questions": [{"id": "P01", "text": "Otra"}]}).status_code == 422
+    assert call(fresh, "PUT", settings, CORPORATE, texts).status_code == 403
+    assert call(fresh, "PUT", settings, OTHER, texts).status_code == 404
+    code = call(fresh, "POST", f"{base}/2027-05/open", CONSULTANT).json()["link_code"]
+    # The staff sees the rewritten texts; once open nothing changes any more.
+    public = fresh.get(f"{API_PREFIX}/pulse/link/{code}").json()
+    assert public["introduction"] == texts["introduction"] and public["open_question"] == texts["open_question"]
+    assert public["thanks"] is None
+    assert call(fresh, "GET", "/pulse/campaign", EMPLOYEE).json()["introduction"] == texts["introduction"]
+    assert call(fresh, "PUT", settings, CONSULTANT, {"introduction": "Tarde"}).status_code == 409
+
+
+def test_a_settings_table_from_before_the_texts_gains_their_columns(tmp_path):
+    path = pilot.generate(tmp_path / "pilot.sqlite").path
+    with pilot.connect(path).begin() as conn:
+        conn.exec_driver_sql("CREATE TABLE campaign_settings (company_id VARCHAR NOT NULL, campaign_id VARCHAR NOT NULL, "
+                             "welcome TEXT NOT NULL, closes_on VARCHAR, link_code VARCHAR UNIQUE, "
+                             "PRIMARY KEY (company_id, campaign_id))")
+        conn.exec_driver_sql("INSERT INTO campaign_settings VALUES ('empresa-1', '2026-11', 'Hola', NULL, NULL)")
+    app = create_app(path)
+    columns = {c["name"] for c in inspect(app.state.engine).get_columns("campaign_settings")}
+    assert {"introduction", "open_question", "thanks"} <= columns
+    with app.state.engine.connect() as conn:
+        assert conn.exec_driver_sql("SELECT welcome FROM campaign_settings").scalar() == "Hola"
+    app.state.engine.dispose()

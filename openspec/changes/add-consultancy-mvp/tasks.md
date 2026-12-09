@@ -171,6 +171,7 @@ Cada incremento termina integrado, probado y demostrable. Requisitos previos: `h
 
 - [x] 6.1 Reutilizar el recorrido actual para responder una campaña abierta sin identificadores; verificar el rechazo de campos identificativos.
 - [x] 6.2 Preparar la campaña en borrador (nombre, bienvenida y fecha prevista de cierre; el cuestionario no se edita), previsualizarla y abrirla con un enlace anónimo por campaña para copiar, en QR o en un correo preparado; generar a petición el enlace de una campaña abierta antes de que existieran; verificar aislamiento, idempotencia y anonimato.
+- [x] 6.3 Editor de la campaña: pasos (Personaliza, Revisa, Envía) a la izquierda y vista previa en vivo a la derecha; editar todos los textos no metodológicos (introducción, pregunta abierta y mensaje final, además de los de 6.2), con vuelta al texto oficial; verificar que las preguntas y los avisos fijos no se editan.
 
 ### Notas de la tarea 6.1
 
@@ -191,6 +192,13 @@ Cada incremento termina integrado, probado y demostrable. Requisitos previos: `h
 - **Campañas abiertas antes de los enlaces.** `POST …/link` crea el enlace a petición de la consultora, queda en la auditoría y es idempotente.
 - **Ruta.** La preparación, la vista previa y el envío son una sola página (`#/consultoria/<empresa>/campanas/<campaña>`); la antigua `…/vista-previa` abre la misma.
 - **Limitación.** Cualquiera con el enlace puede responder, también más de una vez; un uso real necesita códigos de un solo uso no vinculables.
+
+### Notas de la tarea 6.3
+
+- **Textos editables.** Introducción (600), pregunta abierta (200) y mensaje final (300), además de nombre, bienvenida y fecha. `NULL` significa texto oficial: dejarlo vacío o reescribir el oficial lo restablece. La plantilla los recibe en `/pulse/campaign` y en el enlace.
+- **Fijos.** Las 12 preguntas y su escala (comparabilidad entre campañas), el aviso de anonimato y el del canal ético. `PUT …/settings` rechaza cualquier otro campo (422).
+- **Migración.** Una base con `campaign_settings` anterior gana las columnas nuevas al arrancar (`ALTER TABLE … ADD COLUMN`); no se borra ni se cambia nada.
+- **Pendiente de decisión** (Gabriela, 9-12-2026, pide también preguntas propias y editar las oficiales): las preguntas propias necesitan una regla de privacidad y quedar fuera de indicadores y evolución; editar las oficiales cambia lo que se mide y necesita la conformidad de Ethical Strategists.
 
 ## 7. Compliance Intelligence Copilot
 
