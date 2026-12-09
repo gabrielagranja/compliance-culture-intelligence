@@ -95,6 +95,10 @@ function CampaignControl({ user, company, list, done }: { user: string; company:
           <input id={`campaign-id-${company}`} value={id} onChange={(e) => setId(e.target.value)} pattern="\d{4}-\d{2}" required />
           <label htmlFor={`campaign-label-${company}`}>Nombre</label>
           <input id={`campaign-label-${company}`} value={label} onChange={(e) => setLabel(e.target.value)} required maxLength={60} />
+          <p className="ws-note">
+            Al abrirla, la plantilla puede responder de inmediato: no queda en borrador. El cuestionario es el mismo de las
+            campañas anteriores; puedes verlo en «Ver cuestionario» de cualquiera de ellas.
+          </p>
           <button type="submit" className="ws-button">Abrir campaña</button>
         </form>
       )}
@@ -363,12 +367,13 @@ function CampaignsView({ user }: { user: DemoUser }) {
         <div className="table-scroll" tabIndex={0} role="region" aria-label="Campañas Pulse">
           <table className="ws-table">
             <caption className="workspace-sr-only">Campañas de la empresa</caption>
-            <thead><tr><th scope="col">Campaña</th><th scope="col">Estado</th><th scope="col">Análisis</th><th scope="col">Revisión</th></tr></thead>
+            <thead><tr><th scope="col">Campaña</th><th scope="col">Estado</th><th scope="col">Análisis</th><th scope="col">Revisión</th><th scope="col">Vista previa</th></tr></thead>
             <tbody>{[...list].sort((a, b) => b.id.localeCompare(a.id)).map((item) => <tr key={item.id}>
               <th scope="row">{item.label}</th>
               <td><span className="ws-status">{item.status === "abierta" ? "Abierta" : item.status === "cerrada" ? "Cerrada" : item.status}</span></td>
               <td>{item.status !== "abierta" ? <Link href={`/consultoria/${company}/${item.id}`}>Ver análisis <span aria-hidden="true">→</span></Link> : "Disponible al cerrar"}</td>
               <td>{item.status !== "abierta" ? <Link href={`/consultoria/${company}/${item.id}/revision`}>Revisar hallazgos <span aria-hidden="true">→</span></Link> : "Pendiente"}</td>
+              <td><Link href={`/consultoria/${company}/campanas/${item.id}/vista-previa`}>Ver cuestionario <span className="workspace-sr-only">de {item.label.toLowerCase()}</span><span aria-hidden="true">→</span></Link></td>
             </tr>)}</tbody>
           </table>
         </div>
@@ -379,6 +384,43 @@ function CampaignsView({ user }: { user: DemoUser }) {
         <CampaignControl user={user.id} company={company} list={list} done={() => setReload((value) => value + 1)} />
       </section>
     </>}</Status>
+  </div>;
+}
+
+// What the employees of a campaign will answer, as they will see it. The API offers no draft or edit of a
+// campaign: opening one starts it, and the questionnaire is the fixed, versioned Pulse.
+function CampaignPreview({ user }: { user: DemoUser }) {
+  const { company = "", campaign = "" } = useParams<{ company: string; campaign: string }>();
+  const data = useLoad(
+    user.role === "consultor"
+      ? () => Promise.all([api.campaigns(user.id, company), api.companies(user.id)])
+      : null,
+    [user.id, company],
+  );
+  if (user.role !== "consultor") return <Redirect to="/consultoria/inicio" />;
+  return <div className="ws-page">
+    <AnalysisHeader title="Vista previa del Pulse" context="company" />
+    <Status load={data}>{([list, companies]: [Campaign[], Company[]]) => {
+      const item = list.find((c) => c.id === campaign);
+      const name = (companies.find((c) => c.id === company)?.name ?? company).replace(/ \(ficticia.*\)$/, "");
+      if (!item) return <p role="alert">Esta campaña no existe en la empresa.</p>;
+      return <>
+        <section className="workspace-card" aria-labelledby="preview-title">
+          <h3 id="preview-title">Lo que verá la plantilla · {item.label}</h3>
+          <p className="ws-note">
+            {item.status === "abierta"
+              ? "La campaña está abierta: la plantilla ya puede responder este cuestionario."
+              : "Campaña cerrada: este fue el cuestionario que respondió la plantilla."}{" "}
+            Cuestionario {item.questionnaire_version}, el mismo en todas las campañas para que sean comparables. Desde aquí no
+            se envía ninguna respuesta.
+          </p>
+          <p><Link href={`/consultoria/${company}/campanas`}><span aria-hidden="true">←</span> Volver a las campañas</Link></p>
+        </section>
+        <section className="workspace-card pulse-preview" aria-label="Cuestionario en vista previa">
+          <Pulse preview={{ company: name, campaign: item.label }} />
+        </section>
+      </>;
+    }}</Status>
   </div>;
 }
 
@@ -459,6 +501,7 @@ export default function Consultancy() {
           <Route path="/consultoria/inicio"><WorkspaceHome user={selected} /></Route>
           <Route path="/consultoria/equipo"><TeamSettingsView user={selected} users={list} section="equipo" /></Route>
           <Route path="/consultoria/configuracion"><TeamSettingsView user={selected} users={list} section="configuracion" /></Route>
+          {selected && <Route path="/consultoria/:company/campanas/:campaign/vista-previa"><CampaignPreview user={selected} /></Route>}
           {selected && <Route path="/consultoria/:company/campanas"><CampaignsView user={selected} /></Route>}
           {selected && <Route path="/consultoria/:company/copilot"><CopilotView user={selected} companyName={company && company.id === path.split("/")[2] ? company.name : undefined} /></Route>}
           <Route path="/consultoria/:company/portal">

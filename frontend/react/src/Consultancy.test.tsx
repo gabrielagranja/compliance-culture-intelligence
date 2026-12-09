@@ -62,6 +62,23 @@ test("el resumen de empresa presenta la evolución, la última encuesta y lo que
   expect(within(next).getByRole("link", { name: /Informes y publicación/ }).getAttribute("href")).toBe("#/consultoria/empresa-fixture/2026-01/informes");
 });
 
+test("la consultora ve el cuestionario de una campaña como lo verá la plantilla, sin enviar nada", async () => {
+  const user = userEvent.setup();
+  render(<App />);
+  await signIn(user, "consultora");
+  location.hash = "#/consultoria/empresa-fixture/campanas";
+  await user.click(await screen.findByRole("link", { name: /Ver cuestionario de enero de 2026/ }));
+  expect(location.hash).toBe("#/consultoria/empresa-fixture/campanas/2026-01/vista-previa");
+  await screen.findByRole("heading", { level: 3, name: "Lo que verá la plantilla · Enero de 2026" });
+  const preview = screen.getByRole("region", { name: "Cuestionario en vista previa" });
+  expect(within(preview).getByText(/Vista previa para la consultora: sin envío ni almacenamiento/)).toBeTruthy();
+  expect(within(preview).getByText("Empresa de prueba")).toBeTruthy();
+  await user.selectOptions(within(preview).getByLabelText("Área ficticia"), within(preview).getAllByRole("option")[1]);
+  await user.click(within(preview).getByRole("button", { name: /Comenzar cuestionario/ }));
+  expect(await within(preview).findByRole("heading", { name: "Bloque 1 de 3" })).toBeTruthy();
+  expect(calls.some((c) => c.url.startsWith("/api/v1/pulse"))).toBe(false);
+});
+
 test("la consultora navega de su cartera a los resultados de una campaña servidos por la API", async () => {
   const user = userEvent.setup();
   render(<App />);

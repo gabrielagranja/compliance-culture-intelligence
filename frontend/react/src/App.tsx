@@ -146,7 +146,17 @@ function Shell() {
   );
 }
 // user: the signed-in employee in the workspace; without it, the first demo employee (public Pulse).
-export function Pulse({ visible = true, user: signedIn }: { visible?: boolean; user?: string }) {
+// preview: the consultancy's look at a campaign's questionnaire; it never asks for a live campaign,
+// so it can never send a response on anyone's behalf.
+export function Pulse({
+  visible = true,
+  user: signedIn,
+  preview,
+}: {
+  visible?: boolean;
+  user?: string;
+  preview?: { company: string; campaign: string };
+}) {
   const [step, setStep] = useState(0),
     [area, setArea] = useState(""),
     [answers, setAnswers] = useState<Record<string, string>>({}),
@@ -158,12 +168,14 @@ export function Pulse({ visible = true, user: signedIn }: { visible?: boolean; u
     // Whether the last completed journey was really stored: the closing text must never call a
     // local practice a response, nor a stored response a practice.
     [sent, setSent] = useState(false);
+  // The preview lives in the workspace while the public Pulse stays mounted: its fields need their own ids.
+  const ids = preview ? "preview-" : "";
   // 6.1: with the consultancy API running and an open campaign, the same journey answers it
   // anonymously; otherwise it stays a local practice that sends nothing. The section stays mounted,
   // so the campaign is checked again each time the Pulse is shown before starting: a campaign opened
   // or closed during the demo is picked up without reloading.
   useEffect(() => {
-    if (!visible || step !== 0) return;
+    if (!visible || step !== 0 || preview) return;
     let active = true;
     api
       .demoUsers()
@@ -274,11 +286,16 @@ export function Pulse({ visible = true, user: signedIn }: { visible?: boolean; u
               {questionnaire.questions.length} preguntas para conocer cómo vivimos la cultura de cumplimiento.
             </p>
             <p className="dashboard-meta">
-              <strong>{live ? live.data.company.name : "Empresa de demostración"}</strong>
-              <span>{live ? `Campaña de ${live.data.campaign.label.toLowerCase()}` : "Demostración"}</span>
+              <strong>{live ? live.data.company.name : preview ? preview.company : "Empresa de demostración"}</strong>
+              <span>{live ? `Campaña de ${live.data.campaign.label.toLowerCase()}` : preview ? `Campaña de ${preview.campaign.toLowerCase()}` : "Demostración"}</span>
             </p>
             <p>{questionnaire.introduction}</p>
-            {live ? (
+            {preview ? (
+              <p className="notice" role="note">
+                Vista previa para la consultora: sin envío ni almacenamiento. Las áreas son de ejemplo; cada persona
+                verá las de su empresa.
+              </p>
+            ) : live ? (
               <p className="notice" role="note">
                 Campaña abierta: {live.data.campaign.label} · {live.data.company.name}. {live.data.notice}
               </p>
@@ -288,9 +305,9 @@ export function Pulse({ visible = true, user: signedIn }: { visible?: boolean; u
                 nombres ni información real.
               </p>
             )}
-            <label htmlFor="area">{live ? "Tu área" : "Área ficticia"}</label>
+            <label htmlFor={`${ids}area`}>{live ? "Tu área" : "Área ficticia"}</label>
             <select
-              id="area"
+              id={`${ids}area`}
               value={area}
               aria-invalid={attempted && invalidArea}
               onChange={(e) => setArea(e.target.value)}
@@ -358,17 +375,17 @@ export function Pulse({ visible = true, user: signedIn }: { visible?: boolean; u
             <p>
               Has respondido las doce preguntas. Puedes volver para revisarlas.
             </p>
-            <label htmlFor="comment">
+            <label htmlFor={`${ids}comment`}>
               {questionnaire.openQuestion.text} (Opcional)
             </label>
             <textarea
-              id="comment"
+              id={`${ids}comment`}
               maxLength={questionnaire.openQuestion.max_length}
               value={comment}
               onChange={(e) => setComment(e.target.value)}
-              aria-describedby="comment-help"
+              aria-describedby={`${ids}comment-help`}
             />
-            <p id="comment-help">
+            <p id={`${ids}comment-help`}>
               {questionnaire.openQuestion.notice} Máximo{" "}
               {questionnaire.openQuestion.max_length} caracteres. Usa un ejemplo
               inventado y evita detalles identificativos.
