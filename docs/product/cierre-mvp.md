@@ -1,6 +1,6 @@
 # Cierre del MVP
 
-**Fecha:** 7-12-2026 · **Demostración:** 10-12-2026 · **Datos:** exclusivamente sintéticos y fuentes públicas
+**Fecha:** 7-12-2026 · **Actualizado:** 9-12-2026 (estado de integración de #47, #48 y #63) · **Demostración:** 10-12-2026 · **Datos:** exclusivamente sintéticos y fuentes públicas
 
 Este documento resume qué entrega el MVP, cómo se ha verificado y qué queda fuera. El detalle de cada tarea está en `openspec/changes/*/tasks.md`. La trazabilidad de requisitos y hallazgos está en [requisitos del MVP](requisitos-mvp.md).
 
@@ -15,7 +15,9 @@ Este documento resume qué entrega el MVP, cómo se ha verificado y qué queda f
 | Informe PDF de campaña | Hecho | `add-consultancy-mvp` 5.2 |
 | Portal corporativo de solo lectura con lo publicado | Hecho | `add-consultancy-mvp` 5.1 |
 | Copiloto con Ollama (`qwen2.5:7b-instruct`), afirmaciones verificadas y modo extractivo de respaldo; hipótesis generativas solo como borrador para revisión | Hecho | `add-consultancy-mvp` 7.1–7.3 |
-| Referencias públicas y modelo de factores asociados, con avisos de calibración y de muestra | Hecho | `improve-model-evaluation-reporting` |
+| Referencias públicas y modelo de factores asociados, con avisos de calibración y de muestra (el modelo sigue sin calibrar) | Hecho | `improve-model-evaluation-reporting` (#63) |
+| Reglas de privacidad centralizadas: protección por diferencia con varios grupos, por pregunta y en los recuentos de comentarios | Hecho | `harden-privacy-controls` (#47) |
+| Comprobación del SHA-256 del archivo evaluado y manifiesto de Malasia corregido (muestreo por conveniencia) | Hecho | `add-source-integrity-check` (#48) |
 | Rediseño «Human Culture» y accesibilidad WCAG 2.2 AA | Hecho, con una excepción (abajo) | `add-consultancy-mvp` 8.1–8.2 |
 
 ## Verificación
@@ -50,9 +52,6 @@ Este documento resume qué entrega el MVP, cómo se ha verificado y qué queda f
   - umbral definitivo de publicación (REQ-08c);
   - umbrales de los hallazgos;
   - asignación de ítems a las preguntas del cliente.
-- **Cambios implementados pero pendientes de integrar** (H04, H18 y H24):
-  - `harden-privacy-controls`;
-  - `add-source-integrity-check`, que además corrige el manifiesto de Malasia que hoy impide `cci export-panel`.
 - **Producción:**
   - autenticación real de la API (H22, ADR 0005);
   - mínimo de grupo para los indicadores públicos (H20);
