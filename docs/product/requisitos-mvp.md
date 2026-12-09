@@ -1,6 +1,6 @@
 # Requisitos del MVP y trazabilidad
 
-**Actualizado:** 6-12-2026 · **Mantiene:** Gabriela Granja
+**Actualizado:** 9-12-2026 (integración de #47, #48 y #63) · **Mantiene:** Gabriela Granja
 
 Registro de los requisitos de Ethical Strategists para el MVP del ciclo de consultoría, con su estado, su especificación y su criterio de aceptación. El comportamiento detallado vive en OpenSpec; las decisiones de arquitectura, en `docs/adr/`. Procedencia: [acta del 6-12-2026](../session-notes/2026-12-06-requisitos-mvp-y-decisiones.md).
 
@@ -47,9 +47,9 @@ Registro de los requisitos de Ethical Strategists para el MVP del ciclo de consu
 | H01 | OpenSpec sin fuente de verdad | 4 cambios corregidos y archivados; 2 sustituidos; `add-react-experience` actualizado | Hecho (F1) | Sí |
 | H02 | Documentación desfasada | README, gobernanza, documentos de frontend, dependencias y evaluación actualizados; actas con notas | Hecho (F1) | Sí |
 | H03 | Afirmaciones de Inicio que exceden lo verificado | `add-react-experience` tarea 2.2 | Hecho (7-12-2026) | Sí |
-| H04 | Supresión complementaria incompleta | `harden-privacy-controls` (`src/cci/privacy.py`) | Implementado; pendiente de integrar | Sí |
+| H04 | Supresión complementaria incompleta | `harden-privacy-controls` (`src/cci/privacy.py`) | Hecho: integrado en `dev` con #47 (7-12-2026) | Sí |
 | H05 | Segmentación frente a la regla «solo área» | REQ-06a/b/c; nota en `docs/pulse/cuestionario-v2.md` | Especificado; ratificación pendiente | Sí |
-| H06 | Umbrales y priorización en el frontend; sin alerta < 10 | Umbrales y alerta: `harden-privacy-controls` (implementado). Priorización: `campaign-analytics` | Parcial | Sí |
+| H06 | Umbrales y priorización en el frontend; sin alerta < 10 | Umbrales y alerta: `harden-privacy-controls` (integrado con #47; el frontend lee los umbrales del backend). Priorización: `campaign-analytics` | Parcial | Sí |
 | H07 | Pruebas ligadas a cifras del dataset | `add-react-experience` tarea 2.3 | Hecho (7-12-2026) | Sí |
 | H08 | Verificación y CI incompletos | README con las tres verificaciones; alineación de CI propuesta | Parcial (ver decisiones) | Sí |
 | H09 | PR #44 sin integrar | Integrada en `dev` el 6-12-2026 (`2a412d3`) con los tres checks del CI en verde, verificado con `gh`. Las ramas apiladas sobre ella se integran en `dev` sin rebase | Hecho | Sí |
@@ -58,15 +58,15 @@ Registro de los requisitos de Ethical Strategists para el MVP del ciclo de consu
 | H12 | Texto del LLM no verificado | `compliance-copilot`, ADR 0007 | Especificado | Sí |
 | H13 | Afirmación errónea sobre A10 | `docs/assistant/evaluacion-extractiva-v1.md` corregido | Hecho (F1) | Sí |
 | H14 | Temperatura 0 no aplicada en Claude ni OpenAI | Nota de cierre en el cambio archivado | Hecho (F1) | Sí |
-| H15 | Calibración del modelo | `improve-model-evaluation-reporting`; documentado en `docs/model/` | Documentado; implementación pendiente | Sí |
-| H16 | España y subgrupos con muestra insuficiente | Igual que H15 | Documentado; implementación pendiente | Sí |
+| H15 | Calibración del modelo | `improve-model-evaluation-reporting`; documentado en `docs/model/`. Brier de referencia y aviso de calibración en el panel, sin reentrenar | Hecho: integrado con #63 (7-12-2026). El modelo sigue sin calibrar; el aviso lo hace visible | Sí |
+| H16 | España y subgrupos con muestra insuficiente | Igual que H15: España y los grupos por debajo de `min_positives` quedan marcados | Hecho: integrado con #63 (7-12-2026) | Sí |
 | H17 | `selection_metric` muerto; prevalencia ponderada | Nota de cierre en el cambio archivado | Hecho (F1) | No |
-| H18 | Sin comprobación del hash evaluado | `add-source-integrity-check`; con él se corrige la contradicción del manifiesto de Malasia (muestreo por conveniencia) y se regenera el panel | Implementado; pendiente de integrar | Sí |
+| H18 | Sin comprobación del hash evaluado | `add-source-integrity-check`; con él se corrige la contradicción del manifiesto de Malasia (muestreo por conveniencia) y se regenera el panel | Hecho: integrado con #48 (7-12-2026); panel regenerado desde una carpeta vacía con valores sin cambios | Sí |
 | H20 | Indicadores públicos sin mínimo de grupo en el código | Decisión pendiente (no hay umbral aprobado para fuentes públicas) | Pendiente | No |
 | H21 | Participación de OSH con 28.204 respuestas junto a indicadores de España y la UE-27 | Corregir el texto en el panel | Pendiente (F3) | Sí |
 | H22 | API sin autenticación | `tenant-access-control`, ADR 0005 (aceptada) | Especificado | Sí |
 | H23 | Revisión en navegador real | `add-react-experience` tarea 2.4 | Hecho (7-12-2026), salvo la prueba con lector de pantalla real | Sí |
-| H24 | Recuentos de comentarios bajo el mínimo | `harden-privacy-controls` | Implementado; pendiente de integrar | Sí |
+| H24 | Recuentos de comentarios bajo el mínimo | `harden-privacy-controls` | Hecho: integrado con #47 (7-12-2026) | Sí |
 | H25 | Vulnerabilidades de herramientas de desarrollo | `docs/development-dependency-review.md` actualizado | Documentado | No |
 | H26 | Riesgo de plazo | ADR 0003, incrementos en `add-consultancy-mvp` | Seguimiento | Sí |
 | H27 | Prueba intermitente `test_server[415]` en Windows (`ConnectionAborted`, 1 de cada 3 ejecuciones aisladas) | Confirmado con un diagnóstico de 300 peticiones: sin leer el cuerpo, 23 fallos (415) y 75 (cuerpo de 64 KiB); leyéndolo, 0. El servidor descarta el cuerpo rechazado hasta 64 KiB y cierra la conexión si es mayor; prueba de regresión repetida. El 7-12-2026 reapareció en `test_unknown_routes_and_methods`: 404 a POST y 405 a PUT, DELETE y PATCH tampoco leían el cuerpo (11 y 15 fallos de 200; 0 tras descartarlo). Corregido y añadido a la misma prueba | Corregido | Sí |
