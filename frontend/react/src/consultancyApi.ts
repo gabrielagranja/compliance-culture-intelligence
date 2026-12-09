@@ -17,9 +17,13 @@ export type CampaignSettings = {
   welcome: string;
   closes_on: string | null;
   link_code: string | null;
+  custom_questions: CustomQuestion[];
 } & CampaignTexts;
 // Texts the consultancy may rewrite; null keeps the official one. The twelve questions are never here.
 export type CampaignTexts = { introduction: string | null; open_question: string | null; thanks: string | null };
+// A question of the company's own: shown after the official twelve, never part of the indicators.
+export type CustomQuestion = { id: string; text: string; kind: "escala" | "abierta" };
+export type CustomResult = CustomQuestion & { protected: boolean; valid?: number; strength?: number; dont_know?: number; answered?: number; received?: number };
 export type CampaignResults = AggregatedResults & {
   campaign: { company_id: string; id: string; label: string };
   synthetic_notice: string;
@@ -194,6 +198,7 @@ export type PulseCampaign = {
   introduction?: string | null;
   open_question?: string | null;
   thanks?: string | null;
+  custom_questions?: CustomQuestion[];
   questionnaire_version: string;
   areas: { id: string; label: string }[];
   notice: string;
@@ -308,10 +313,12 @@ export const api = {
     apiGet<Campaign[]>(`/companies/${encodeURIComponent(company)}/campaigns`, user),
   campaignSettings: (user: string, company: string, campaign: string) =>
     apiGet<CampaignSettings>(`/companies/${encodeURIComponent(company)}/campaigns/${encodeURIComponent(campaign)}/settings`, user),
-  personaliseCampaign: (user: string, company: string, campaign: string, body: Partial<Pick<CampaignSettings, "label" | "welcome">> & { closes_on?: string } & Partial<Record<keyof CampaignTexts, string>>) =>
+  personaliseCampaign: (user: string, company: string, campaign: string, body: Partial<Pick<CampaignSettings, "label" | "welcome">> & { closes_on?: string } & Partial<Record<keyof CampaignTexts, string>> & { custom_questions?: Omit<CustomQuestion, "id">[] }) =>
     apiSend<CampaignSettings>("PUT", `/companies/${encodeURIComponent(company)}/campaigns/${encodeURIComponent(campaign)}/settings`, user, body),
   openCampaign: (user: string, company: string, campaign: string) =>
     apiPost<CampaignSettings>(`/companies/${encodeURIComponent(company)}/campaigns/${encodeURIComponent(campaign)}/open`, user),
+  customResults: (user: string, company: string, campaign: string) =>
+    apiGet<{ minimum: number; questions: CustomResult[] }>(`/companies/${encodeURIComponent(company)}/campaigns/${encodeURIComponent(campaign)}/custom-results`, user),
   // For a campaign opened before links existed; asking again returns the same link.
   campaignLink: (user: string, company: string, campaign: string) =>
     apiPost<CampaignSettings>(`/companies/${encodeURIComponent(company)}/campaigns/${encodeURIComponent(campaign)}/link`, user),

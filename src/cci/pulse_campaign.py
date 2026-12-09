@@ -5,6 +5,11 @@
   introduction, the open question's wording, the closing message and the
   planned closing date), previews it and opens it; then closes it. The twelve
   questions, their scale and the anonymity and ethics-channel notices are fixed.
+- Up to five questions of the company's own may follow the official twelve: an
+  agreement scale (1-4 or "No lo sé") or an open answer. They never enter the
+  indicators, the evolution or the findings: their answers live in their own
+  table, and the consultant sees them only for the whole company, with the same
+  publication minimum (an open question shows only how many answered).
   The new campaign keeps the areas and headcounts of the latest one. The
   questionnaire is the official version, the same for every campaign, so
   campaigns stay comparable.
@@ -22,15 +27,16 @@
 
 from __future__ import annotations
 
+import json
 import re
 import secrets
 from datetime import date
 from typing import Any, Mapping
 
-from sqlalchemy import Column, MetaData, String, Table, Text, delete, inspect, insert, select, text, update
+from sqlalchemy import Column, Integer, MetaData, String, Table, Text, delete, func, inspect, insert, select, text, update
 
 from cci import pilot
-from cci.pulse import Area, PulseError, Questionnaire, validate_response
+from cci.pulse import DONT_KNOW, VALID_VALUES, Area, PulseError, Questionnaire, validate_response
 from cci.review import ReviewError, ReviewStore
 from cci.storage import Origin
 
@@ -39,6 +45,9 @@ CAMPAIGN_ID = re.compile(r"^\d{4}-\d{2}$")
 WELCOME_MAX = 600
 # Texts the consultant may rewrite; ``None`` keeps the official one. Maximum lengths per text.
 TEXTS = {"introduction": 600, "open_question": 200, "thanks": 300}
+# The company's own questions: never part of the indicators, the evolution or the findings.
+CUSTOM_MAX, CUSTOM_TEXT, CUSTOM_OPEN_MAX = 5, (3, 200), 600
+CUSTOM_KINDS = ("escala", "abierta")
 
 # Kept apart from the pilot schema: created on start, so an existing database gains it without
 # any change to its tables.
@@ -53,6 +62,16 @@ campaign_settings = Table(
     Column("link_code", String, nullable=True, unique=True),
     # Rewritten texts; NULL means the official text of the questionnaire.
     *(Column(name, Text, nullable=True) for name in TEXTS),
+    # JSON list of the company's own questions: [{"id": "E1", "text": ..., "kind": "escala" | "abierta"}].
+    Column("custom_questions", Text, nullable=True),
+)
+# Answers to the company's own questions, apart from the official ones so no indicator can read them.
+# Like every response: no user, time, address or code.
+custom_answers = Table(
+    "custom_answers", metadata,
+    Column("response_id", Integer, primary_key=True),
+    Column("question_id", String, primary_key=True),
+    Column("value", Text, nullable=False),
 )
 
 
@@ -60,7 +79,7 @@ def _add_missing_columns(engine) -> None:
     """A database created before the editable texts existed gains their columns; nothing is removed."""
     present = {c["name"] for c in inspect(engine).get_columns("campaign_settings")}
     with engine.begin() as conn:
-        for name in TEXTS:
+        for name in (*TEXTS, "custom_questions"):
             if name not in present:
                 conn.execute(text(f"ALTER TABLE campaign_settings ADD COLUMN {name} TEXT"))
 
@@ -135,11 +154,33 @@ class PulseCampaigns:
             "welcome": extra.welcome if extra else "", "closes_on": extra.closes_on if extra else None,
             "link_code": extra.link_code if extra and row.status == OPEN else None,
             **{name: getattr(extra, name) if extra else None for name in TEXTS},
+            "custom_questions": json.loads(extra.custom_questions) if extra and extra.custom_questions else [],
         }
 
+    @staticmethod
+    def _custom(questions: list[Mapping[str, Any]]) -> str | None:
+        """Validated questions of the company's own, numbered E1, E2...; ``None`` when there are none."""
+        if len(questions) > CUSTOM_MAX:
+            raise ReviewError(422, f"Como máximo {CUSTOM_MAX} preguntas propias.")
+        clean = []
+        for number, question in enumerate(questions, start=1):
+            wording = str(question.get("text") or "").strip()
+            if not CUSTOM_TEXT[0] <= len(wording) <= CUSTOM_TEXT[1]:
+                raise ReviewError(422, f"Cada pregunta propia debe tener entre {CUSTOM_TEXT[0]} y {CUSTOM_TEXT[1]} caracteres.")
+            if question.get("kind") not in CUSTOM_KINDS:
+                raise ReviewError(422, "El tipo de una pregunta propia es «escala» o «abierta».")
+            clean.append({"id": f"E{number}", "text": wording, "kind": question["kind"]})
+        return json.dumps(clean, ensure_ascii=False) if clean else None
+
+    def custom_questions(self, company_id: str, campaign_id: str) -> list[dict[str, str]]:
+        return self.settings(company_id, campaign_id)["custom_questions"]
+
     def personalise(self, user: str, company_id: str, campaign_id: str, label: str | None,
-                    welcome: str | None, closes_on: str | None, texts: Mapping[str, str | None] | None = None) -> dict[str, Any]:
+                    welcome: str | None, closes_on: str | None, texts: Mapping[str, str | None] | None = None,
+                    custom: list[Mapping[str, Any]] | None = None) -> dict[str, Any]:
         values: dict[str, Any] = {}
+        if custom is not None:
+            values["custom_questions"] = self._custom(custom)
         for name, value in (texts or {}).items():
             if name not in TEXTS or value is None:
                 continue
@@ -238,7 +279,7 @@ class PulseCampaigns:
         with self.engine.connect() as conn:
             return conn.execute(
                 select(pilot.campaigns, campaign_settings.c.welcome, campaign_settings.c.closes_on,
-                       *(campaign_settings.c[name] for name in TEXTS))
+                       *(campaign_settings.c[name] for name in TEXTS), campaign_settings.c.custom_questions)
                 .join(campaign_settings, (campaign_settings.c.company_id == pilot.campaigns.c.company_id)
                       & (campaign_settings.c.campaign_id == pilot.campaigns.c.id))
                 .where(campaign_settings.c.link_code == code, pilot.campaigns.c.status == OPEN)).first()
@@ -277,6 +318,18 @@ class PulseCampaigns:
         campaign = self.open_campaign(company_id)
         if campaign is None or campaign.id != campaign_id:
             raise ReviewError(409, "Esta campaña no está abierta.")
+        own: dict[str, str] = {}
+        for question in self.custom_questions(company_id, campaign_id):
+            value = str(response.pop(question["id"], "") or "")
+            if question["kind"] == "escala":
+                value = value.strip()
+                if value not in VALID_VALUES and value != DONT_KNOW:
+                    raise ReviewError(422, f"Field '{question['id']}': value {value!r} is not 1-4 or '{DONT_KNOW}'.")
+                own[question["id"]] = value
+            elif len(value) > CUSTOM_OPEN_MAX:
+                raise ReviewError(422, f"Field '{question['id']}': longer than {CUSTOM_OPEN_MAX} characters.")
+            elif value.strip():
+                own[question["id"]] = value
         try:
             clean = validate_response(response, self.questionnaire, self.areas(company_id, campaign_id))
         except PulseError as error:
@@ -288,3 +341,36 @@ class PulseCampaigns:
             conn.execute(insert(pilot.answers), [
                 {"response_id": result.inserted_primary_key[0], "question_id": q, "value": clean[q]}
                 for q in self.questionnaire.question_ids])
+            if own:
+                conn.execute(insert(custom_answers), [
+                    {"response_id": result.inserted_primary_key[0], "question_id": q, "value": v} for q, v in own.items()])
+
+    def custom_results(self, company_id: str, campaign_id: str, minimum: int) -> list[dict[str, Any]]:
+        """The company's own questions for the whole company, protected like any result.
+
+        A scale question shows its strength (options in ``strength_values`` over valid answers) and
+        «No lo sé» (over received) only with ``minimum`` valid answers; an open question shows only how
+        many answered, and only from ``minimum``. Never the texts, never by area.
+        """
+        questions = self.custom_questions(company_id, campaign_id)
+        with self.engine.connect() as conn:
+            rows = conn.execute(
+                select(custom_answers.c.question_id, custom_answers.c.value)
+                .join(pilot.responses, pilot.responses.c.id == custom_answers.c.response_id)
+                .where(pilot.responses.c.company_id == company_id, pilot.responses.c.campaign_id == campaign_id)).all()
+            received = conn.execute(select(func.count()).select_from(pilot.responses).where(
+                pilot.responses.c.company_id == company_id, pilot.responses.c.campaign_id == campaign_id)).scalar_one()
+        out = []
+        for question in questions:
+            values = [r.value for r in rows if r.question_id == question["id"]]
+            item: dict[str, Any] = {**question, "protected": True}
+            if question["kind"] == "escala":
+                valid = [v for v in values if v in VALID_VALUES]
+                if len(valid) >= minimum:
+                    strong = sum(v in self.questionnaire.strength_values for v in valid)
+                    item.update(protected=False, valid=len(valid), strength=round(100 * strong / len(valid)),
+                                dont_know=round(100 * values.count(DONT_KNOW) / len(values)))
+            elif len(values) >= minimum:
+                item.update(protected=False, answered=len(values), received=received)
+            out.append(item)
+        return out

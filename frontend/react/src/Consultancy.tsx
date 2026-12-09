@@ -20,6 +20,8 @@ import {
   review,
   type Campaign,
   type CampaignResults,
+  type CustomQuestion,
+  type CustomResult,
   type CampaignSettings,
   type Company,
   type DemoUser,
@@ -439,6 +441,31 @@ type Notice = { kind: "status" | "alert"; text: string } | null;
 
 type Step = "personaliza" | "revisa" | "envia";
 
+// The company's own questions of a closed campaign: protected like every result and outside the indicators.
+function CustomResults({ user, company, campaign, companyName }: { user: string; company: string; campaign: string; companyName: string }) {
+  const data = useLoad(() => api.customResults(user, company, campaign), [user, company, campaign]);
+  return <section className="campaign-own-results" aria-labelledby="own-results-title">
+    <h4 id="own-results-title">Preguntas propias de {companyName}</h4>
+    <Status load={data}>{({ minimum, questions }: { minimum: number; questions: CustomResult[] }) => <>
+      <p className="ws-note">Para toda la empresa, sin desglose por área. No forman parte de los indicadores, la evolución ni los hallazgos.</p>
+      <div className="table-scroll" tabIndex={0} role="region" aria-label="Resultados de las preguntas propias">
+        <table className="ws-table">
+          <caption className="workspace-sr-only">Resultados de las preguntas propias</caption>
+          <thead><tr><th scope="col">Pregunta</th><th scope="col">Resultado</th></tr></thead>
+          <tbody>{questions.map((q) => <tr key={q.id}>
+            <th scope="row">{q.text}</th>
+            <td>{q.protected
+              ? q.kind === "escala" ? `Protegida: menos de ${minimum} respuestas válidas` : `Protegida: menos de ${minimum} respuestas`
+              : q.kind === "escala"
+                ? `Fortaleza ${q.strength} % (bastante o totalmente de acuerdo) · «No lo sé» ${q.dont_know} % · ${q.valid} respuestas válidas`
+                : `${q.answered} de ${q.received} personas respondieron. Los textos no se muestran.`}</td>
+          </tr>)}</tbody>
+        </table>
+      </div>
+    </>}</Status>
+  </section>;
+}
+
 const editorSteps: { id: Step; title: string; text: string }[] = [
   { id: "personaliza", title: "Personaliza", text: "Todos los textos de la encuesta" },
   { id: "revisa", title: "Revisa", text: "Comprueba lo que verá la plantilla" },
@@ -462,6 +489,12 @@ function CampaignDetail({ user, company, companyName, settings, reload, message,
   const [introduction, setIntroduction] = useState(settings.introduction ?? officialIntro);
   const [openQuestion, setOpenQuestion] = useState(settings.open_question ?? officialOpen);
   const [thanks, setThanks] = useState(settings.thanks ?? "");
+  const savedOwn = (settings.custom_questions ?? []).map(({ text, kind }) => ({ text, kind }));
+  const [own, setOwn] = useState<Omit<CustomQuestion, "id">[]>(savedOwn);
+  const cleanOwn = own.map((q) => ({ text: q.text.trim(), kind: q.kind }));
+  const ownChanged = JSON.stringify(cleanOwn) !== JSON.stringify(savedOwn);
+  const setOwnAt = (index: number, change: Partial<Omit<CustomQuestion, "id">>) =>
+    setOwn((list) => list.map((q, i) => (i === index ? { ...q, ...change } : q)));
   const [confirming, setConfirming] = useState<Confirming>(null);
   const [busy, setBusy] = useState(false);
   const draft = settings.status === "borrador";
@@ -471,7 +504,7 @@ function CampaignDetail({ user, company, companyName, settings, reload, message,
     thanks: thanks.trim() || null,
   };
   const changedTexts = (Object.keys(texts) as (keyof typeof texts)[]).filter((k) => texts[k] !== (settings[k] ?? null));
-  const dirty = draft && (label !== settings.label || welcome !== settings.welcome || closesOn !== (settings.closes_on ?? "") || changedTexts.length > 0);
+  const dirty = draft && (label !== settings.label || welcome !== settings.welcome || closesOn !== (settings.closes_on ?? "") || changedTexts.length > 0 || ownChanged);
   const run = async (action: () => Promise<unknown>, after: () => void, done?: string) => {
     setBusy(true);
     setMessage(null);
@@ -492,12 +525,15 @@ function CampaignDetail({ user, company, companyName, settings, reload, message,
     if (welcome !== settings.welcome) body.welcome = welcome;
     if (closesOn !== (settings.closes_on ?? "")) body.closes_on = closesOn;
     for (const key of changedTexts) body[key] = texts[key] ?? "";
+    if (ownChanged) body.custom_questions = cleanOwn;
     void run(() => api.personaliseCampaign(user, company, settings.id, body), () => { reload(); if (next) setStep(next); }, "Cambios guardados.");
   };
   // While a draft, the preview follows what is being typed; afterwards, what the staff really sees.
   const shown = draft
-    ? { label, welcome, closes_on: closesOn || null, ...texts }
-    : { label: settings.label, welcome: settings.welcome, closes_on: settings.closes_on, introduction: settings.introduction, open_question: settings.open_question, thanks: settings.thanks };
+    ? { label, welcome, closes_on: closesOn || null, ...texts,
+        custom_questions: cleanOwn.filter((q) => q.text).map((q, i) => ({ id: `E${i + 1}`, ...q })) }
+    : { label: settings.label, welcome: settings.welcome, closes_on: settings.closes_on, introduction: settings.introduction, open_question: settings.open_question, thanks: settings.thanks,
+        custom_questions: settings.custom_questions ?? [] };
   const active = editorSteps.findIndex((s) => s.id === step);
   const url = settings.link_code ? surveyUrl(settings.link_code) : "";
   const summary = <dl className="campaign-data">
@@ -506,6 +542,9 @@ function CampaignDetail({ user, company, companyName, settings, reload, message,
     <div><dt>Introducción</dt><dd>{shown.introduction ? "Personalizada" : "Texto oficial"}</dd></div>
     <div><dt>Pregunta abierta</dt><dd>{shown.open_question ?? officialOpen}</dd></div>
     <div><dt>Mensaje final</dt><dd>{shown.thanks || "Sin mensaje"}</dd></div>
+    <div><dt>Preguntas propias</dt><dd>{shown.custom_questions.length
+      ? <ol className="campaign-own-list">{shown.custom_questions.map((q) => <li key={q.id}>{q.text} <span className="ws-note">({q.kind === "escala" ? "escala" : "abierta"})</span></li>)}</ol>
+      : "Ninguna"}</dd></div>
     <div><dt>Fecha prevista de cierre</dt><dd>{shown.closes_on ? longDate(shown.closes_on) : "Sin fecha"}</dd></div>
   </dl>;
   const fixed = <p className="ws-note">
@@ -556,6 +595,26 @@ function CampaignDetail({ user, company, companyName, settings, reload, message,
             <label htmlFor="campaign-thanks">Mensaje final, tras enviar (opcional)</label>
             <textarea id="campaign-thanks" value={thanks} onChange={(e) => setThanks(e.target.value)} maxLength={300} rows={2} aria-describedby="campaign-thanks-help" />
             <p id="campaign-thanks-help" className="ws-note">{thanks.length} de 300 caracteres. Se muestra junto a la confirmación de que la respuesta es anónima.</p>
+            <fieldset className="campaign-own">
+              <legend>Preguntas propias de {companyName} (opcional)</legend>
+              <p className="ws-note">
+                Se muestran después de las 12 oficiales. No cuentan en los indicadores, la evolución ni los hallazgos. Sus
+                resultados solo se ven con 5 o más respuestas válidas y, de las abiertas, solo cuántas personas respondieron.
+              </p>
+              {own.map((q, i) => <div className="campaign-own-item" key={i}>
+                <label htmlFor={`own-text-${i}`}>Pregunta propia {i + 1}</label>
+                <input id={`own-text-${i}`} value={q.text} onChange={(e) => setOwnAt(i, { text: e.target.value })} maxLength={200} required minLength={3} />
+                <label htmlFor={`own-kind-${i}`}>Tipo de la pregunta {i + 1}</label>
+                <select id={`own-kind-${i}`} value={q.kind} onChange={(e) => setOwnAt(i, { kind: e.target.value as CustomQuestion["kind"] })}>
+                  <option value="escala">Escala de acuerdo (1 a 4 y «No lo sé»)</option>
+                  <option value="abierta">Respuesta abierta</option>
+                </select>
+                <button type="button" className="ws-link-button" onClick={() => setOwn((list) => list.filter((_, j) => j !== i))}>Quitar la pregunta {i + 1}</button>
+              </div>)}
+              {own.length < 5
+                ? <button type="button" className="ws-button ws-button-secondary" onClick={() => setOwn((list) => [...list, { text: "", kind: "escala" }])}>Añadir pregunta propia</button>
+                : <p className="ws-note">Has llegado al máximo de 5 preguntas propias.</p>}
+            </fieldset>
             <label htmlFor="campaign-closes">Fecha prevista de cierre (opcional)</label>
             <input id="campaign-closes" type="date" value={closesOn} onChange={(e) => setClosesOn(e.target.value)} aria-describedby="campaign-closes-help" />
             <p id="campaign-closes-help" className="ws-note">Se muestra a la plantilla como referencia; la campaña se cierra cuando tú lo decidas.</p>
@@ -627,6 +686,7 @@ function CampaignDetail({ user, company, companyName, settings, reload, message,
           {settings.status === "cerrada" && <>
             <p>El enlace ya no admite respuestas.</p>
             <Link className="ws-button" href={`/consultoria/${company}/${settings.id}`}>Ver el análisis <span aria-hidden="true">→</span></Link>
+            {(settings.custom_questions ?? []).length > 0 && <CustomResults user={user} company={company} campaign={settings.id} companyName={companyName} />}
           </>}
         </section>}
       </div>
@@ -634,7 +694,7 @@ function CampaignDetail({ user, company, companyName, settings, reload, message,
         <h3 id="campaign-preview-title">Vista previa · lo que verá la plantilla</h3>
         <p className="ws-note">{draft ? "Se actualiza mientras escribes; la plantilla solo verá lo guardado." : "Lo que ve la plantilla."} Desde aquí no se envía ninguna respuesta.</p>
         <div role="region" aria-label="Cuestionario en vista previa">
-          <Pulse preview={{ company: companyName, campaign: shown.label, welcome: shown.welcome, closes_on: shown.closes_on, introduction: shown.introduction, open_question: shown.open_question, thanks: shown.thanks }} />
+          <Pulse preview={{ company: companyName, campaign: shown.label, welcome: shown.welcome, closes_on: shown.closes_on, introduction: shown.introduction, open_question: shown.open_question, thanks: shown.thanks, custom_questions: shown.custom_questions }} />
         </div>
       </aside>
     </div>

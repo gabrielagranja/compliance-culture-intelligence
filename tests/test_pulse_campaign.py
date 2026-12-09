@@ -246,3 +246,76 @@ def test_a_settings_table_from_before_the_texts_gains_their_columns(tmp_path):
     with app.state.engine.connect() as conn:
         assert conn.exec_driver_sql("SELECT welcome FROM campaign_settings").scalar() == "Hola"
     app.state.engine.dispose()
+
+
+OWN = [{"text": "¿Conoces el nuevo protocolo de regalos?", "kind": "escala"},
+       {"text": "¿Qué formación te gustaría recibir?", "kind": "abierta"}]
+
+
+def test_the_company_s_own_questions_are_validated_and_numbered(fresh):
+    base = "/companies/empresa-1/campaigns"
+    assert call(fresh, "POST", base, CONSULTANT, {"id": "2027-06", "label": "Junio de 2027"}).status_code == 201
+    settings = f"{base}/2027-06/settings"
+    assert call(fresh, "PUT", settings, CONSULTANT, {"custom_questions": OWN * 3}).status_code == 422
+    assert call(fresh, "PUT", settings, CONSULTANT, {"custom_questions": [{"text": "¿?", "kind": "escala"}]}).status_code == 422
+    assert call(fresh, "PUT", settings, CONSULTANT, {"custom_questions": [{"text": "¿Una pregunta?", "kind": "si_no"}]}).status_code == 422
+    assert call(fresh, "PUT", settings, CORPORATE, {"custom_questions": OWN}).status_code == 403
+    assert call(fresh, "PUT", settings, OTHER, {"custom_questions": OWN}).status_code == 404
+    saved = call(fresh, "PUT", settings, CONSULTANT, {"custom_questions": OWN}).json()["custom_questions"]
+    assert [q["id"] for q in saved] == ["E1", "E2"] and saved[1] == {"id": "E2", **OWN[1]}
+    # Other personalisation leaves them as they are; an empty list removes them.
+    assert len(call(fresh, "PUT", settings, CONSULTANT, {"welcome": "Hola"}).json()["custom_questions"]) == 2
+    assert call(fresh, "PUT", settings, CONSULTANT, {"custom_questions": []}).json()["custom_questions"] == []
+
+
+def test_own_questions_are_answered_anonymously_kept_apart_and_shown_only_from_the_minimum(fresh):
+    from cci.pulse_campaign import custom_answers
+
+    base = "/companies/empresa-1/campaigns"
+    call(fresh, "POST", base, CONSULTANT, {"id": "2027-07", "label": "Julio de 2027"})
+    call(fresh, "PUT", f"{base}/2027-07/settings", CONSULTANT, {"custom_questions": OWN})
+    code = call(fresh, "POST", f"{base}/2027-07/open", CONSULTANT).json()["link_code"]
+    public = fresh.get(f"{API_PREFIX}/pulse/link/{code}").json()
+    assert [q["id"] for q in public["custom_questions"]] == ["E1", "E2"]
+    assert call(fresh, "GET", "/pulse/campaign", EMPLOYEE).json()["custom_questions"] == public["custom_questions"]
+    official = {k: v for k, v in answer().items() if k != "campaign"}
+    post = lambda body: fresh.post(f"{API_PREFIX}/pulse/link/{code}/responses", json=body)
+    assert post(official).status_code == 422  # the scale question is required, like the official ones
+    assert post({**official, "E1": "7"}).status_code == 422
+    assert post({**official, "E1": "3", "E2": "x" * 601}).status_code == 422
+    assert post({**official, "E1": "3", "E9": "1"}).status_code == 422
+    assert fresh.get(f"{API_PREFIX}/companies/empresa-1/campaigns/2027-07/custom-results",
+                     headers={DEMO_HEADER: CONSULTANT}).status_code == 409  # still open
+    for value in ("4", "3", "2", "dont_know"):
+        assert post({**official, "E1": value, "E2": "Más casos prácticos"}).status_code == 201
+    with fresh.app.state.engine.connect() as conn:
+        own = conn.execute(select(custom_answers)).all()
+        official_ids = {r.question_id for r in conn.execute(select(pilot.answers.c.question_id)).all()}
+    assert {r.question_id for r in own} == {"E1", "E2"} and official_ids == set(QUESTIONS)
+    call(fresh, "POST", f"{base}/2027-07/close", CONSULTANT)
+    results = f"{base}/2027-07/custom-results"
+    assert call(fresh, "GET", results, CORPORATE).status_code == 403
+    assert call(fresh, "GET", results, OTHER).status_code == 404
+    # Three valid scale answers and four open answers: both under the minimum of 5, so nothing shows.
+    protected = call(fresh, "GET", results, CONSULTANT).json()
+    assert protected["minimum"] == 5 and all(q["protected"] for q in protected["questions"])
+    assert "valid" not in str(protected) and "answered" not in str(protected)
+    assert "Más casos prácticos" not in str(protected)
+
+
+def test_own_questions_show_strength_and_counts_once_the_minimum_is_reached(fresh):
+    base = "/companies/empresa-1/campaigns"
+    call(fresh, "POST", base, CONSULTANT, {"id": "2027-08", "label": "Agosto de 2027"})
+    call(fresh, "PUT", f"{base}/2027-08/settings", CONSULTANT, {"custom_questions": OWN})
+    code = call(fresh, "POST", f"{base}/2027-08/open", CONSULTANT).json()["link_code"]
+    official = {k: v for k, v in answer().items() if k != "campaign"}
+    for value, comment in (("4", "Ética"), ("4", ""), ("3", "Datos"), ("2", "Canal"), ("1", "Regalos"), ("dont_know", "Más")):
+        assert fresh.post(f"{API_PREFIX}/pulse/link/{code}/responses",
+                          json={**official, "E1": value, "E2": comment}).status_code == 201
+    call(fresh, "POST", f"{base}/2027-08/close", CONSULTANT)
+    scale, open_ = call(fresh, "GET", f"{base}/2027-08/custom-results", CONSULTANT).json()["questions"]
+    assert scale == {"id": "E1", **OWN[0], "protected": False, "valid": 5, "strength": 60, "dont_know": 17}
+    assert open_ == {"id": "E2", **OWN[1], "protected": False, "answered": 5, "received": 6}
+    # The official results are calculated exactly as before: the own questions are not part of them.
+    official_results = call(fresh, "GET", f"{base}/2027-08/results", CONSULTANT).json()
+    assert "E1" not in str(official_results) and "E2" not in str(official_results)

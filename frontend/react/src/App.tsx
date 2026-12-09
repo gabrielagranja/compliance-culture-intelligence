@@ -9,7 +9,10 @@ import { Router } from "wouter";
 import { useHashLocation } from "wouter/use-hash-location";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { answerValues, areas, DONT_KNOW, questionnaire } from "./pulseData";
-import { api, apiGet, apiPost, ApiError, type PulseCampaign } from "./consultancyApi";
+import { api, apiGet, apiPost, ApiError, type CustomQuestion, type PulseCampaign } from "./consultancyApi";
+
+// The scale of the company's own questions; strength, as in the official ones, is options 3 and 4.
+export const agreementOptions = ["Nada de acuerdo", "Poco de acuerdo", "Bastante de acuerdo", "Totalmente de acuerdo"];
 import logo from "../../assets/logos/wordmark-positive.png";
 const views = [
   "resumen",
@@ -188,12 +191,13 @@ export function Pulse({
   visible?: boolean;
   user?: string;
   link?: string;
-  preview?: { company: string; campaign: string; welcome?: string; closes_on?: string | null } & Partial<Record<"introduction" | "open_question" | "thanks", string | null>>;
+  preview?: { company: string; campaign: string; welcome?: string; closes_on?: string | null; custom_questions?: CustomQuestion[] } & Partial<Record<"introduction" | "open_question" | "thanks", string | null>>;
 }) {
   const [step, setStep] = useState(0),
     [area, setArea] = useState(""),
     [answers, setAnswers] = useState<Record<string, string>>({}),
     [comment, setComment] = useState(""),
+    [ownAnswers, setOwnAnswers] = useState<Record<string, string>>({}),
     [attempted, setAttempted] = useState(false),
     [live, setLive] = useState<LiveCampaign | null>(null),
     // A link that answers no open campaign must say so: it never falls back to a local practice.
@@ -250,6 +254,10 @@ export function Pulse({
   const introduction = custom?.introduction || questionnaire.introduction;
   const openQuestion = custom?.open_question || questionnaire.openQuestion.text;
   const thanks = custom?.thanks || "";
+  // The company's own questions, after the official twelve: scale ones are required like those.
+  const own = custom?.custom_questions ?? [];
+  const missingOwn = own.filter((q) => q.kind === "escala" && !valid(ownAnswers[q.id]));
+  const companyName = live ? live.data.company.name : preview ? preview.company : "tu empresa";
   const heading = useRef<HTMLHeadingElement>(null),
     error = useRef<HTMLDivElement>(null);
   const questions = questionnaire.questions.slice((step - 1) * 4, step * 4);
@@ -260,7 +268,9 @@ export function Pulse({
       ? "Selecciona un área ficticia."
       : step >= 1 && step <= 3 && missing.length
         ? `Faltan ${missing.length} respuestas. Selecciona una opción o «No lo sé».`
-        : ""
+        : step === 4 && missingOwn.length
+          ? `${missingOwn.length === 1 ? "Falta 1 respuesta" : `Faltan ${missingOwn.length} respuestas`} en las preguntas de ${companyName}. Selecciona una opción o «No lo sé».`
+          : ""
     : "";
   function go(next: number) {
     setAttempted(false);
@@ -277,7 +287,8 @@ export function Pulse({
     setAttempted(true);
     if (
       (step === 0 && invalidArea) ||
-      (step >= 1 && step <= 3 && missing.length)
+      (step >= 1 && step <= 3 && missing.length) ||
+      (step === 4 && missingOwn.length)
     )
       return;
     if (step === 4) {
@@ -294,6 +305,8 @@ export function Pulse({
             area,
             ...answers,
             ...(comment.trim() ? { comment } : {}),
+            // Only the company's own questions of this campaign; an empty open answer is not sent.
+            ...Object.fromEntries(own.map((q) => [q.id, ownAnswers[q.id] ?? ""]).filter(([, value]) => value.trim())),
           });
         } catch (err) {
           setSendError(err instanceof ApiError ? err.message : "No se ha podido enviar la respuesta.");
@@ -306,6 +319,7 @@ export function Pulse({
       setArea("");
       setAnswers({});
       setComment("");
+      setOwnAnswers({});
     }
     go(step + 1);
   }
@@ -449,6 +463,41 @@ export function Pulse({
             <p>
               Has respondido las doce preguntas. Puedes volver para revisarlas.
             </p>
+            {own.length > 0 && (
+              <section className="pulse-own" aria-labelledby={`${ids}own-title`}>
+                <h3 id={`${ids}own-title`}>Preguntas de {companyName}</h3>
+                {own.map((q) =>
+                  q.kind === "escala" ? (
+                    <fieldset key={q.id} aria-invalid={attempted && !valid(ownAnswers[q.id])}>
+                      <legend>{q.text}</legend>
+                      {[...agreementOptions.map((label, i) => [String(i + 1), label]), [DONT_KNOW, questionnaire.dontKnowLabel]].map(([value, label]) => (
+                        <label className={value === DONT_KNOW ? "choice dont-know" : "choice"} key={value}>
+                          <input
+                            type="radio"
+                            name={`${ids}${q.id}`}
+                            value={value}
+                            checked={ownAnswers[q.id] === value}
+                            onChange={() => setOwnAnswers((prev) => ({ ...prev, [q.id]: value }))}
+                          />
+                          {label}
+                        </label>
+                      ))}
+                    </fieldset>
+                  ) : (
+                    <div key={q.id}>
+                      <label htmlFor={`${ids}${q.id}`}>{q.text} (Opcional)</label>
+                      <textarea
+                        id={`${ids}${q.id}`}
+                        maxLength={600}
+                        value={ownAnswers[q.id] ?? ""}
+                        onChange={(e) => setOwnAnswers((prev) => ({ ...prev, [q.id]: e.target.value }))}
+                      />
+                    </div>
+                  ),
+                )}
+                <p className="fine-print">Evita nombres y detalles que permitan identificar a alguien.</p>
+              </section>
+            )}
             <label htmlFor={`${ids}comment`}>
               {openQuestion} (Opcional)
             </label>

@@ -2,7 +2,7 @@
 // Pulse connected to an open campaign (add-consultancy-mvp 6.1): same journey, anonymous submission.
 import React from "react";
 import { afterEach, expect, test, vi } from "vitest";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Pulse } from "./App";
 
@@ -19,7 +19,7 @@ const campaign = {
   notice: "Respuesta anónima (fixture).",
 };
 
-function server() {
+function server(open: Record<string, unknown> = campaign) {
   const posts: { url: string; headers: Record<string, string>; body: Record<string, string> }[] = [];
   const json = (body: unknown, status = 200) =>
     new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
@@ -27,7 +27,7 @@ function server() {
     "fetch",
     vi.fn(async (url: string, init?: RequestInit) => {
       if (url.endsWith("/demo-users")) return json([{ id: "empleado-fixture", label: "Persona empleada", role: "empleado" }]);
-      if (url.endsWith("/pulse/campaign")) return json(campaign);
+      if (url.endsWith("/pulse/campaign")) return json(open);
       if (url.endsWith("/pulse/responses")) {
         posts.push({ url, headers: init?.headers as Record<string, string>, body: JSON.parse(String(init?.body)) });
         return json({ status: "recibida" }, 201);
@@ -86,3 +86,35 @@ test("a campaign opened while the app is running is picked up when the Pulse is 
   rerender(<Pulse visible />);
   expect(await screen.findByText(/Campaña abierta: Marzo de 2027 · Empresa de prueba/)).toBeTruthy();
 });
+
+test("the company's own questions follow the official twelve; scale ones are required and sent anonymously", async () => {
+  const posts = server({
+    ...campaign,
+    custom_questions: [
+      { id: "E1", text: "¿Conoces el nuevo protocolo de regalos?", kind: "escala" },
+      { id: "E2", text: "¿Qué formación te gustaría recibir?", kind: "abierta" },
+    ],
+  });
+  const user = userEvent.setup();
+  render(<Pulse />);
+  await screen.findByText(/Campaña abierta: Marzo de 2027/);
+  await user.selectOptions(screen.getByLabelText("Tu área"), "comercial");
+  await user.click(screen.getByRole("button", { name: /Comenzar cuestionario/ }));
+  for (let block = 0; block < 3; block++) {
+    for (const radio of screen.getAllByRole("radio", { name: "No lo sé" })) await user.click(radio);
+    await user.click(screen.getByText("Continuar"));
+  }
+  expect(screen.getByRole("heading", { name: "Preguntas de Empresa de prueba" })).toBeTruthy();
+  await user.click(screen.getByText("Enviar respuesta anónima"));
+  expect((await screen.findByRole("alert")).textContent).toContain("Falta 1 respuesta en las preguntas de Empresa de prueba");
+  expect(posts).toHaveLength(0);
+  const own = screen.getByRole("group", { name: "¿Conoces el nuevo protocolo de regalos?" });
+  await user.click(within(own).getByRole("radio", { name: "Bastante de acuerdo" }));
+  await user.type(screen.getByLabelText("¿Qué formación te gustaría recibir? (Opcional)"), "Casos prácticos");
+  await user.click(screen.getByText("Enviar respuesta anónima"));
+  expect(await screen.findByText(/Tu respuesta se ha enviado de forma anónima/)).toBeTruthy();
+  expect(posts).toHaveLength(1);
+  expect(posts[0].body.E1).toBe("3");
+  expect(posts[0].body.E2).toBe("Casos prácticos");
+  expect(Object.keys(posts[0].body).filter((k) => !/^(P\d{2}|E\d)$/.test(k)).sort()).toEqual(["area", "campaign"]);
+}, 20000);

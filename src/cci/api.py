@@ -186,6 +186,14 @@ class CampaignIn(BaseModel):
     label: str
 
 
+class CustomQuestionIn(BaseModel):
+    """A question of the company's own; it never enters the indicators."""
+
+    model_config = {"extra": "forbid"}
+    text: str
+    kind: Literal["escala", "abierta"]
+
+
 class CampaignSettingsIn(BaseModel):
     """Only what does not change the methodology: the questionnaire is the same in every campaign."""
 
@@ -197,6 +205,8 @@ class CampaignSettingsIn(BaseModel):
     introduction: str | None = None
     open_question: str | None = None
     thanks: str | None = None
+    # The company's own questions, replaced as a whole; an empty list removes them.
+    custom_questions: list[CustomQuestionIn] | None = None
 
 
 class ResultsSelection(BaseModel):
@@ -686,7 +696,9 @@ def create_app(database: Path, rules: PrivacyRules = PRIVACY_RULES, generator: A
     @app.put(f"{campaign_path}/settings")
     def personalise_campaign(company_id: str, campaign_id: str, body: CampaignSettingsIn, user: Consultant) -> dict[str, Any]:
         return pulse_campaigns.personalise(user.id, company_id, campaign_id, body.label, body.welcome, body.closes_on,
-                                           {name: getattr(body, name) for name in TEXTS})
+                                           {name: getattr(body, name) for name in TEXTS},
+                                           None if body.custom_questions is None
+                                           else [q.model_dump() for q in body.custom_questions])
 
     @app.delete(campaign_path, status_code=204)
     def discard_campaign(company_id: str, campaign_id: str, user: Consultant) -> Response:
@@ -696,6 +708,13 @@ def create_app(database: Path, rules: PrivacyRules = PRIVACY_RULES, generator: A
     @app.post(f"{campaign_path}/open")
     def open_campaign(company_id: str, campaign_id: str, user: Consultant) -> dict[str, Any]:
         return pulse_campaigns.open(user.id, company_id, campaign_id)
+
+    @app.get(f"{campaign_path}/custom-results")
+    def custom_results(company_id: str, campaign_id: str, user: Consultant) -> dict[str, Any]:
+        """The company's own questions of a closed campaign, for the consultancy only and protected."""
+        campaign_for(company_id, campaign_id, user)
+        return {"minimum": rules.minimum_publication,
+                "questions": pulse_campaigns.custom_results(company_id, campaign_id, rules.minimum_publication)}
 
     @app.post(f"{campaign_path}/link")
     def campaign_link(company_id: str, campaign_id: str, user: Consultant) -> dict[str, Any]:
@@ -727,6 +746,7 @@ def create_app(database: Path, rules: PrivacyRules = PRIVACY_RULES, generator: A
             "welcome": (settings := pulse_campaigns.settings(user.company_id, campaign.id))["welcome"],
             "closes_on": settings["closes_on"],
             **{name: settings[name] for name in TEXTS},
+            "custom_questions": settings["custom_questions"],
             "questionnaire_version": campaign.questionnaire_version,
             "areas": [{"id": a.id, "label": a.label} for a in pulse_campaigns.areas(user.company_id, campaign.id)],
             "notice": "Respuesta anónima: no se guarda tu identidad, la hora ni ningún dato de tu equipo. "
@@ -757,6 +777,7 @@ def create_app(database: Path, rules: PrivacyRules = PRIVACY_RULES, generator: A
             "welcome": campaign.welcome,
             "closes_on": campaign.closes_on,
             **{name: getattr(campaign, name) for name in TEXTS},
+            "custom_questions": pulse_campaigns.custom_questions(campaign.company_id, campaign.id),
             "questionnaire_version": campaign.questionnaire_version,
             "areas": [{"id": a.id, "label": a.label} for a in pulse_campaigns.areas(campaign.company_id, campaign.id)],
             "notice": "Respuesta anónima: no se guarda tu identidad, la hora ni ningún dato de tu equipo. "

@@ -198,7 +198,7 @@ Cada incremento termina integrado, probado y demostrable. Requisitos previos: `h
 - **Textos editables.** Introducción (600), pregunta abierta (200) y mensaje final (300), además de nombre, bienvenida y fecha. `NULL` significa texto oficial: dejarlo vacío o reescribir el oficial lo restablece. La plantilla los recibe en `/pulse/campaign` y en el enlace.
 - **Fijos.** Las 12 preguntas y su escala (comparabilidad entre campañas), el aviso de anonimato y el del canal ético. `PUT …/settings` rechaza cualquier otro campo (422).
 - **Migración.** Una base con `campaign_settings` anterior gana las columnas nuevas al arrancar (`ALTER TABLE … ADD COLUMN`); no se borra ni se cambia nada.
-- **Pendiente de decisión** (Gabriela, 9-12-2026, pide también preguntas propias y editar las oficiales): las preguntas propias necesitan una regla de privacidad y quedar fuera de indicadores y evolución; editar las oficiales cambia lo que se mide y necesita la conformidad de Ethical Strategists.
+- **Preguntas propias y edición de las oficiales:** decididas el 9-12-2026 y especificadas en `add-campaign-questionnaire-editing` (REQ-26 y REQ-27).
 
 ## 7. Compliance Intelligence Copilot
 
