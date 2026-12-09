@@ -1,6 +1,6 @@
 # Compliance Culture Intelligence
 
-Prototipo académico de inteligencia artificial para explorar indicadores agregados relacionados con la cultura de cumplimiento y consultar políticas de ejemplo mediante un asistente que cite sus fuentes.
+Prototipo académico de inteligencia artificial para el ciclo de consultoría en cultura de cumplimiento: encuestas Pulse por campañas con resultados agregados y protegidos, hallazgos con revisión humana, portal para la empresa cliente, indicadores de encuestas públicas, un modelo de factores asociados al acoso y un asistente que cita sus fuentes. Funciona solo con datos públicos y sintéticos.
 
 **Autora:** Gabriela Granja · **Evaluación académica:** Factoría F5 · **Cliente propuesto para validación:** Ethical Strategists
 
@@ -8,7 +8,7 @@ Prototipo académico de inteligencia artificial para explorar indicadores agrega
 
 Los profesionales de compliance necesitan comprender el entorno en el que se aplican las políticas y encontrar información que respalde sus decisiones. El proyecto propone combinar datos públicos de encuestas con consultas a documentos de ejemplo, de manera que cada resultado pueda interpretarse en su contexto y rastrearse a su fuente.
 
-La primera versión persigue dos resultados: un panel con indicadores agregados reproducibles y un asistente capaz de responder preguntas sobre políticas con citas a los pasajes utilizados.
+La primera versión perseguía dos resultados: un panel con indicadores agregados reproducibles y un asistente capaz de responder preguntas sobre políticas con citas a los pasajes utilizados. El 6-12-2026 Ethical Strategists amplió el MVP al ciclo completo de su consultoría, que es lo que hoy muestra la aplicación.
 
 ## Estado actual
 
@@ -16,15 +16,27 @@ La primera versión persigue dos resultados: un panel con indicadores agregados 
 
 | Área | Implementado y verificado | Parcial | Previsto o pendiente |
 | --- | --- | --- | --- |
-| Datos públicos (ETL) | Malasia y OSH Pulse 2025 aprobadas; carga inmutable, contrato, capa validada y 38 indicadores trazables (24 de Malasia y 14 ponderados de OSH) | — | Comprobar el hash del archivo evaluado (`add-source-integrity-check`) |
+| Datos públicos (ETL) | Malasia y OSH Pulse 2025 aprobadas; carga inmutable con comprobación del SHA-256 del archivo evaluado (`add-source-integrity-check`), contrato, capa validada y 38 indicadores trazables (24 de Malasia y 14 ponderados de OSH) | — | Mínimo de grupo para los indicadores públicos (H20) y texto de participación de OSH (H21) |
 | Análisis exploratorio | `cci eda` para las dos fuentes | Solo el EDA de Malasia llega al panel | — |
-| Modelo | Clasificador de acoso: PR-AUC 0,255 frente a una línea base de 0,075 | Probabilidades no calibradas (Brier peor que la referencia); España con muestra insuficiente ([evaluación](docs/model/harassment-v1-evaluacion.md)) | Aviso de calibración y subgrupos (`improve-model-evaluation-reporting`) |
-| Pulse | Cuestionario v2, indicadores, participación y reglas de privacidad centrales (`src/cci/privacy.py`): mínimo de 5, protección por diferencia con varios grupos, por pregunta y en los recuentos de comentarios, y alerta de áreas de menos de 10 | Umbral definitivo de publicación pendiente de Ethical Strategists | Cruces, campañas y aplicación en la API por empresa (`add-consultancy-mvp`) |
-| Asistente documental | Modo extractivo con citas verificadas y abstención; API local; 16 de 18 casos (reservados 3 de 5) | Ollama local (`qwen2.5:7b-instruct`) con verificación de afirmaciones y respaldo extractivo; copiloto en el portal | Evaluación de Claude y GPT, pendiente de credenciales autorizadas |
-| Interfaz React | Inicio, Pulse local, resultados del Pulse simulado, referencias y modelo, asistente | Algunas afirmaciones de Inicio exceden lo verificado | Revisión en navegador real; rediseño SaaS ([identidad visual](docs/design/identidad-visual.md)) |
-| Ciclo de consultoría | Base sintética multiempresa en SQLite (Empresa 1 con tres campañas y Empresa 2 mínima) y API con identidad de demo, roles y aislamiento entre empresas probado; segmentación área × variable con supresión primaria y complementaria auditada, desactivada hasta ratificar las variables; hallazgos propuestos con estadística, evidencias verificables y prioridades; revisión profesional con versiones, aprobación y publicación separadas y registro de auditoría; hipótesis opcionales de un LLM verificadas como borrador; planes de acción por recomendación | Vista «Consultoría» con identidad de demo: cartera, resultados de campaña, evolución entre campañas (gráfico y tabla), revisión de hallazgos y planes de acción por roles, portal corporativo de solo lectura con informe PDF aprobado y copiloto contextual; campañas abiertas y cerradas por la consultora con respuesta anónima del Pulse | Filtros demográficos (pendientes de ratificar las variables) y rediseño por roles (`add-consultancy-mvp`) |
+| Modelo | Clasificador de acoso: PR-AUC 0,255 frente a una línea base de 0,075; la interfaz muestra los avisos de calibración y de muestra insuficiente (`improve-model-evaluation-reporting`) | Probabilidades no calibradas (Brier peor que la referencia) y España con muestra insuficiente: limitaciones del modelo, avisadas pero no corregidas ([evaluación](docs/model/harassment-v1-evaluacion.md)) | — |
+| Pulse | Cuestionario v2, indicadores, participación y reglas de privacidad centrales (`src/cci/privacy.py`, `harden-privacy-controls`): mínimo de 5, protección por diferencia con varios grupos, por pregunta y en los recuentos de comentarios, y alerta de áreas de menos de 10; campañas por empresa y respuesta anónima a la campaña abierta | Umbral definitivo de publicación pendiente de Ethical Strategists (REQ-08c) | Cruces demográficos, pendientes de ratificar las variables (REQ-06c) |
+| Asistente documental | Modo extractivo con citas verificadas y abstención; API local; 16 de 18 casos (reservados 3 de 5) | Ollama local (`qwen2.5:7b-instruct`) con verificación de afirmaciones y respaldo extractivo; Copilot en el espacio de trabajo | Evaluación de Claude y GPT, pendiente de credenciales autorizadas |
+| Interfaz React | Espacio de trabajo con identidad de demostración y tres experiencias (consultora, empresa cliente y persona empleada); páginas públicas del Pulse, referencias y modelo y asistente; rediseño «Human Culture» con WCAG 2.2 AA comprobada con axe-core en Edge a 320–1440 px ([cierre del MVP](docs/product/cierre-mvp.md)) | — | Prueba con un lector de pantalla real |
+| Ciclo de consultoría | Base sintética multiempresa en SQLite (Empresa 1 con tres campañas y Empresa 2 mínima) y API con identidad de demo, roles y aislamiento entre empresas probado; resultados por campaña, evolución entre campañas (gráfico y tabla) y segmentación área × variable con supresión auditada, desactivada hasta ratificar las variables; hallazgos con estadística, evidencias verificables y prioridades; revisión profesional con versiones, aprobación y publicación separadas y registro de auditoría; hipótesis opcionales de un LLM como borrador; planes de acción; informe PDF aprobado; portal corporativo de solo lectura; apertura y cierre de campañas con vista previa del cuestionario; Copilot contextual | — | Filtros demográficos (REQ-06c) y autenticación real de la API (H22, ADR 0005) |
 
 Decisiones abiertas: [gobernanza](docs/governance.md#decisiones-pendientes). Arquitectura: [ADR](docs/adr/README.md).
+
+## Experiencias de usuario
+
+La aplicación se abre en el inicio de sesión del espacio de trabajo. Se elige una identidad ficticia de demostración (no es autenticación) y cada rol ve una experiencia distinta. Los datos y permisos los decide el servidor, no la interfaz.
+
+| Experiencia | Identidades de demo | Qué puede hacer |
+| --- | --- | --- |
+| **Consultora** (Ethical Strategists) | Alejandro, responsable (Empresas 1 y 2); una colaboradora (Empresa 1) y un colaborador (Empresa 2) | Inicio con la visión operativa de la cartera; por empresa: resumen, campañas (abrir y cerrar, vista previa del cuestionario), análisis de cada campaña cerrada, evolución, revisión de hallazgos, planes de acción, informes y publicación, vista previa del portal y Copilot. Solo Alejandro aprueba y publica; las colaboradoras proponen |
+| **Empresa cliente** | Usuario corporativo de la Empresa 1 o de la Empresa 2 | «Portal de tu empresa», de solo lectura: lo que Alejandro haya publicado (resultados, conclusiones, recomendaciones y planes) y el informe aprobado; Copilot sobre lo publicado y las políticas |
+| **Persona empleada** | Persona empleada de la Empresa 1 | Pulse de 12 preguntas que responde de forma anónima a la campaña abierta de su empresa; no ve ningún dato de la empresa |
+
+Fuera del espacio de trabajo siguen disponibles las páginas públicas: `#/pulse` (Pulse de práctica, sin envío), `#/fuentes` (referencias públicas y modelo) y `#/asistente` (asistente documental).
 
 ## Alcance del MVP
 
@@ -44,7 +56,7 @@ El proyecto se limita a un prototipo académico con datos públicos y sintético
 | [Cultura ética en pymes de Malasia](https://data.mendeley.com/datasets/xrhfp865fh/1) | 181 respuestas válidas de gerentes-propietarios y contables sobre sistemas éticos y liderazgo | Aprobada (CC BY 4.0); base de los indicadores. F2, G5 e I4 se excluyen por probable sesgo de aquiescencia |
 | [OSH Pulse 2025](https://doi.org/10.4232/1.14869) | Encuesta europea sobre condiciones de trabajo y riesgos psicosociales | Aprobada (GESIS ZA9142 v2.0.0, disponibilidad 0); contexto ponderado para España y la UE-27 y datos del modelo |
 | [Comunicación laboral en Rumanía](https://zenodo.org/records/23503832) | 286 respuestas sobre comunicación y ambiente laboral | No evaluada; fuera del MVP |
-| Empresa 1 y Empresa 2 (sintéticas) | Campañas Pulse de demostración | Especificadas (`synthetic-pilot-data`); solo verifican la plataforma |
+| Empresa 1 y Empresa 2 (sintéticas) | Campañas Pulse de demostración | Generadas con `cci pilot` desde un escenario versionado (`synthetic-pilot-data`); solo verifican la plataforma |
 
 Las muestras públicas describen a sus poblaciones y no permiten diagnosticar la cultura de una empresa concreta.
 
@@ -55,8 +67,8 @@ Las muestras públicas describen a sus poblaciones y no permiten diagnosticar la
 | 1. Base del proyecto (gobernanza, entorno, CI) | Completada |
 | 2. Selección de datos | Completada (Malasia y OSH Pulse aprobadas) |
 | 3. Ingesta, EDA, indicadores y modelo | Completada; mejoras de integridad y calibración especificadas |
-| 4. Prototipo (Pulse, panel, asistente, interfaz React) | Completado; revisión en navegador real pendiente |
-| 5. MVP del ciclo de consultoría | Especificado; implementación por incrementos ([tareas](openspec/changes/add-consultancy-mvp/tasks.md)) |
+| 4. Prototipo (Pulse, panel, asistente, interfaz React) | Completado; revisado en navegador real salvo con lector de pantalla |
+| 5. MVP del ciclo de consultoría | Implementado y verificado con datos sintéticos ([cierre del MVP](docs/product/cierre-mvp.md), [tareas](openspec/changes/add-consultancy-mvp/tasks.md)) |
 | 6. Evaluación y validación con el cliente y la rúbrica | Pendiente |
 
 Microsoft Foundry y Azure son roadmap posterior al MVP ([ADR 0003](docs/adr/0003-ejecucion-incremental-sin-congelacion.md)).
@@ -81,6 +93,38 @@ npm run build --prefix frontend/react          # TypeScript y compilación
 Las tres verificaciones (OpenSpec, backend y frontend) son obligatorias antes de abrir una pull request. `openspec validate` solo comprueba el formato de las especificaciones; el cumplimiento lo demuestran las pruebas.
 
 `npm run check` necesita Node.js `22.20.0` o posterior y ejecuta la validación estricta de OpenSpec y una prueba mínima del entorno. `uv run pytest` necesita Python `3.11` o posterior y [uv](https://docs.astral.sh/uv/), e instala las dependencias fijadas en `uv.lock` antes de ejecutar las pruebas del backend con datos sintéticos. Ninguna de las tres comprobaciones requiere credenciales de IA ni descargar microdatos.
+
+### Demo local con datos sintéticos
+
+Requiere lo mismo que las verificaciones y ninguna credencial. Cada servidor va en su propia terminal:
+
+```bash
+uv sync --locked
+npm ci --prefix frontend/react
+uv run cci pilot                     # solo si no existe la base (ver el aviso)
+uv run cci api                       # terminal 1: API de consultoría en 127.0.0.1:8788
+uv run cci serve                     # terminal 2 (opcional): asistente documental en 127.0.0.1:8787
+VITE_DOCUMENTAL_API=enabled npm run dev --prefix frontend/react   # terminal 3 (PowerShell: $env:VITE_DOCUMENTAL_API="enabled")
+```
+
+Abre <http://localhost:5173/> y elige una identidad. Recorrido sugerido como Alejandro: «Inicio» → «Empresas» → Empresa 1 → «Campañas Pulse» → «Ver cuestionario» → «Análisis» de la campaña de noviembre → «Hallazgos», «Planes de acción» e «Informes» → «Portal del cliente» (vista previa). Para ver el portal como lo ve la empresa, cambia a «Usuario corporativo de la Empresa 1» en el menú de usuario.
+
+- **Aviso: `cci pilot` borra y regenera la base** (`data/pulse_simulated/pilot/`, fuera de Git). Se pierde todo lo hecho en demos anteriores: campañas abiertas, respuestas, revisiones y publicaciones. Para conservarla, copia antes el archivo `.sqlite` o arranca la API con `--db <copia>`.
+- **Base recién generada:** no tiene nada publicado, así que el portal de la empresa está vacío hasta que Alejandro publique desde «Informes» de una campaña cerrada.
+- **Copilot:** por defecto responde en modo extractivo, sin modelo. Para usar el modelo local, `uv run cci api --copilot-generator ollama` con Ollama y `qwen2.5:7b-instruct` instalados.
+- Más detalle de la API y del escenario en [Piloto de consultoría](#piloto-de-consultoría-datos-sintéticos).
+
+### Limitaciones conocidas
+
+- **Sin autenticación real.** La identidad de demostración viaja en la cabecera `X-Demo-User`; no apta para datos reales (H22, ADR 0005).
+- **Datos sintéticos.** Las tendencias de la Empresa 1 son un escenario diseñado: demuestran la plataforma, no describen ninguna empresa.
+- **Decisiones del cliente pendientes.** Filtros demográficos desactivados hasta ratificar las variables (REQ-06c); umbrales sin cambios (mínimo de 5 respuestas válidas y alerta de áreas de menos de 10) hasta decidir el definitivo (REQ-08c).
+- **Campañas sin borrador.** Abrir una campaña la activa de inmediato; el cuestionario es el oficial (v2), igual en todas para que sean comparables, y no se edita. La vista previa usa áreas de ejemplo y no envía nada.
+- **Modelo.** Probabilidades no calibradas y muestra insuficiente para España: solo sirve para priorizar factores en agregado, nunca para puntuar personas.
+- **Asistente y Copilot.** Claude y GPT no se han evaluado por falta de credenciales autorizadas; el modo con Ollama depende de un modelo local.
+- **Accesibilidad.** WCAG 2.2 AA comprobada con axe-core y teclado, pero sin prueba con lector de pantalla real.
+- **Activos de marca y fotografías.** Autorizados solo para el piloto y el repositorio privado; las fotografías son generadas ([registro](docs/design/autorizacion-activos-marca.md)).
+- **Indicadores públicos.** Sin mínimo de grupo en el código (H20) y con el texto de participación de OSH por corregir (H21).
 
 ### Cargar y validar un dataset local
 
@@ -155,7 +199,7 @@ uv run cci export-panel
 - **Sin cifras desactualizadas:** solo usa informes generados con el manifiesto y la versión de transformación actuales de cada fuente, y un modelo entrenado con esa misma versión de OSH Pulse. Si falta alguno, no escribe nada. Una prueba comprueba que la exportación versionada corresponde a los manifiestos actuales: si cambia un manifiesto, hay que repetir `cci indicator`, `cci eda` (Malasia), `cci train` y `cci export-panel`.
 - **Estado de cada fuente:** `available` (indicadores, participación y limitaciones), `not_approved` (la evaluación actual no la aprueba: no se muestra ningún indicador) o `validation_failed` (resumen de la validación, con las filas y las columnas ausentes, sin datos por registro). La participación se exporta con su estado: si la fuente no ofrece un denominador válido, se muestran las respuestas válidas y el aviso de que la tasa no se puede calcular.
 - **Las tres preguntas del cliente:** [`shared/panel/client-questions.json`](shared/panel/client-questions.json) define qué dimensiones del Pulse, qué indicadores públicos y qué factores del modelo responden a cada pregunta de Ethical Strategists (indicios, confianza en los canales y coherencia con los valores). Es una propuesta pendiente de validar con el cliente; una prueba comprueba que cada referencia existe y que cada dimensión del Pulse responde a una sola pregunta.
-- **En la interfaz:** el inicio explica el producto con las tres preguntas. Resultados las muestra para la empresa de demostración y ordena qué revisar primero, señalando las dimensiones que el modelo asocia al acoso. «Referencias y modelo» muestra los indicadores públicos por pregunta, los hallazgos del análisis, los factores del modelo y cuáles mide el Pulse y, cuando corresponde, el motivo por el que una fuente no muestra indicadores.
+- **En la interfaz (páginas públicas):** `#/resumen` explica el producto con las tres preguntas. `#/resultados` las muestra para la empresa de demostración y ordena qué revisar primero, señalando las dimensiones que el modelo asocia al acoso. «Referencias y modelo» muestra los indicadores públicos por pregunta, los hallazgos del análisis, los factores del modelo y cuáles mide el Pulse y, cuando corresponde, el motivo por el que una fuente no muestra indicadores.
 
 ### Reproducir los datos del panel desde cero
 
@@ -210,7 +254,7 @@ uv run cci api     # API en http://127.0.0.1:8788/api/v1
 - **Acceso:** identidad de demostración en la cabecera `X-Demo-User` (no es autenticación). La consultora ve las empresas de su cartera; el usuario corporativo, solo su empresa y todavía no los resultados, que requieren el flujo de publicación; la persona empleada, ningún dato de empresa. Un recurso de otra empresa responde igual que uno inexistente (404).
 - **Privacidad:** los resultados se calculan con `cci.pulse.aggregate` y las reglas de `cci.privacy`. Las variables de segmentación están solo propuestas y los filtros y cruces no están habilitados.
 - **Planes de acción:** desde cada recomendación de un hallazgo aprobado, acciones con responsable, prioridad, plazo y estado, vinculadas a sus evidencias, con revisiones, auditoría y seguimiento de vencidas (`/companies/{id}/actions`). Las colaboradoras proponen cancelaciones; solo Alejandro cancela, aprueba y publica.
-- **Portal corporativo (solo lectura):** `GET /companies/{id}/portal` muestra únicamente lo que Alejandro publicó: resultados seleccionados con su evolución, conclusiones, recomendaciones y planes de acción. En la interfaz, «Consultoría» → «Portal corporativo» (la consultora ve una vista previa).
+- **Portal corporativo (solo lectura):** `GET /companies/{id}/portal` muestra únicamente lo que Alejandro publicó: resultados seleccionados con su evolución, conclusiones, recomendaciones y planes de acción. En la interfaz, «Portal del cliente» para la consultora (vista previa) y «Portal de tu empresa» para el usuario corporativo.
 - **Evaluación de hipótesis con Claude Sonnet (preparada):** `uv run cci hypotheses-eval --generator claude --model claude-sonnet-5-5 --limit 6 --max-cost-usd 0.5`. Usa datos sintéticos y los mismos controles del producto, estima el coste antes de llamar y no se ejecuta sin credenciales autorizadas.
 - **Hipótesis con modelo (opcional):** `uv run cci api --hypotheses-generator ollama|claude|openai [--hypotheses-model ...] [--judge]`. El modelo solo ve evidencias agregadas de la empresa y referencias públicas pertinentes, cada afirmación se verifica (citas, cifras, causalidad, predicciones y coherencia con la evidencia) y lo aceptado se guarda como borrador pendiente de revisión. Sin modelo se mantienen las hipótesis del motor. Prueba con proveedor real, fuera de CI: `CCI_REAL_LLM=ollama:qwen2.5:7b-instruct uv run pytest -m real_llm -s tests/test_grounding_real.py`.
 
