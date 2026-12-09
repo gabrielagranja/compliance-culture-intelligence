@@ -53,9 +53,10 @@ const audiences: Record<View, string> = {
 };
 const valid = (value: string | undefined) => answerValues.includes(value ?? "");
 // Hash routes: "#pulse" (older links) and "#/pulse" both resolve to "/pulse".
+// The product opens on the workspace sign-in; the public pages keep their own explicit routes.
 function viewOf(path: string): View {
   const first = path.split("/")[1] ?? "";
-  return views.includes(first as View) ? (first as View) : "resumen";
+  return views.includes(first as View) ? (first as View) : "consultoria";
 }
 export default function App() {
   return (

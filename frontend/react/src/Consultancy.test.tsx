@@ -255,6 +255,19 @@ test("el Copilot flotante queda compacto en el análisis para no tapar contenido
   expect(await screen.findByRole("complementary", { name: "Copilot IA" })).toBeTruthy();
 });
 
+test("el Copilot con Dot está en el inicio (con una sola empresa en cartera responde sobre ella)", async () => {
+  location.hash = "#/consultoria/inicio";
+  const user = userEvent.setup();
+  render(<App />);
+  await signIn(user, "consultora");
+  await screen.findByRole("heading", { name: "La cultura se construye." });
+  const launcher = screen.getByRole("button", { name: /Copilot IA/ });
+  expect(launcher.querySelector("img")).toBeTruthy(); // Dot
+  await user.click(launcher);
+  const drawer = await screen.findByRole("complementary", { name: "Copilot IA" });
+  expect(within(drawer).getByText(/Las cifras se copian de la última publicación/)).toBeTruthy();
+});
+
 test("los identificadores de campaña se muestran como mes y año", () => {
   expect(campaignName("2026-06")).toBe("junio de 2026");
   expect(campaignName("otra")).toBe("otra");

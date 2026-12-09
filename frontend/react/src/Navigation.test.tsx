@@ -15,6 +15,7 @@ afterEach(() => {
 const navigation = () => screen.getByRole("navigation", { name: "Navegación principal" });
 
 test("el enlace de la vista actual lleva aria-current y el foco pasa al encabezado", async () => {
+  location.hash = "#/resumen";
   render(<App />);
   const current = () => [...navigation().querySelectorAll("a[aria-current='page']")].map((a) => a.textContent);
   expect(current()).toEqual(["01Inicio"]);
@@ -29,6 +30,7 @@ test("el enlace de la vista actual lleva aria-current y el foco pasa al encabeza
 });
 
 test("el enlace de salto lleva el foco al contenido principal", async () => {
+  location.hash = "#/resumen";
   const user = userEvent.setup();
   render(<App />);
   await user.click(screen.getByRole("link", { name: "Saltar al contenido" }));

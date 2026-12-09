@@ -321,6 +321,11 @@ function Participation({ responses, headcount, percent }: { responses: number; h
 // "La cultura se construye": the consultancy's welcome leads to the whole portfolio, never to one company.
 function ConsultantHome({ user, companies }: { user: DemoUser; companies: Company[] }) {
   const name = user.label.split(",")[0];
+  // Portfolio-wide figures for the operational strip (no company is chosen for the user).
+  const lists = useLoad(() => Promise.all(companies.map((c) => api.campaigns(user.id, c.id))), [user.id, companies.map((c) => c.id).join()]);
+  const all = lists?.state === "ready" ? lists.data.flat() : [];
+  const open = all.filter((c) => c.status === "abierta").length;
+  const latest = all.filter((c) => c.status !== "abierta").sort((a, b) => b.id.localeCompare(a.id))[0];
   return <div className="workspace-home">
     <div className="workspace-hero">
       <EditorialPhoto slot="consultoria-inicio" />
@@ -332,9 +337,12 @@ function ConsultantHome({ user, companies }: { user: DemoUser; companies: Compan
     </div>
     <section className="workspace-overview" aria-labelledby="overview-title">
       <div className="workspace-overview-intro">
-        <h3 id="overview-title">Tu cartera</h3>
-        <p>{companies.length === 1 ? "1 empresa" : `${companies.length} empresas`}. Elige una para ver su evolución, su última encuesta y lo que requiere atención.</p>
+        <h3 id="overview-title">Visión operativa</h3>
+        <p>Tu cartera de un vistazo.</p>
       </div>
+      <div className="workspace-overview-kpi"><strong>{companies.length}</strong><span>{companies.length === 1 ? "Empresa en cartera" : "Empresas en cartera"}</span></div>
+      <div className="workspace-overview-kpi"><strong>{lists?.state === "ready" ? open : "…"}</strong><span>{open === 1 ? "Campaña abierta" : "Campañas abiertas"}</span></div>
+      <div className="workspace-overview-kpi"><strong>{latest ? latest.label : lists?.state === "ready" ? "—" : "…"}</strong><span>Última encuesta cerrada</span></div>
       <ul className="workspace-overview-links">
         <li><Link href="/consultoria">Ver la cartera completa <span aria-hidden="true">→</span></Link></li>
       </ul>
