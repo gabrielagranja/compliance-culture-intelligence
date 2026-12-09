@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useState, type ReactNode } from "react";
 import { Link, Redirect, Route, Switch, useLocation, useParams } from "wouter";
 import { Pulse } from "./App";
+import { questionnaire } from "./pulseData";
 import Portal from "./Portal";
 import Review from "./Review";
 import CopilotPanel from "./CopilotPanel";
@@ -436,18 +437,41 @@ type Confirming = "open" | "discard" | "close" | null;
 
 type Notice = { kind: "status" | "alert"; text: string } | null;
 
-function CampaignDetail({ user, company, companyName, settings, reload, message, setMessage }: {
+type Step = "personaliza" | "revisa" | "envia";
+
+const editorSteps: { id: Step; title: string; text: string }[] = [
+  { id: "personaliza", title: "Personaliza", text: "Todos los textos de la encuesta" },
+  { id: "revisa", title: "Revisa", text: "Comprueba lo que verá la plantilla" },
+  { id: "envia", title: "Envía", text: "Enlace, QR o correo" },
+];
+
+// A rewritten text equal to the official one is stored as "official" (null), so a later change of the
+// official wording still reaches campaigns that never changed it.
+const rewritten = (value: string, official: string) => (value.trim() === official.trim() || !value.trim() ? null : value.trim());
+
+function CampaignDetail({ user, company, companyName, settings, reload, message, setMessage, step, setStep }: {
   user: string; company: string; companyName: string; settings: CampaignSettings; reload: () => void;
-  message: Notice; setMessage: (notice: Notice) => void;
+  message: Notice; setMessage: (notice: Notice) => void; step: Step; setStep: (step: Step) => void;
 }) {
   const [, navigate] = useLocation();
+  const officialIntro = questionnaire.introduction;
+  const officialOpen = questionnaire.openQuestion.text;
   const [label, setLabel] = useState(settings.label);
   const [welcome, setWelcome] = useState(settings.welcome);
   const [closesOn, setClosesOn] = useState(settings.closes_on ?? "");
+  const [introduction, setIntroduction] = useState(settings.introduction ?? officialIntro);
+  const [openQuestion, setOpenQuestion] = useState(settings.open_question ?? officialOpen);
+  const [thanks, setThanks] = useState(settings.thanks ?? "");
   const [confirming, setConfirming] = useState<Confirming>(null);
   const [busy, setBusy] = useState(false);
   const draft = settings.status === "borrador";
-  const dirty = label !== settings.label || welcome !== settings.welcome || closesOn !== (settings.closes_on ?? "");
+  const texts = {
+    introduction: rewritten(introduction, officialIntro),
+    open_question: rewritten(openQuestion, officialOpen),
+    thanks: thanks.trim() || null,
+  };
+  const changedTexts = (Object.keys(texts) as (keyof typeof texts)[]).filter((k) => texts[k] !== (settings[k] ?? null));
+  const dirty = draft && (label !== settings.label || welcome !== settings.welcome || closesOn !== (settings.closes_on ?? "") || changedTexts.length > 0);
   const run = async (action: () => Promise<unknown>, after: () => void, done?: string) => {
     setBusy(true);
     setMessage(null);
@@ -462,122 +486,168 @@ function CampaignDetail({ user, company, companyName, settings, reload, message,
       setBusy(false);
     }
   };
-  const save = () => {
-    const body: { label?: string; welcome?: string; closes_on?: string } = {};
+  const save = (next?: Step) => {
+    const body: Parameters<typeof api.personaliseCampaign>[3] = {};
     if (label !== settings.label) body.label = label;
     if (welcome !== settings.welcome) body.welcome = welcome;
     if (closesOn !== (settings.closes_on ?? "")) body.closes_on = closesOn;
-    void run(() => api.personaliseCampaign(user, company, settings.id, body), reload, "Cambios guardados.");
+    for (const key of changedTexts) body[key] = texts[key] ?? "";
+    void run(() => api.personaliseCampaign(user, company, settings.id, body), () => { reload(); if (next) setStep(next); }, "Cambios guardados.");
   };
-  const steps = [
-    { id: "borrador", title: "Personaliza", text: "Nombre, bienvenida y fecha prevista de cierre" },
-    { id: "revisar", title: "Revisa la vista previa", text: "Lo que verá la plantilla" },
-    { id: "abierta", title: "Envía a la plantilla", text: "Enlace y código QR" },
-    { id: "cerrada", title: "Cierra y analiza", text: "Los resultados se calculan al cerrar" },
-  ];
-  const reached = draft ? 1 : settings.status === "abierta" ? 2 : 3;
+  // While a draft, the preview follows what is being typed; afterwards, what the staff really sees.
+  const shown = draft
+    ? { label, welcome, closes_on: closesOn || null, ...texts }
+    : { label: settings.label, welcome: settings.welcome, closes_on: settings.closes_on, introduction: settings.introduction, open_question: settings.open_question, thanks: settings.thanks };
+  const active = editorSteps.findIndex((s) => s.id === step);
   const url = settings.link_code ? surveyUrl(settings.link_code) : "";
+  const summary = <dl className="campaign-data">
+    <div><dt>Nombre</dt><dd>{shown.label}</dd></div>
+    <div><dt>Mensaje de bienvenida</dt><dd>{shown.welcome || "Sin mensaje"}</dd></div>
+    <div><dt>Introducción</dt><dd>{shown.introduction ? "Personalizada" : "Texto oficial"}</dd></div>
+    <div><dt>Pregunta abierta</dt><dd>{shown.open_question ?? officialOpen}</dd></div>
+    <div><dt>Mensaje final</dt><dd>{shown.thanks || "Sin mensaje"}</dd></div>
+    <div><dt>Fecha prevista de cierre</dt><dd>{shown.closes_on ? longDate(shown.closes_on) : "Sin fecha"}</dd></div>
+  </dl>;
+  const fixed = <p className="ws-note">
+    No se editan las 12 preguntas del Pulse {settings.questionnaire_version} ni su escala, para que las campañas sean comparables,
+    ni los avisos de anonimato y del canal ético, que protegen a la plantilla.
+  </p>;
   return <>
     <section className="workspace-card" aria-labelledby="campaign-title">
       <div className="campaign-head">
         <h3 id="campaign-title">{settings.label}</h3>
         <span className="ws-status">{campaignStatus[settings.status] ?? settings.status}</span>
       </div>
-      <ol className="campaign-steps">
-        {steps.map((step, i) => <li key={step.id} aria-current={i === reached ? "step" : undefined} className={i < reached ? "done" : i === reached ? "current" : undefined}>
-          <strong>{step.title}</strong><span>{step.text}</span>
-        </li>)}
-      </ol>
       <p><Link href={`/consultoria/${company}/campanas`}><span aria-hidden="true">←</span> Volver a las campañas</Link></p>
     </section>
     {message && <p role={message.kind} className={message.kind === "alert" ? "ws-alert" : "ws-success"}>{message.text}</p>}
-    <div className="campaign-layout">
-      <section className="workspace-card" aria-labelledby="campaign-setup-title">
-        <h3 id="campaign-setup-title">{draft ? "Personalización" : "Datos de la campaña"}</h3>
-        {draft ? <form className="ws-form" onSubmit={(e) => { e.preventDefault(); save(); }}>
-          <label htmlFor="campaign-name">Nombre de la campaña</label>
-          <input id="campaign-name" value={label} onChange={(e) => setLabel(e.target.value)} required minLength={3} maxLength={60} />
-          <label htmlFor="campaign-welcome">Mensaje de bienvenida para la plantilla (opcional)</label>
-          <textarea id="campaign-welcome" value={welcome} onChange={(e) => setWelcome(e.target.value)} maxLength={600} rows={4} aria-describedby="campaign-welcome-help" />
-          <p id="campaign-welcome-help" className="ws-note">{welcome.length} de 600 caracteres. Aparece al inicio de la encuesta. No incluyas nombres ni datos personales.</p>
-          <label htmlFor="campaign-closes">Fecha prevista de cierre (opcional)</label>
-          <input id="campaign-closes" type="date" value={closesOn} onChange={(e) => setClosesOn(e.target.value)} aria-describedby="campaign-closes-help" />
-          <p id="campaign-closes-help" className="ws-note">Se muestra a la plantilla como referencia; la campaña se cierra cuando tú lo decidas.</p>
-          <button type="submit" className="ws-button" disabled={!dirty || busy}>Guardar cambios</button>
-        </form> : <dl className="campaign-data">
-          <div><dt>Mensaje de bienvenida</dt><dd>{settings.welcome || "Sin mensaje"}</dd></div>
-          <div><dt>Fecha prevista de cierre</dt><dd>{settings.closes_on ? longDate(settings.closes_on) : "Sin fecha"}</dd></div>
-        </dl>}
-        <p className="ws-note">
-          Las 12 preguntas son las del Pulse {settings.questionnaire_version} y no se editan: así las campañas son comparables entre
-          sí y con la evolución de la empresa.
-        </p>
-      </section>
-      <section className="workspace-card" aria-labelledby="campaign-send-title">
-        <h3 id="campaign-send-title">{draft ? "Enviar a la plantilla" : settings.status === "abierta" ? "Enlace para la plantilla" : "Campaña cerrada"}</h3>
-        {draft && <>
-          <p>Al abrirla se crea un enlace y un código QR para que la plantilla de {companyName} responda de forma anónima. Desde ese momento la campaña ya no se puede modificar.</p>
-          {dirty && <p className="ws-note">Guarda los cambios antes de abrirla.</p>}
-          {confirming === "open" ? <div className="campaign-confirm" role="group" aria-label="Confirmar apertura">
-            <p><strong>¿Abrir «{settings.label}» y generar el enlace?</strong> Ya no podrás cambiar el nombre, la bienvenida ni la fecha.</p>
-            <button type="button" className="ws-button" disabled={busy} onClick={() => run(() => api.openCampaign(user, company, settings.id), reload, "Campaña abierta: ya puedes compartir el enlace o el QR.")}>Sí, abrir y generar el enlace</button>
-            <button type="button" className="ws-button ws-button-secondary" onClick={() => setConfirming(null)}>Cancelar</button>
-          </div> : <button type="button" className="ws-button" disabled={dirty || busy} onClick={() => setConfirming("open")}>Abrir campaña y generar enlace</button>}
-          {confirming === "discard" ? <div className="campaign-confirm" role="group" aria-label="Confirmar descarte">
-            <p><strong>¿Descartar este borrador?</strong> Se borra la campaña y su personalización.</p>
-            <button type="button" className="ws-button" disabled={busy} onClick={() => run(() => api.discardCampaign(user, company, settings.id), () => navigate(`/consultoria/${company}/campanas`))}>Sí, descartar</button>
-            <button type="button" className="ws-button ws-button-secondary" onClick={() => setConfirming(null)}>Cancelar</button>
-          </div> : <button type="button" className="ws-link-button" onClick={() => setConfirming("discard")}>Descartar borrador</button>}
-        </>}
-        {settings.status === "abierta" && url && <>
-          <label htmlFor="campaign-url">Enlace de la encuesta</label>
-          <div className="campaign-url">
-            <input id="campaign-url" readOnly value={url} onFocus={(e) => e.currentTarget.select()} />
-            <button type="button" className="ws-button" onClick={() => navigator.clipboard?.writeText(url).then(
-              () => setMessage({ kind: "status", text: "Enlace copiado." }),
-              () => setMessage({ kind: "alert", text: "No se ha podido copiar: selecciónalo y cópialo a mano." }),
-            )}>Copiar enlace</button>
+    <div className="campaign-editor">
+      <div className="campaign-editor-main">
+        <nav aria-label="Pasos de la campaña">
+          <ol className="campaign-steps">
+            {editorSteps.map((s, i) => <li key={s.id} className={s.id === step ? "current" : i < active || (!draft && s.id !== "envia") ? "done" : undefined}>
+              <button type="button" aria-current={s.id === step ? "step" : undefined} onClick={() => setStep(s.id)}>
+                <strong>{s.title}</strong><span>{s.text}</span>
+              </button>
+            </li>)}
+          </ol>
+        </nav>
+        {step === "personaliza" && <section className="workspace-card" aria-labelledby="campaign-setup-title">
+          <h3 id="campaign-setup-title">{draft ? "Personaliza la encuesta" : "Textos de la campaña"}</h3>
+          {draft ? <form className="ws-form" onSubmit={(e) => { e.preventDefault(); save(); }}>
+            <label htmlFor="campaign-name">Nombre de la campaña</label>
+            <input id="campaign-name" value={label} onChange={(e) => setLabel(e.target.value)} required minLength={3} maxLength={60} />
+            <label htmlFor="campaign-welcome">Mensaje de bienvenida para la plantilla (opcional)</label>
+            <textarea id="campaign-welcome" value={welcome} onChange={(e) => setWelcome(e.target.value)} maxLength={600} rows={3} aria-describedby="campaign-welcome-help" />
+            <p id="campaign-welcome-help" className="ws-note">{welcome.length} de 600 caracteres. Aparece al inicio de la encuesta. No incluyas nombres ni datos personales.</p>
+            <label htmlFor="campaign-intro">Introducción</label>
+            <textarea id="campaign-intro" value={introduction} onChange={(e) => setIntroduction(e.target.value)} maxLength={600} rows={4} aria-describedby="campaign-intro-help" />
+            <p id="campaign-intro-help" className="ws-note">
+              {introduction.length} de 600 caracteres. {texts.introduction ? "Personalizada." : "Texto oficial."}{" "}
+              {texts.introduction && <button type="button" className="ws-link-button" onClick={() => setIntroduction(officialIntro)}>Restablecer el texto oficial</button>}
+            </p>
+            <label htmlFor="campaign-open-question">Pregunta abierta (opcional para la plantilla)</label>
+            <input id="campaign-open-question" value={openQuestion} onChange={(e) => setOpenQuestion(e.target.value)} maxLength={200} aria-describedby="campaign-open-help" />
+            <p id="campaign-open-help" className="ws-note">
+              {texts.open_question ? "Personalizada." : "Texto oficial."}{" "}
+              {texts.open_question && <button type="button" className="ws-link-button" onClick={() => setOpenQuestion(officialOpen)}>Restablecer el texto oficial</button>}{" "}
+              No cuenta en los indicadores; el aviso del canal ético la acompaña siempre.
+            </p>
+            <label htmlFor="campaign-thanks">Mensaje final, tras enviar (opcional)</label>
+            <textarea id="campaign-thanks" value={thanks} onChange={(e) => setThanks(e.target.value)} maxLength={300} rows={2} aria-describedby="campaign-thanks-help" />
+            <p id="campaign-thanks-help" className="ws-note">{thanks.length} de 300 caracteres. Se muestra junto a la confirmación de que la respuesta es anónima.</p>
+            <label htmlFor="campaign-closes">Fecha prevista de cierre (opcional)</label>
+            <input id="campaign-closes" type="date" value={closesOn} onChange={(e) => setClosesOn(e.target.value)} aria-describedby="campaign-closes-help" />
+            <p id="campaign-closes-help" className="ws-note">Se muestra a la plantilla como referencia; la campaña se cierra cuando tú lo decidas.</p>
+            {fixed}
+            <div className="campaign-actions">
+              <button type="submit" className="ws-button" disabled={!dirty || busy}>Guardar cambios</button>
+              <button type="button" className="ws-button ws-button-secondary" disabled={busy} onClick={() => (dirty ? save("revisa") : setStep("revisa"))}>
+                {dirty ? "Guardar y revisar" : "Continuar: revisar"} <span aria-hidden="true">→</span>
+              </button>
+            </div>
+          </form> : <>{summary}{fixed}</>}
+        </section>}
+        {step === "revisa" && <section className="workspace-card" aria-labelledby="campaign-review-title">
+          <h3 id="campaign-review-title">Revisa lo que verá la plantilla</h3>
+          <p>Recorre la vista previa de la derecha como lo haría una persona de {companyName}: la bienvenida, las 12 preguntas, la pregunta abierta y el mensaje final.</p>
+          {summary}
+          {fixed}
+          {dirty && <p className="ws-alert" role="note">Tienes cambios sin guardar: la plantilla no los verá hasta que los guardes.</p>}
+          <div className="campaign-actions">
+            {draft && <button type="button" className="ws-button ws-button-secondary" onClick={() => setStep("personaliza")}><span aria-hidden="true">←</span> Seguir personalizando</button>}
+            {dirty
+              ? <button type="button" className="ws-button" disabled={busy} onClick={() => save("envia")}>Guardar y continuar <span aria-hidden="true">→</span></button>
+              : <button type="button" className="ws-button" onClick={() => setStep("envia")}>Continuar: enviar <span aria-hidden="true">→</span></button>}
           </div>
-          <p><a className="ws-button ws-button-secondary" href={invitationMail(settings, companyName, url)}>Preparar correo con el enlace</a></p>
-          <CampaignQr url={url} label={settings.label} />
-          <p className="ws-note">
-            Compártelo con la plantilla de {companyName} por sus canales internos. Es el mismo para todas las personas: no
-            identifica a nadie y no pide iniciar sesión. El correo se prepara en tu propio programa de correo: eliges tú los
-            destinatarios y la plataforma no guarda ninguna dirección.
-          </p>
-          <p className="ws-note"><strong>Demostración:</strong> cualquiera con el enlace puede responder, también más de una vez. Antes de un uso real hacen falta códigos de un solo uso.</p>
-          {confirming === "close" ? <div className="campaign-confirm" role="group" aria-label="Confirmar cierre">
-            <p><strong>¿Cerrar la campaña?</strong> El enlace dejará de funcionar y se calcularán los resultados.</p>
-            <button type="button" className="ws-button" disabled={busy} onClick={() => run(() => apiPost(`/companies/${encodeURIComponent(company)}/campaigns/${encodeURIComponent(settings.id)}/close`, user), reload, "Campaña cerrada.")}>Sí, cerrar</button>
-            <button type="button" className="ws-button ws-button-secondary" onClick={() => setConfirming(null)}>Cancelar</button>
-          </div> : <button type="button" className="ws-button ws-button-secondary" onClick={() => setConfirming("close")}>Cerrar la campaña</button>}
-        </>}
-        {settings.status === "abierta" && !url && <>
-          <p>Esta campaña se abrió antes de que existieran los enlaces. Genera su enlace y su QR para compartirlos con la plantilla de {companyName}; la campaña y sus respuestas no cambian.</p>
-          <button type="button" className="ws-button" disabled={busy} onClick={() => run(() => api.campaignLink(user, company, settings.id), reload, "Enlace generado: ya puedes compartirlo o descargar el QR.")}>Generar enlace y QR</button>
-        </>}
-        {settings.status === "cerrada" && <>
-          <p>El enlace ya no admite respuestas.</p>
-          <Link className="ws-button" href={`/consultoria/${company}/${settings.id}`}>Ver el análisis <span aria-hidden="true">→</span></Link>
-        </>}
-      </section>
-    </div>
-    <section className="workspace-card pulse-preview" aria-labelledby="campaign-preview-title">
-      <h3 id="campaign-preview-title">Vista previa · lo que verá la plantilla</h3>
-      <p className="ws-note">Con los cambios guardados. Desde aquí no se envía ninguna respuesta.</p>
-      <div role="region" aria-label="Cuestionario en vista previa">
-        <Pulse key={`${settings.label}|${settings.welcome}|${settings.closes_on}`} preview={{ company: companyName, campaign: settings.label, welcome: settings.welcome, closes_on: settings.closes_on }} />
+        </section>}
+        {step === "envia" && <section className="workspace-card" aria-labelledby="campaign-send-title">
+          <h3 id="campaign-send-title">{draft ? "Enviar a la plantilla" : settings.status === "abierta" ? "Enlace para la plantilla" : "Campaña cerrada"}</h3>
+          {draft && <>
+            <p>Al abrirla se crea un enlace y un código QR para que la plantilla de {companyName} responda de forma anónima. Desde ese momento la campaña ya no se puede modificar.</p>
+            {dirty && <p className="ws-note">Guarda los cambios antes de abrirla.</p>}
+            {confirming === "open" ? <div className="campaign-confirm" role="group" aria-label="Confirmar apertura">
+              <p><strong>¿Abrir «{settings.label}» y generar el enlace?</strong> Ya no podrás cambiar ningún texto ni la fecha.</p>
+              <button type="button" className="ws-button" disabled={busy} onClick={() => run(() => api.openCampaign(user, company, settings.id), reload, "Campaña abierta: ya puedes compartir el enlace o el QR.")}>Sí, abrir y generar el enlace</button>
+              <button type="button" className="ws-button ws-button-secondary" onClick={() => setConfirming(null)}>Cancelar</button>
+            </div> : <button type="button" className="ws-button" disabled={dirty || busy} onClick={() => setConfirming("open")}>Abrir campaña y generar enlace</button>}
+            {confirming === "discard" ? <div className="campaign-confirm" role="group" aria-label="Confirmar descarte">
+              <p><strong>¿Descartar este borrador?</strong> Se borra la campaña y su personalización.</p>
+              <button type="button" className="ws-button" disabled={busy} onClick={() => run(() => api.discardCampaign(user, company, settings.id), () => navigate(`/consultoria/${company}/campanas`))}>Sí, descartar</button>
+              <button type="button" className="ws-button ws-button-secondary" onClick={() => setConfirming(null)}>Cancelar</button>
+            </div> : <button type="button" className="ws-link-button" onClick={() => setConfirming("discard")}>Descartar borrador</button>}
+          </>}
+          {settings.status === "abierta" && url && <>
+            <label htmlFor="campaign-url">Enlace de la encuesta</label>
+            <div className="campaign-url">
+              <input id="campaign-url" readOnly value={url} onFocus={(e) => e.currentTarget.select()} />
+              <button type="button" className="ws-button" onClick={() => navigator.clipboard?.writeText(url).then(
+                () => setMessage({ kind: "status", text: "Enlace copiado." }),
+                () => setMessage({ kind: "alert", text: "No se ha podido copiar: selecciónalo y cópialo a mano." }),
+              )}>Copiar enlace</button>
+            </div>
+            <p><a className="ws-button ws-button-secondary" href={invitationMail(settings, companyName, url)}>Preparar correo con el enlace</a></p>
+            <CampaignQr url={url} label={settings.label} />
+            <p className="ws-note">
+              Compártelo con la plantilla de {companyName} por sus canales internos. Es el mismo para todas las personas: no
+              identifica a nadie y no pide iniciar sesión. El correo se prepara en tu propio programa de correo: eliges tú los
+              destinatarios y la plataforma no guarda ninguna dirección.
+            </p>
+            <p className="ws-note"><strong>Demostración:</strong> cualquiera con el enlace puede responder, también más de una vez. Antes de un uso real hacen falta códigos de un solo uso.</p>
+            {confirming === "close" ? <div className="campaign-confirm" role="group" aria-label="Confirmar cierre">
+              <p><strong>¿Cerrar la campaña?</strong> El enlace dejará de funcionar y se calcularán los resultados.</p>
+              <button type="button" className="ws-button" disabled={busy} onClick={() => run(() => apiPost(`/companies/${encodeURIComponent(company)}/campaigns/${encodeURIComponent(settings.id)}/close`, user), reload, "Campaña cerrada.")}>Sí, cerrar</button>
+              <button type="button" className="ws-button ws-button-secondary" onClick={() => setConfirming(null)}>Cancelar</button>
+            </div> : <button type="button" className="ws-button ws-button-secondary" onClick={() => setConfirming("close")}>Cerrar la campaña</button>}
+          </>}
+          {settings.status === "abierta" && !url && <>
+            <p>Esta campaña se abrió antes de que existieran los enlaces. Genera su enlace y su QR para compartirlos con la plantilla de {companyName}; la campaña y sus respuestas no cambian.</p>
+            <button type="button" className="ws-button" disabled={busy} onClick={() => run(() => api.campaignLink(user, company, settings.id), reload, "Enlace generado: ya puedes compartirlo o descargar el QR.")}>Generar enlace y QR</button>
+          </>}
+          {settings.status === "cerrada" && <>
+            <p>El enlace ya no admite respuestas.</p>
+            <Link className="ws-button" href={`/consultoria/${company}/${settings.id}`}>Ver el análisis <span aria-hidden="true">→</span></Link>
+          </>}
+        </section>}
       </div>
-    </section>
+      <aside className="workspace-card pulse-preview campaign-editor-preview" aria-labelledby="campaign-preview-title">
+        <h3 id="campaign-preview-title">Vista previa · lo que verá la plantilla</h3>
+        <p className="ws-note">{draft ? "Se actualiza mientras escribes; la plantilla solo verá lo guardado." : "Lo que ve la plantilla."} Desde aquí no se envía ninguna respuesta.</p>
+        <div role="region" aria-label="Cuestionario en vista previa">
+          <Pulse preview={{ company: companyName, campaign: shown.label, welcome: shown.welcome, closes_on: shown.closes_on, introduction: shown.introduction, open_question: shown.open_question, thanks: shown.thanks }} />
+        </div>
+      </aside>
+    </div>
   </>;
 }
 
-// One campaign: its personalisation and preview while a draft, its link and QR while open.
+// One campaign: personalise, review and send while a draft; its link and QR while open.
 function CampaignPage({ user }: { user: DemoUser }) {
   const { company = "", campaign = "" } = useParams<{ company: string; campaign: string }>();
   const [reload, setReload] = useState(0);
-  // Kept here: the detail remounts with the saved values, and the confirmation must survive it.
+  // Kept here: the detail remounts with the saved values, and the confirmation and the step must survive it.
   const [message, setMessage] = useState<Notice>(null);
+  const [step, setStep] = useState<Step | null>(null);
   const data = useLoad(
     user.role === "consultor"
       ? () => Promise.all([api.campaignSettings(user.id, company, campaign), api.companies(user.id)])
@@ -589,7 +659,7 @@ function CampaignPage({ user }: { user: DemoUser }) {
     <AnalysisHeader title="Campaña Pulse" context="company" />
     <Status load={data}>{([settings, companies]: [CampaignSettings, Company[]]) => (
       <CampaignDetail
-        key={`${settings.id}|${settings.status}|${settings.label}|${settings.welcome}|${settings.closes_on}`}
+        key={JSON.stringify(settings)}
         user={user.id}
         company={company}
         companyName={(companies.find((c) => c.id === company)?.name ?? company).replace(/ \(ficticia.*\)$/, "")}
@@ -597,6 +667,9 @@ function CampaignPage({ user }: { user: DemoUser }) {
         reload={() => setReload((value) => value + 1)}
         message={message}
         setMessage={setMessage}
+        // A draft starts on personalising; an open or closed campaign, on sending.
+        step={settings.status !== "borrador" && step !== "personaliza" && step !== "revisa" ? "envia" : step ?? "personaliza"}
+        setStep={setStep}
       />
     )}</Status>
   </div>;

@@ -8,6 +8,7 @@ import App from "./App";
 import results from "./fixtures/campaign-results.json";
 import { signIn } from "./testAuth";
 import { campaignName } from "./workspaceContext";
+import { questionnaire } from "./pulseData";
 
 const users = [
   { id: "consultora", label: "Consultora de prueba", role: "consultor" },
@@ -102,20 +103,35 @@ test("la consultora prepara la campaña en borrador, la personaliza, la previsua
   await user.click(screen.getByRole("button", { name: "Preparar campaña" }));
   expect(await screen.findByRole("heading", { level: 3, name: "Marzo" })).toBeTruthy();
   expect(location.hash).toBe("#/consultoria/empresa-fixture/campanas/2027-03");
-  // The draft cannot be sent with unsaved changes; the questionnaire is not editable.
+  // Steps on the left, starting on personalising; the live preview on the right.
+  const steps = screen.getByRole("navigation", { name: "Pasos de la campaña" });
+  expect(within(steps).getByRole("button", { name: /Personaliza/ }).getAttribute("aria-current")).toBe("step");
   await user.clear(screen.getByLabelText("Nombre de la campaña"));
   await user.type(screen.getByLabelText("Nombre de la campaña"), "Marzo de 2027");
   await user.type(screen.getByLabelText("Mensaje de bienvenida para la plantilla (opcional)"), "Gracias por participar.");
+  const intro = screen.getByLabelText("Introducción") as HTMLTextAreaElement;
+  expect(intro.value).toBe(questionnaire.introduction);
+  await user.clear(intro);
+  await user.click(intro);
+  await user.paste("Cinco minutos para mejorar juntos.");
+  // The preview follows what is typed, before saving.
+  const preview = screen.getByRole("region", { name: "Cuestionario en vista previa" });
+  expect(within(preview).getByText("Cinco minutos para mejorar juntos.")).toBeTruthy();
+  expect(within(preview).getByText(/Vista previa para la consultora: sin envío ni almacenamiento/)).toBeTruthy();
+  expect(screen.getByText(/No se editan las 12 preguntas del Pulse pulse-v2/)).toBeTruthy();
+  // The draft cannot be sent with unsaved changes.
+  await user.click(within(steps).getByRole("button", { name: /Envía/ }));
   expect((screen.getByRole("button", { name: "Abrir campaña y generar enlace" }) as HTMLButtonElement).disabled).toBe(true);
-  expect(screen.getByText(/Las 12 preguntas son las del Pulse pulse-v2 y no se editan/)).toBeTruthy();
+  await user.click(within(steps).getByRole("button", { name: /Personaliza/ }));
+  expect((screen.getByLabelText("Introducción") as HTMLTextAreaElement).value).toBe("Cinco minutos para mejorar juntos.");
   await user.click(screen.getByRole("button", { name: "Guardar cambios" }));
   expect(await screen.findByText("Cambios guardados.")).toBeTruthy();
-  expect(sent.find((s) => s.method === "PUT")?.body).toEqual({ label: "Marzo de 2027", welcome: "Gracias por participar." });
-  // The preview shows the saved personalisation and sends nothing.
-  const preview = screen.getByRole("region", { name: "Cuestionario en vista previa" });
-  expect(within(preview).getByText("Gracias por participar.")).toBeTruthy();
-  expect(within(preview).getByText(/Vista previa para la consultora: sin envío ni almacenamiento/)).toBeTruthy();
-  // Opening asks for confirmation, then shows the link and its QR.
+  expect(sent.find((s) => s.method === "PUT")?.body).toEqual({ label: "Marzo de 2027", welcome: "Gracias por participar.", introduction: "Cinco minutos para mejorar juntos." });
+  expect(within(screen.getByRole("region", { name: "Cuestionario en vista previa" })).getByText("Gracias por participar.")).toBeTruthy();
+  // Review, then send: opening asks for confirmation, then shows the link and its QR.
+  await user.click(screen.getByRole("button", { name: /Continuar: revisar/ }));
+  expect(await screen.findByRole("heading", { level: 3, name: "Revisa lo que verá la plantilla" })).toBeTruthy();
+  await user.click(screen.getByRole("button", { name: /Continuar: enviar/ }));
   await user.click(screen.getByRole("button", { name: "Abrir campaña y generar enlace" }));
   expect(sent.some((s) => s.url.endsWith("/open"))).toBe(false);
   await user.click(screen.getByRole("button", { name: "Sí, abrir y generar el enlace" }));
@@ -132,7 +148,7 @@ test("la consultora prepara la campaña en borrador, la personaliza, la previsua
   expect(screen.getByText(/cualquiera con el enlace puede responder, también más de una vez/)).toBeTruthy();
   expect(screen.queryByLabelText("Nombre de la campaña")).toBeNull();
   expect(sent.some((s) => s.url.startsWith("/api/v1/pulse"))).toBe(false);
-});
+}, 20000);
 
 test("una campaña abierta sin enlace lo genera a petición, también desde la antigua URL de vista previa", async () => {
   const sent = campaignServer({ status: "abierta", label: "Diciembre de 2026" });
@@ -152,7 +168,7 @@ test("una campaña abierta sin enlace lo genera a petición, también desde la a
 });
 
 test("el enlace anónimo abre solo el Pulse de su campaña y responde sin ninguna identidad", async () => {
-  const pulse = { company: { name: "Empresa de prueba" }, campaign: { id: "2027-03", label: "Marzo de 2027" }, welcome: "Gracias por participar.", closes_on: "2099-03-31", questionnaire_version: "pulse-v2", areas: [{ id: "a", label: "Área A" }], notice: "Respuesta anónima." };
+  const pulse = { company: { name: "Empresa de prueba" }, campaign: { id: "2027-03", label: "Marzo de 2027" }, welcome: "Gracias por participar.", closes_on: "2099-03-31", introduction: "Cinco minutos para mejorar juntos.", questionnaire_version: "pulse-v2", areas: [{ id: "a", label: "Área A" }], notice: "Respuesta anónima." };
   const sent: { url: string; user: string | null; body: unknown }[] = [];
   vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
     const user = (init?.headers as Record<string, string> | undefined)?.["X-Demo-User"] ?? null;
@@ -164,6 +180,9 @@ test("el enlace anónimo abre solo el Pulse de su campaña y responde sin ningun
   render(<App />);
   expect(await screen.findByText("Gracias por participar.")).toBeTruthy();
   expect(screen.getByText(/Puedes responder hasta el 31 de marzo de 2099/)).toBeTruthy();
+  // The staff sees the introduction the consultancy wrote, not the official one.
+  expect(screen.getByText("Cinco minutos para mejorar juntos.")).toBeTruthy();
+  expect(screen.queryByText(questionnaire.introduction)).toBeNull();
   expect(screen.queryByRole("navigation")).toBeNull();
   expect(screen.queryByText(/Solo prueba local/)).toBeNull();
   expect(sent.every((s) => s.user === null)).toBe(true);

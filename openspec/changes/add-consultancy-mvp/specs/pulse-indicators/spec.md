@@ -27,11 +27,15 @@ El sistema SHALL aceptar respuestas con un área de una lista conocida, las vari
 ## ADDED Requirements
 
 ### Requirement: Preparación de la campaña en borrador
-El sistema SHALL permitir que una consultora de la cartera prepare cada campaña como borrador antes de abrirla, y SHALL limitar la personalización a lo que no cambia la metodología: nombre, mensaje de bienvenida y fecha prevista de cierre. El cuestionario SHALL ser la versión oficial, igual en todas las campañas, para que sean comparables.
+El sistema SHALL permitir que una consultora de la cartera prepare cada campaña como borrador antes de abrirla, y SHALL permitir editar todos los textos que no cambian la metodología: nombre, bienvenida, introducción, enunciado de la pregunta abierta, mensaje final y fecha prevista de cierre. Las 12 preguntas, su escala y los avisos de anonimato y del canal ético SHALL mantenerse fijos.
 
 #### Scenario: Borrador personalizado
 - **WHEN** la consultora prepara y personaliza una campaña en borrador
 - **THEN** nadie puede responderla, no se analiza, la empresa cliente no la ve y las preguntas no se pueden modificar
+
+#### Scenario: Texto oficial restablecido
+- **WHEN** la consultora deja vacío un texto editable o vuelve a escribir el oficial
+- **THEN** la campaña usa el texto oficial del cuestionario
 
 #### Scenario: Apertura del borrador
 - **WHEN** la consultora abre el borrador
