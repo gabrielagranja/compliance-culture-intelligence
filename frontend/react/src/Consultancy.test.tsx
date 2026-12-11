@@ -12,6 +12,8 @@ import { questionnaire } from "./pulseData";
 
 const users = [
   { id: "consultora", label: "Consultora de prueba", role: "consultor" },
+  { id: "corporativo-otra", label: "Contacto de otra empresa", role: "corporativo" },
+  // The API still lists employees (the public Pulse practice uses one); the access screen must not.
   { id: "empleado", label: "Persona empleada de prueba", role: "empleado" },
 ];
 const routes: Record<string, (user: string | null) => [number, unknown]> = {
@@ -273,8 +275,8 @@ test("la consultora navega de su cartera a los resultados de una campaña servid
 test("una identidad sin acceso no ve datos y la denegación del servidor se muestra", async () => {
   const user = userEvent.setup();
   render(<App />);
-  await signIn(user, "empleado");
-  expect(await screen.findByRole("heading", { level: 2, name: "Tu voz importa." })).toBeTruthy();
+  await signIn(user, "corporativo-otra");
+  expect(await screen.findByText("Esta identidad no tiene empresas disponibles.")).toBeTruthy();
   location.hash = "#/consultoria/empresa-fixture/2026-01";
   expect((await screen.findByRole("alert")).textContent).toContain("no pertenece a tu empresa");
   expect(screen.queryByText(/Fortaleza/)).toBeNull();
@@ -286,9 +288,10 @@ test("al cambiar de identidad se retiran los datos de la cartera anterior", asyn
   await signIn(user, "consultora");
   expect((await screen.findAllByText("Empresa de prueba")).length).toBeGreaterThan(0);
   await user.click(document.querySelector<HTMLButtonElement>(".workspace-user-button")!);
-  await user.selectOptions(screen.getByLabelText("Identidad de demostración"), "empleado");
+  await user.selectOptions(screen.getByLabelText("Identidad de demostración"), "corporativo-otra");
   expect(screen.queryAllByText("Empresa de prueba")).toHaveLength(0);
-  expect(await screen.findByRole("heading", { level: 2, name: "Tu voz importa." })).toBeTruthy();
+  await vi.waitFor(() => expect(calls.some((c) => c.url === "/api/v1/companies" && c.user === "corporativo-otra")).toBe(true));
+  expect(screen.queryAllByText("Empresa de prueba")).toHaveLength(0);
 });
 
 test("si la API no responde se indica cómo arrancarla", async () => {
@@ -392,8 +395,9 @@ test("el acceso exige elegir una identidad y explica qué permite cada rol", asy
   await user.click(screen.getByRole("button", { name: /Acceder/ }));
   expect((await screen.findByRole("alert")).textContent).toBe("Selecciona una identidad para continuar.");
   expect(screen.getByLabelText("Identidad de demostración").getAttribute("aria-invalid")).toBe("true");
-  await user.selectOptions(screen.getByLabelText("Identidad de demostración"), "empleado");
-  expect(screen.getByText(/Responder el Pulse de forma anónima/)).toBeTruthy();
+  await user.selectOptions(screen.getByLabelText("Identidad de demostración"), "corporativo-otra");
+  expect(screen.getByText(/Portal de solo lectura/)).toBeTruthy();
+  expect(screen.getByText(/No es un inicio de sesión ni autenticación de producción/)).toBeTruthy();
   expect(calls.some((c) => c.url !== "/api/v1/demo-users")).toBe(false); // nothing loads before signing in
 });
 
@@ -462,15 +466,40 @@ test("los identificadores de campaña se muestran como mes y año", () => {
   expect(campaignName("otra")).toBe("otra");
 });
 
-test("la persona empleada entra directamente al Pulse, sin navegación de consultoría", async () => {
+test("la persona empleada no inicia sesión: el acceso no la ofrece y la remite al enlace o QR de su campaña", async () => {
   location.hash = "#/consultoria/inicio";
+  render(<App />);
+  const select = await screen.findByLabelText("Identidad de demostración");
+  const options = within(select).getAllByRole("option").map((o) => o.getAttribute("value"));
+  expect(options).toEqual(["", "consultora", "corporativo-otra"]);
+  expect(screen.getByText(/entra desde el enlace o el código QR/)).toBeTruthy();
+  expect(calls.some((c) => c.url !== "/api/v1/demo-users")).toBe(false);
+});
+
+test("una identidad de empleado recordada en la pestaña no abre el espacio de trabajo", async () => {
+  sessionStorage.setItem("cci.demo-identity", "empleado");
+  location.hash = "#/consultoria/inicio";
+  render(<App />);
+  expect(await screen.findByRole("heading", { level: 1, name: "Inicia sesión." })).toBeTruthy();
+  expect(calls.some((c) => c.user === "empleado")).toBe(false);
+});
+
+test("la identidad de demo se conserva al recargar la pestaña y se olvida al cerrar sesión", async () => {
   const user = userEvent.setup();
   render(<App />);
-  await signIn(user, "empleado");
-  expect(await screen.findByRole("heading", { level: 2, name: "Tu voz importa." })).toBeTruthy();
-  expect(screen.getByRole("button", { name: /Comenzar cuestionario/ })).toBeTruthy();
-  expect(screen.queryByRole("navigation", { name: /Navegación de consultoría|Navegación del portal/ })).toBeNull();
-  expect(screen.queryByLabelText("Buscar empresas de tu cartera")).toBeNull();
-  expect(screen.queryByRole("button", { name: /Copilot IA/ })).toBeNull();
-  expect(calls.some((c) => c.url.includes("/campaigns") && c.user === "empleado")).toBe(false);
+  await signIn(user, "consultora");
+  expect((await screen.findAllByText("Empresa de prueba")).length).toBeGreaterThan(0);
+  expect(sessionStorage.getItem("cci.demo-identity")).toBe("consultora"); // only the fictitious id: no token, no secret
+  cleanup(); // a reload: the app mounts again in the same tab
+  location.hash = "#/consultoria/empresa-fixture";
+  render(<App />);
+  expect((await screen.findAllByText("Empresa de prueba")).length).toBeGreaterThan(0);
+  expect(screen.queryByRole("heading", { level: 1, name: "Inicia sesión." })).toBeNull();
+  await user.click(screen.getByRole("button", { name: /Cerrar sesión/ }));
+  expect(await screen.findByRole("heading", { name: "Has cerrado sesión." })).toBeTruthy();
+  expect(sessionStorage.getItem("cci.demo-identity")).toBeNull();
+  cleanup();
+  location.hash = "#/consultoria/inicio";
+  render(<App />);
+  expect(await screen.findByRole("heading", { level: 1, name: "Inicia sesión." })).toBeTruthy();
 });

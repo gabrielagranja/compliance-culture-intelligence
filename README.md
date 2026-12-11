@@ -28,13 +28,13 @@ Decisiones abiertas: [gobernanza](docs/governance.md#decisiones-pendientes). Arq
 
 ## Experiencias de usuario
 
-La aplicación se abre en el inicio de sesión del espacio de trabajo. Se elige una identidad ficticia de demostración (no es autenticación) y cada rol ve una experiencia distinta. Los datos y permisos los decide el servidor, no la interfaz.
+La aplicación se abre en el inicio de sesión del espacio de trabajo. Se elige una identidad ficticia de demostración (no es autenticación) y cada rol ve una experiencia distinta. Las personas empleadas no inician sesión: responden desde el enlace o el QR de su campaña. Los datos y permisos los decide el servidor, no la interfaz.
 
 | Experiencia | Identidades de demo | Qué puede hacer |
 | --- | --- | --- |
 | **Consultora** (Ethical Strategists) | Alejandro, responsable (Empresas 1 y 2); una colaboradora (Empresa 1) y un colaborador (Empresa 2) | Inicio con la visión operativa de la cartera; por empresa: resumen, campañas (editor con pasos y vista previa en vivo: personalizar todos los textos de la encuesta y añadir hasta 5 preguntas propias, revisar, abrir y compartir el enlace anónimo copiándolo, con QR o en un correo; cerrar y ver las preguntas propias protegidas), análisis de cada campaña cerrada, evolución, revisión de hallazgos, planes de acción, informes y publicación, vista previa del portal y Copilot. Solo Alejandro aprueba y publica; las colaboradoras proponen |
 | **Empresa cliente** | Usuario corporativo de la Empresa 1 o de la Empresa 2 | «Portal de tu empresa», de solo lectura: lo que Alejandro haya publicado (resultados, conclusiones, recomendaciones y planes) y el informe aprobado; Copilot sobre lo publicado y las políticas |
-| **Persona empleada** | Persona empleada de la Empresa 1 | Pulse de 12 preguntas que responde de forma anónima a la campaña abierta de su empresa, desde su acceso o desde el enlace de la campaña; no ve ningún dato de la empresa |
+| **Persona empleada** | Ninguna: no aparece en el acceso | Pulse de 12 preguntas que responde de forma anónima a la campaña abierta de su empresa desde el enlace o el QR que comparte la consultora; no inicia sesión ni ve ningún dato de la empresa |
 
 Fuera del espacio de trabajo siguen disponibles las páginas públicas: `#/pulse` (Pulse de práctica, sin envío), `#/fuentes` (referencias públicas y modelo) y `#/asistente` (asistente documental).
 
@@ -116,7 +116,7 @@ Abre <http://localhost:5173/> y elige una identidad. Recorrido sugerido como Ale
 
 ### Limitaciones conocidas
 
-- **Sin autenticación real.** La identidad de demostración viaja en la cabecera `X-Demo-User`; no apta para datos reales (H22, ADR 0005).
+- **Sin autenticación real.** La identidad de demostración viaja en la cabecera `X-Demo-User`; no apta para datos reales (H22, pendiente de especificar). La pestaña recuerda la identidad elegida para que recargar no devuelva al acceso; se olvida al cerrar la pestaña o la sesión y no protege nada: quien use esa pestaña actúa con esa identidad. Una pestaña abierta desde otra puede empezar con una copia (al duplicarla o con `window.open` sin `noopener`); desde entonces cada una guarda la suya, así que cerrar sesión en una no la cierra en la copia.
 - **Datos sintéticos.** Las tendencias de la Empresa 1 son un escenario diseñado: demuestran la plataforma, no describen ninguna empresa.
 - **Decisiones del cliente pendientes.** Filtros demográficos desactivados hasta ratificar las variables (REQ-06c); umbrales sin cambios (mínimo de 5 respuestas válidas y alerta de áreas de menos de 10) hasta decidir el definitivo (REQ-08c).
 - **Campañas.** Se editan todos los textos (nombre, bienvenida, introducción, pregunta abierta, mensaje final y fecha prevista de cierre), pero no las 12 preguntas oficiales (v2), iguales en todas para que sean comparables, ni los avisos de anonimato y del canal ético. Se pueden añadir hasta 5 preguntas propias: no cuentan en indicadores, evolución ni hallazgos, sus resultados solo se ven para toda la empresa con 5 o más respuestas válidas y, de las abiertas, solo cuántas personas respondieron (sin textos). Editar las preguntas oficiales está especificado (`add-campaign-questionnaire-editing`) y se implementará después de la demostración. La vista previa usa áreas de ejemplo y no envía nada. El enlace es uno por campaña: cualquiera que lo tenga puede responder, también más de una vez (un uso real necesita códigos de un solo uso). Una campaña abierta antes de que existieran los enlaces los genera a petición de la consultora.

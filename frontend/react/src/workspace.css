@@ -10,9 +10,6 @@
   font-size: 0.9rem;
 }
 /* Employee: the Pulse alone, without the consultancy sidebar. */
-.workspace-employee { grid-template-columns: minmax(0, 1fr); }
-.workspace-employee .workspace-content { grid-column: 1 / -1; }
-.ws-employee-pulse { max-width: 960px; margin: 0 auto; }
 /* Company summary: the next-step links in a responsive grid. */
 .workspace-content nav.workspace-card { display: block; max-width: none; margin: 0; justify-content: initial; }
 .ws-actions .ws-next { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: 0 1.5rem; }

@@ -1,6 +1,6 @@
 # Requisitos del MVP y trazabilidad
 
-**Actualizado:** 9-12-2026 (integración de #47, #48 y #63; REQ-26 y REQ-27) · **Mantiene:** Gabriela Granja
+**Actualizado:** 11-12-2026 (estado de H22) · 9-12-2026 (integración de #47, #48 y #63; REQ-26 y REQ-27) · **Mantiene:** Gabriela Granja
 
 Registro de los requisitos de Ethical Strategists para el MVP del ciclo de consultoría, con su estado, su especificación y su criterio de aceptación. El comportamiento detallado vive en OpenSpec; las decisiones de arquitectura, en `docs/adr/`. Procedencia: [acta del 6-12-2026](../session-notes/2026-12-06-requisitos-mvp-y-decisiones.md).
 
@@ -66,7 +66,7 @@ Registro de los requisitos de Ethical Strategists para el MVP del ciclo de consu
 | H18 | Sin comprobación del hash evaluado | `add-source-integrity-check`; con él se corrige la contradicción del manifiesto de Malasia (muestreo por conveniencia) y se regenera el panel | Hecho: integrado con #48 (7-12-2026); panel regenerado desde una carpeta vacía con valores sin cambios | Sí |
 | H20 | Indicadores públicos sin mínimo de grupo en el código | Decisión pendiente (no hay umbral aprobado para fuentes públicas) | Pendiente | No |
 | H21 | Participación de OSH con 28.204 respuestas junto a indicadores de España y la UE-27 | Corregir el texto en el panel | Pendiente (F3) | Sí |
-| H22 | API sin autenticación | `tenant-access-control`, ADR 0005 (aceptada) | Especificado | Sí |
+| H22 | API sin autenticación | Mitigado solo para la demo: roles y aislamiento comprobados en el servidor e identidad de demostración rotulada como tal (`tenant-access-control`); las personas empleadas no la usan, responden por el enlace o el QR de la campaña. La autenticación real no está especificada: `tenant-access-control` solo exige no presentar la identidad de demo como autenticación, y ADR 0005 elige el stack sin decidir método, sesión, invitaciones ni recuperación de contraseña | Pendiente: especificar (antes figuraba «Especificado») | Sí |
 | H23 | Revisión en navegador real | `add-react-experience` tarea 2.4 | Hecho (7-12-2026), salvo la prueba con lector de pantalla real | Sí |
 | H24 | Recuentos de comentarios bajo el mínimo | `harden-privacy-controls` | Hecho: integrado con #47 (7-12-2026) | Sí |
 | H25 | Vulnerabilidades de herramientas de desarrollo | `docs/development-dependency-review.md` actualizado | Documentado | No |

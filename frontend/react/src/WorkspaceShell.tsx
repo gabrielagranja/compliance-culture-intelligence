@@ -205,20 +205,18 @@ export default function WorkspaceShell({ users, user, companies = [], company, c
     { icon: "portal", label: "Portal de tu empresa", href: scoped("/portal"), match: /\/portal$/ },
     { icon: "copilot", label: "Copilot IA", href: scoped("/copilot"), match: /\/copilot$/ },
   ];
-  // The employee's space is only the Pulse: no consultancy navigation.
-  const employee = user?.role === "empleado";
   return (
-    <div className={`workspace${employee ? " workspace-employee" : ""}`}>
+    <div className="workspace">
       <header className="workspace-topbar">
         <Link href="/consultoria/inicio" className="workspace-logo" aria-label="Ethical Strategists · Inicio">
           <img src={logo} alt="Ethical Strategists" />
         </Link>
         <span className="workspace-product">Compliance Culture Intelligence</span>
-        {user && user.role !== "empleado" && <Search user={user} companies={companies} />}
+        {user && <Search user={user} companies={companies} />}
         {user && <div className="workspace-tools"><Help />{user.role === "consultor" && <Notices company={company} campaigns={campaigns} />}</div>}
         {user && <UserMenu users={users} user={user} onUserChange={onUserChange} onSignOut={signOut} />}
       </header>
-      {!employee && <nav className="workspace-sidebar" aria-label={consultant ? "Navegación de consultoría" : "Navegación del portal"}>
+      <nav className="workspace-sidebar" aria-label={consultant ? "Navegación de consultoría" : "Navegación del portal"}>
         {items.map((item) => (
           <Link key={item.label} href={item.href} aria-current={item.match.test(path) ? "page" : undefined}>
             <Icon name={item.icon} /> {item.label}
@@ -227,9 +225,9 @@ export default function WorkspaceShell({ users, user, companies = [], company, c
         <button type="button" className="workspace-signout" onClick={signOut}>
           <Icon name="salir" /> Cerrar sesión
         </button>
-      </nav>}
-      <div className="workspace-content" ref={content} tabIndex={-1} aria-label={employee ? "Pulse" : consultant ? "Contenido de consultoría" : "Portal de tu empresa"}><h1 className="workspace-sr-only">{employee ? "Pulse de cultura de cumplimiento" : consultant ? "Espacio de consultoría" : "Portal de tu empresa"}</h1>{children}</div>
-      {user && !employee && !/\/portal$|\/copilot$/.test(path) && <>
+      </nav>
+      <div className="workspace-content" ref={content} tabIndex={-1} aria-label={consultant ? "Contenido de consultoría" : "Portal de tu empresa"}><h1 className="workspace-sr-only">{consultant ? "Espacio de consultoría" : "Portal de tu empresa"}</h1>{children}</div>
+      {user && !/\/portal$|\/copilot$/.test(path) && <>
         <button type="button" className={`workspace-copilot-launch${(scrolled || workArea) && !copilotOpen ? " is-compact" : ""}`} aria-expanded={copilotOpen} aria-controls="workspace-copilot" onClick={() => setCopilotOpen((value) => !value)}><span aria-hidden="true" className="workspace-copilot-mark"><img src={dot} alt="" width={275} height={230} /><b>IA</b></span> <span className="workspace-copilot-text">Copilot IA <small>Abrir asistente</small></span></button>
         {copilotOpen && <aside id="workspace-copilot" className="workspace-copilot-drawer" aria-label="Copilot IA">
           <button type="button" className="workspace-copilot-close" onClick={() => setCopilotOpen(false)}>Cerrar panel</button>
