@@ -4,11 +4,11 @@ import EditorialPhoto from "./EditorialPhoto";
 import logo from "../../assets/logos/wordmark-positive.png";
 
 // Demo access screen. It only chooses a fictitious identity: the API has no real authentication yet (H22),
-// so there is no password field and nothing here pretends to be a production sign-in.
-const roles: Record<DemoUser["role"], { name: string; access: string }> = {
+// so there is no password field and nothing here pretends to be a production sign-in. Employees are not
+// offered: they never sign in, they answer the Pulse from their campaign's link or QR.
+const roles: Partial<Record<DemoUser["role"], { name: string; access: string }>> = {
   consultor: { name: "Consultoría", access: "Cartera asignada: campañas, análisis, hallazgos, planes e informes." },
   corporativo: { name: "Empresa cliente", access: "Portal de solo lectura con lo publicado para su empresa." },
-  empleado: { name: "Persona empleada", access: "Responder el Pulse de forma anónima. Sin acceso a resultados." },
 };
 
 export default function Login({ users, onSignIn }: { users: DemoUser[]; onSignIn: (id: string) => void }) {
@@ -17,6 +17,7 @@ export default function Login({ users, onSignIn }: { users: DemoUser[]; onSignIn
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => heading.current?.focus(), []);
   const chosen = users.find((u) => u.id === choice);
+  const role = chosen && roles[chosen.role];
   const submit = (event: FormEvent) => {
     event.preventDefault();
     if (!chosen) return setError("Selecciona una identidad para continuar.");
@@ -43,13 +44,14 @@ export default function Login({ users, onSignIn }: { users: DemoUser[]; onSignIn
           </select>
           {error && <p id="login-error" className="workspace-login-error" role="alert">{error}</p>}
           <p id="login-role" className="workspace-login-role" aria-live="polite">
-            {chosen ? <><strong>{roles[chosen.role].name}.</strong> {roles[chosen.role].access}</> : "Cada identidad ve solo lo que su rol y su empresa permiten. Los permisos se comprueban en el servidor."}
+            {role ? <><strong>{role.name}.</strong> {role.access}</> : "Cada identidad ve solo lo que su rol y su empresa permiten. Los permisos se comprueban en el servidor."}
           </p>
           <button type="submit" className="button button-primary">Acceder <span aria-hidden="true">→</span></button>
         </form>
         <div className="workspace-login-notice">
           <p><strong>Entorno de demostración · Datos sintéticos.</strong> Acceso de demostración: eliges un usuario ficticio. No es un inicio de sesión ni autenticación de producción.</p>
           <p>En producción, el acceso usará autenticación real con permisos por empresa y rol (pendiente, H22).</p>
+          <p><strong>¿Vas a responder el Pulse?</strong> No necesitas iniciar sesión: entra desde el enlace o el código QR que te ha enviado tu empresa. Tus respuestas son anónimas.</p>
         </div>
         <ul className="workspace-login-trust" aria-label="Garantías del servicio">
           <li>Resultados solo agregados, con un mínimo de 5 respuestas válidas.</li>

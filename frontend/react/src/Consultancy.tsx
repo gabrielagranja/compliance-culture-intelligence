@@ -300,8 +300,6 @@ function greeting(now = new Date()) {
 function WorkspaceHome({ user }: { user: DemoUser | null }) {
   const companies = useLoad(user ? () => api.companies(user.id) : null, [user?.id]);
   if (!user) return <div className="workspace-card"><h2>La cultura se construye.</h2><p>Inicia sesión con una identidad de demostración para abrir su cartera.</p></div>;
-  // The employee's space is the Pulse itself: the same journey as the public Pulse, with their identity.
-  if (user.role === "empleado") return <div className="ws-page ws-employee-pulse"><Pulse user={user.id} /></div>;
   return <Status load={companies}>{(list: Company[]) => {
     if (!list.length) return <p role="status">Esta identidad no tiene empresas disponibles.</p>;
     // The client company enters its own portal: only what the consultancy published.
@@ -793,10 +791,41 @@ function SessionClosed() {
   return <section className="workspace-session-closed"><div><p className="workspace-product">Compliance Culture Intelligence</p><h2>Has cerrado sesión.</h2><p>Vuelve a iniciar sesión para acceder a tu espacio.</p><Link className="button button-primary" href="/consultoria/inicio">Iniciar sesión <span aria-hidden="true">→</span></Link></div></section>;
 }
 
+// Demo only: the fictitious identity chosen in this tab survives a reload, so a deep link or a refresh
+// does not send the demo back to the access screen. It is the identity's id and nothing else: no
+// session, no token, no secret. The tab forgets it when it closes and on «Cerrar sesión». It is not
+// authentication: the API still trusts the X-Demo-User header (H22).
+const DEMO_IDENTITY_KEY = "cci.demo-identity";
+
+function storedIdentity() {
+  try {
+    return sessionStorage.getItem(DEMO_IDENTITY_KEY) ?? "";
+  } catch {
+    return ""; // storage blocked: the demo just asks again after a reload
+  }
+}
+
+function rememberIdentity(id: string) {
+  try {
+    if (id) sessionStorage.setItem(DEMO_IDENTITY_KEY, id);
+    else sessionStorage.removeItem(DEMO_IDENTITY_KEY);
+  } catch {
+    // storage blocked: nothing to remember
+  }
+}
+
+// Employees never sign in: they answer the Pulse only from their campaign's link or QR.
+const canSignIn = (u: DemoUser) => u.role !== "empleado";
+
 export default function Consultancy() {
-  const [user, setUser] = useState("");
+  const [user, setUserState] = useState(storedIdentity);
+  const setUser = (id: string) => {
+    rememberIdentity(id);
+    setUserState(id);
+  };
   const [path] = useLocation();
-  const users = useLoad(() => api.demoUsers(), []);
+  const users = useLoad(() => api.demoUsers().then((list) => list.filter(canSignIn)), []);
+  // A remembered id that no longer names a selectable identity simply shows the access screen.
   const selected = users?.state === "ready" ? (users.data.find((u) => u.id === user) ?? null) : null;
   const companies = useLoad(selected ? () => api.companies(selected.id) : null, [selected?.id]);
   // The company comes from the route; it is implicit only for an identity with a single company (the client's own).

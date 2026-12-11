@@ -1,3 +1,4 @@
+/// <reference types="vitest/config" />
 import { defineConfig } from "vite";
 
 // The Pulse questionnaire and its aggregated demo output live in /shared/pulse,
@@ -17,5 +18,8 @@ export default defineConfig({
       "/api/v1": process.env.CCI_CONSULTANCY_API_TARGET ?? "http://127.0.0.1:8788",
       "/api": process.env.CCI_API_TARGET ?? "http://127.0.0.1:8787",
     },
+  },
+  test: {
+    setupFiles: ["./src/testSetup.ts"],
   },
 });

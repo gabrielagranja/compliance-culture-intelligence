@@ -208,6 +208,7 @@ test("el informe de la campaña: borradores para la consultora y aprobación res
   expect(screen.getByRole("button", { name: "Generar versión PDF" })).toBeTruthy();
   expect(screen.queryByRole("button", { name: /Aprobar versión/ })).toBeNull();
   cleanup();
+  sessionStorage.clear(); // Alejandro works in his own tab: the consultant's demo identity is not there
   const user = await openReports("alejandro");
   await user.click(await screen.findByRole("button", { name: "Aprobar versión 1" }));
   expect(posts.at(-1)).toMatchObject({ user: "alejandro", url: "/api/v1/companies/empresa-fixture/campaigns/2026-11/reports/1/approve" });
