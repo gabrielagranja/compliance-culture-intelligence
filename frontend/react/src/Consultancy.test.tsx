@@ -349,7 +349,7 @@ test("la experiencia de Alejandro separa Inicio de Empresas y mantiene la identi
   render(<App />);
   await signIn(user, "consultora");
   await user.click(screen.getByRole("link", { name: "Inicio" }));
-  expect(await screen.findByRole("heading", { name: "La cultura se construye." })).toBeTruthy();
+  expect(await screen.findByRole("heading", { level: 2, name: /^(Buenos días|Buenas tardes|Buenas noches), Consultora de prueba.$/ })).toBeTruthy();
   const photo = screen.getByRole("img", { name: /Dot, el personaje de Ethical Strategists, sostiene una tablilla/ });
   expect(photo.closest("figure")?.textContent).toContain("Imagen generada para el piloto · escena ficticia");
   await user.click(screen.getByRole("link", { name: "Empresas" }));
@@ -467,8 +467,8 @@ test("la bienvenida lleva a la cartera completa, sin elegir empresa, y el buscad
   const user = userEvent.setup();
   render(<App />);
   await signIn(user, "consultora");
-  expect(await screen.findByRole("heading", { name: "La cultura se construye." })).toBeTruthy();
-  expect(screen.getByRole("link", { name: /^Ver la cartera de empresas/ }).getAttribute("href")).toBe("#/consultoria");
+  expect(await screen.findByRole("heading", { level: 2, name: /^(Buenos días|Buenas tardes|Buenas noches), Consultora de prueba.$/ })).toBeTruthy();
+  expect(screen.getByRole("link", { name: /^Ver la cartera completa/ }).getAttribute("href")).toBe("#/consultoria");
   expect(screen.queryByRole("link", { name: /^Explorar/ })).toBeNull();
   expect(screen.queryByLabelText("Empresa")).toBeNull();
   await user.type(screen.getByLabelText("Buscar empresas de tu cartera"), "inexistente{Enter}");
@@ -514,7 +514,7 @@ test("el Copilot con Dot está en el inicio (con una sola empresa en cartera res
   const user = userEvent.setup();
   render(<App />);
   await signIn(user, "consultora");
-  await screen.findByRole("heading", { name: "La cultura se construye." });
+  await screen.findByRole("heading", { level: 2, name: /^(Buenos días|Buenas tardes|Buenas noches), Consultora de prueba.$/ });
   const launcher = screen.getByRole("button", { name: /Copilot IA/ });
   expect(launcher.querySelector("img")).toBeTruthy(); // Dot
   await user.click(launcher);
@@ -563,4 +563,26 @@ test("la identidad de demo se conserva al recargar la pestaña y se olvida al ce
   location.hash = "#/consultoria/inicio";
   render(<App />);
   expect(await screen.findByRole("heading", { level: 1, name: "Escuchar para fortalecer la cultura ética." })).toBeTruthy();
+});
+
+test("el inicio del consultor muestra el recorrido, la atención y la cartera solo con datos de la API, y declara lo que no pudo cargar", async () => {
+  location.hash = "#/consultoria/inicio";
+  const user = userEvent.setup();
+  render(<App />);
+  await signIn(user, "consultora");
+  const steps = await screen.findByRole("heading", { name: "Recorrido de tu cartera" });
+  const journey = steps.closest("section")!;
+  expect(within(journey).getAllByRole("listitem").map((li) => li.querySelector("strong")?.textContent)).toEqual(["Escucha", "Comprende", "Actúa"]);
+  expect(await within(journey).findByText("1 evaluación en análisis")).toBeTruthy();
+  expect(within(journey).getByText("0 mediciones en curso")).toBeTruthy();
+  expect(within(journey).getByText("Ningún plan de acción")).toBeTruthy();
+  const card = screen.getByRole("heading", { level: 4, name: "Empresa de prueba" }).closest("li")!;
+  expect(within(card).getByText(/Evaluación de enero de 2026/).textContent).toContain("Comprende");
+  // The fixture serves neither findings, nor portal, nor plans: the card says so instead of guessing.
+  expect(within(card).getByText("Hallazgos no disponibles.")).toBeTruthy();
+  expect(within(card).getByText("Parte del estado no se pudo cargar; consulta el resumen de la empresa.")).toBeTruthy();
+  expect(within(card).getByRole("link", { name: /Ver el resumen de Empresa de prueba/ }).getAttribute("href")).toBe("#/consultoria/empresa-fixture");
+  // Nor does it claim that nothing is pending.
+  expect(screen.getByText("No se pudo comprobar todo lo pendiente; revisa el resumen de cada empresa.")).toBeTruthy();
+  expect(screen.queryByText("Nada requiere tu atención ahora.")).toBeNull();
 });
