@@ -9,7 +9,7 @@ import { Router } from "wouter";
 import { useHashLocation } from "wouter/use-hash-location";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { answerValues, areas, DONT_KNOW, questionnaire } from "./pulseData";
-import { api, apiGet, apiPost, ApiError, type CustomQuestion, type PulseCampaign } from "./consultancyApi";
+import { api, ApiError, type CustomQuestion, type PulseCampaign } from "./consultancyApi";
 
 // The scale of the company's own questions; strength, as in the official ones, is options 3 and 4.
 export const agreementOptions = ["Nada de acuerdo", "Poco de acuerdo", "Bastante de acuerdo", "Totalmente de acuerdo"];
@@ -178,18 +178,17 @@ function closingDate(iso: string) {
   return new Date(`${iso}T12:00:00`).toLocaleDateString("es-ES", { day: "numeric", month: "long", year: "numeric" });
 }
 
-// user: the signed-in employee in the workspace; without it, the first demo employee (public Pulse).
-// link: the campaign's anonymous link; it answers that campaign with no identity at all.
+// link: the campaign's anonymous link, the only way to answer a campaign; it carries no identity at all.
+// Without a link (#/pulse) the Pulse is a practice: it never asks the API for a campaign and never
+// sends or stores anything, whoever opens it and whatever campaign is open.
 // preview: the consultancy's look at a campaign's questionnaire; it never asks for a live campaign,
 // so it can never send a response on anyone's behalf.
 export function Pulse({
   visible = true,
-  user: signedIn,
   link,
   preview,
 }: {
   visible?: boolean;
-  user?: string;
   link?: string;
   preview?: { company: string; campaign: string; welcome?: string; closes_on?: string | null; custom_questions?: CustomQuestion[] } & Partial<Record<"introduction" | "open_question" | "thanks", string | null>>;
 }) {
@@ -209,40 +208,22 @@ export function Pulse({
     [sent, setSent] = useState(false);
   // The preview lives in the workspace while the public Pulse stays mounted: its fields need their own ids.
   const ids = preview ? "preview-" : "";
-  // 6.1: with the consultancy API running and an open campaign, the same journey answers it
-  // anonymously; otherwise it stays a local practice that sends nothing. The section stays mounted,
-  // so the campaign is checked again each time the Pulse is shown before starting: a campaign opened
-  // or closed during the demo is picked up without reloading.
+  // Only a campaign's link loads that campaign and answers it anonymously. The practice and the
+  // consultancy preview never ask the API for a campaign, so they can never send a response.
   useEffect(() => {
-    if (!visible || step !== 0 || preview) return;
+    if (!visible || step !== 0 || preview || !link) return;
     let active = true;
-    if (link) {
-      api.pulseLink(link).then(
-        (data) => active && (setLinkError(""), setLive({ data, send: (body) => api.answerPulseLink(link, body) })),
-        (err: unknown) =>
-          active &&
-          (setLive(null),
-          setLinkError(
-            err instanceof ApiError && err.status === 404
-              ? "Este enlace no corresponde a ninguna campaña abierta. Puede que la campaña ya se haya cerrado."
-              : "No se ha podido cargar la encuesta. Inténtalo de nuevo más tarde.",
-          )),
-      );
-      return () => {
-        active = false;
-      };
-    }
-    api
-      .demoUsers()
-      .then((users) => users.find((u) => (signedIn ? u.id === signedIn : u.role === "empleado")))
-      .then((user) =>
-        user
-          ? apiGet<PulseCampaign>("/pulse/campaign", user.id).then(
-              (data) => active && setLive({ data, send: (body) => apiPost("/pulse/responses", user.id, body) }),
-            )
-          : null,
-      )
-      .catch(() => active && setLive(null));
+    api.pulseLink(link).then(
+      (data) => active && (setLinkError(""), setLive({ data, send: (body) => api.answerPulseLink(link, body) })),
+      (err: unknown) =>
+        active &&
+        (setLive(null),
+        setLinkError(
+          err instanceof ApiError && err.status === 404
+            ? "Este enlace no corresponde a ninguna campaña abierta. Puede que la campaña ya se haya cerrado."
+            : "No se ha podido cargar la encuesta. Inténtalo de nuevo más tarde.",
+        )),
+    );
     return () => {
       active = false;
     };
@@ -369,7 +350,7 @@ export function Pulse({
             </p>
             <p className="dashboard-meta">
               <strong>{live ? live.data.company.name : preview ? preview.company : "Empresa de demostración"}</strong>
-              <span>{live ? `Campaña de ${live.data.campaign.label.toLowerCase()}` : preview ? `Campaña de ${preview.campaign.toLowerCase()}` : "Demostración"}</span>
+              <span>{live ? `Campaña de ${live.data.campaign.label.toLowerCase()}` : preview ? `Campaña de ${preview.campaign.toLowerCase()}` : "Práctica sin envío"}</span>
             </p>
             {(live?.data.welcome || preview?.welcome) && (
               <p className="pulse-campaign-welcome">{live?.data.welcome || preview?.welcome}</p>
@@ -388,9 +369,10 @@ export function Pulse({
                 Campaña abierta: {live.data.campaign.label} · {live.data.company.name}. {live.data.notice}
               </p>
             ) : (
-              <p>
-                Solo prueba local: sin envío ni almacenamiento. No introduzcas
-                nombres ni información real.
+              <p className="notice" role="note">
+                <strong>Modo práctica.</strong> No se envía ni se registra ninguna respuesta en ninguna campaña.
+                Para responder la encuesta de tu empresa, usa el enlace o el código QR de tu campaña. No
+                introduzcas nombres ni información real.
               </p>
             )}
             <label htmlFor={`${ids}area`}>{live ? "Tu área" : "Área ficticia"}</label>

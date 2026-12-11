@@ -244,7 +244,7 @@ test("el enlace anónimo abre solo el Pulse de su campaña y responde sin ningun
   expect(screen.getByText("Cinco minutos para mejorar juntos.")).toBeTruthy();
   expect(screen.queryByText(questionnaire.introduction)).toBeNull();
   expect(screen.queryByRole("navigation")).toBeNull();
-  expect(screen.queryByText(/Solo prueba local/)).toBeNull();
+  expect(screen.queryByText(/Modo práctica/)).toBeNull();
   expect(sent.every((s) => s.user === null)).toBe(true);
   cleanup();
   location.hash = "#/encuesta/codigo-caducado";
