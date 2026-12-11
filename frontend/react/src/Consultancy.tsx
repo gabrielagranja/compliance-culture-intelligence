@@ -793,8 +793,10 @@ function SessionClosed() {
 
 // Demo only: the fictitious identity chosen in this tab survives a reload, so a deep link or a refresh
 // does not send the demo back to the access screen. It is the identity's id and nothing else: no
-// session, no token, no secret. The tab forgets it when it closes and on «Cerrar sesión». It is not
-// authentication: the API still trusts the X-Demo-User header (H22).
+// session, no token, no secret. The tab forgets it when it closes and on «Cerrar sesión». A tab opened
+// from this one may start with a copy (window.open without noopener, or duplicating the tab): from then
+// on each tab keeps its own, so signing out in one does not sign out the copy. It is not authentication:
+// the API still trusts the X-Demo-User header (H22).
 const DEMO_IDENTITY_KEY = "cci.demo-identity";
 
 function storedIdentity() {
