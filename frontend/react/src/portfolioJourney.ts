@@ -146,3 +146,11 @@ export async function loadCompany(user: string, company: Company): Promise<Compa
     closesOn: settings?.closes_on ?? null,
   };
 }
+
+// The notices shown before «Ver todos»: the important ones (overdue or blocked actions, a closing date already
+// passed) always, whatever their number; the others fill up to `limit`. `all` is already in priority order.
+export const IMPORTANT = 1;
+export function priorityNotices(all: Attention[], limit = 3) {
+  const important = all.filter((a) => a.order <= IMPORTANT);
+  return [...important, ...all.filter((a) => a.order > IMPORTANT).slice(0, Math.max(0, limit - important.length))];
+}

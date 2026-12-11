@@ -570,13 +570,12 @@ test("el inicio del consultor muestra el recorrido, la atención y la cartera so
   const user = userEvent.setup();
   render(<App />);
   await signIn(user, "consultora");
-  const steps = await screen.findByRole("heading", { name: "Recorrido de tu cartera" });
-  const journey = steps.closest("section")!;
+  const journey = await screen.findByRole("list", { name: "Evaluaciones en cada paso del recorrido" });
   expect(within(journey).getAllByRole("listitem").map((li) => li.querySelector("strong")?.textContent)).toEqual(["Escucha", "Comprende", "Actúa"]);
   expect(await within(journey).findByText("1 evaluación en análisis")).toBeTruthy();
   expect(within(journey).getByText("0 evaluaciones en medición")).toBeTruthy();
   expect(within(journey).getByText("0 evaluaciones con plan de acción")).toBeTruthy();
-  expect(within(journey).getByText(/Los recuentos son de evaluaciones, no de empresas/)).toBeTruthy();
+  expect(screen.getByText("Se cuentan evaluaciones, no empresas: una empresa puede estar en varios pasos.")).toBeTruthy();
   const card = screen.getByRole("heading", { level: 4, name: "Empresa de prueba" }).closest("li")!;
   expect(within(card).getByText(/Evaluación de enero de 2026/).textContent).toContain("Comprende");
   // The fixture serves neither findings, nor portal, nor plans: the card says so instead of guessing.

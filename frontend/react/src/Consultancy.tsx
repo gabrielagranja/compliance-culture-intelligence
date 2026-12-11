@@ -11,7 +11,7 @@ import AnalysisHeader from "./AnalysisHeader";
 import { WorkspaceContext, useWorkspace } from "./workspaceContext";
 import AnalysisWorkspace from "./AnalysisWorkspace";
 import EditorialPhoto from "./EditorialPhoto";
-import { companyName, journeyOf, loadCompany, STEPS, stepCounts, type CompanyJourney, type Evaluation, type Step as JourneyStep } from "./portfolioJourney";
+import { companyName, journeyOf, loadCompany, priorityNotices, STEPS, stepCounts, type CompanyJourney, type Evaluation, type Step as JourneyStep } from "./portfolioJourney";
 // Recharts is only downloaded when the comparison is opened.
 const Evolution = lazy(() => import("./Evolution"));
 import {
@@ -333,7 +333,9 @@ function ConsultantHome({ user, companies }: { user: DemoUser; companies: Compan
   const ready = journeys?.filter((j): j is CompanyJourney => j !== null) ?? [];
   const counts = stepCounts(ready);
   const attention = ready.flatMap((j) => j.attention).sort((a, b) => a.order - b.order);
-  const shown = attention.slice(0, 5);
+  const [showAll, setShowAll] = useState(false);
+  const priority = priorityNotices(attention);
+  const shown = showAll ? attention : priority;
   // When part of the portfolio could not be loaded, «nothing pending» cannot be claimed.
   const unchecked = journeys !== null && journeys.some((j) => j === null || j.incomplete);
   return <div className="ws-page consultant-home">
@@ -341,31 +343,27 @@ function ConsultantHome({ user, companies }: { user: DemoUser; companies: Compan
       <div className="ch-welcome-copy">
         <p className="ch-motto">La cultura se construye.</p>
         <h2 id="ch-welcome-title">{greeting()}{name.length <= 22 ? `, ${name}` : ""}.</h2>
-        <p>Acompañas a {companies.length === 1 ? "1 empresa" : `${companies.length} empresas`}. Aquí ves en qué punto está cada una y qué puedes hacer a continuación.</p>
-      </div>
-      <EditorialPhoto slot="consultoria-inicio" />
-    </section>
-    <div className="ch-top">
-      <section className="workspace-card ch-journey" aria-labelledby="ch-journey-title">
-        <h3 id="ch-journey-title">Recorrido de tu cartera</h3>
-        <p className="ch-journey-note" id="ch-journey-note">Los recuentos son de evaluaciones, no de empresas: una misma empresa puede estar en más de un paso, por ejemplo con una medición nueva en curso y el plan de la anterior.</p>
-        <ol className="ch-steps" aria-describedby="ch-journey-note">
+        <p>Acompañas a {companies.length === 1 ? "1 empresa" : `${companies.length} empresas`}.</p>
+        <ol className="ch-steps" aria-label="Evaluaciones en cada paso del recorrido" aria-describedby="ch-steps-note">
           {STEPS.map((step) => <li key={step.id}>
             <strong>{step.label}</strong>
             <span className="ch-step-count">{journeys ? evaluationsLabel(step.id, counts[step.id]) : "Cargando…"}</span>
-            <span className="ch-step-text">{step.text}</span>
           </li>)}
         </ol>
-      </section>
-      <section className="workspace-card ws-side ws-actions ch-attention" aria-labelledby="ch-attention-title">
+        <p className="ch-steps-note" id="ch-steps-note">Se cuentan evaluaciones, no empresas: una empresa puede estar en varios pasos.</p>
+      </div>
+      <EditorialPhoto slot="consultoria-inicio" />
+    </section>
+    <section className="workspace-card ch-attention" aria-labelledby="ch-attention-title">
+      <div className="ch-attention-head">
         <h3 id="ch-attention-title">Requiere tu atención</h3>
-        {!journeys ? <p role="status">Cargando…</p> : shown.length ? <>
-          <ul>{shown.map((item) => <li key={item.company + item.title}><Link href={item.href}><strong>{item.title}</strong><span>{item.note}</span></Link></li>)}</ul>
-          {attention.length > shown.length && <p className="ws-note">Y {attention.length - shown.length} más en el resumen de cada empresa.</p>}
-          {unchecked && <p className="ws-note">Parte del estado no se pudo comprobar; revisa el resumen de cada empresa.</p>}
-        </> : <p role="status">{unchecked ? "No se pudo comprobar todo lo pendiente; revisa el resumen de cada empresa." : "Nada requiere tu atención ahora."}</p>}
-      </section>
-    </div>
+        {attention.length > priority.length && <button type="button" className="ws-link-button" aria-expanded={showAll} aria-controls="ch-notices" onClick={() => setShowAll((value) => !value)}>{showAll ? "Ver solo los prioritarios" : `Ver todos (${attention.length})`}</button>}
+      </div>
+      {!journeys ? <p role="status">Cargando…</p> : shown.length ? <>
+        <ul id="ch-notices" className="ch-notices">{shown.map((item) => <li key={item.company + item.title}><Link href={item.href}><strong>{item.title}</strong><span>{item.note}</span></Link></li>)}</ul>
+        {unchecked && <p className="ws-note">Parte del estado no se pudo comprobar; revisa el resumen de cada empresa.</p>}
+      </> : <p role="status">{unchecked ? "No se pudo comprobar todo lo pendiente; revisa el resumen de cada empresa." : "Nada requiere tu atención ahora."}</p>}
+    </section>
     <section className="workspace-card ch-portfolio" aria-labelledby="ch-portfolio-title">
       <div className="ch-portfolio-head">
         <h3 id="ch-portfolio-title">Empresas que acompañas</h3>
