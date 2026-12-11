@@ -348,7 +348,8 @@ function ConsultantHome({ user, companies }: { user: DemoUser; companies: Compan
     <div className="ch-top">
       <section className="workspace-card ch-journey" aria-labelledby="ch-journey-title">
         <h3 id="ch-journey-title">Recorrido de tu cartera</h3>
-        <ol className="ch-steps">
+        <p className="ch-journey-note" id="ch-journey-note">Los recuentos son de evaluaciones, no de empresas: una misma empresa puede estar en más de un paso, por ejemplo con una medición nueva en curso y el plan de la anterior.</p>
+        <ol className="ch-steps" aria-describedby="ch-journey-note">
           {STEPS.map((step) => <li key={step.id}>
             <strong>{step.label}</strong>
             <span className="ch-step-count">{journeys ? evaluationsLabel(step.id, counts[step.id]) : "Cargando…"}</span>
@@ -391,9 +392,10 @@ function ConsultantHome({ user, companies }: { user: DemoUser; companies: Compan
 }
 
 function evaluationsLabel(step: JourneyStep, n: number) {
-  if (step === "escucha") return n === 1 ? "1 medición en curso" : `${n} mediciones en curso`;
-  if (step === "comprende") return n === 1 ? "1 evaluación en análisis" : `${n} evaluaciones en análisis`;
-  return n === 1 ? "1 plan de acción" : n ? `${n} planes de acción` : "Ningún plan de acción";
+  const count = n === 1 ? "1 evaluación" : `${n} evaluaciones`;
+  if (step === "escucha") return `${count} en medición`;
+  if (step === "comprende") return `${count} en análisis`;
+  return `${count} con plan de acción`;
 }
 
 function evaluationTitle(e: Evaluation) {

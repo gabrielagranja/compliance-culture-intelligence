@@ -733,6 +733,7 @@ button.ws-plot-label[aria-pressed="true"] { color: #24420f; font-weight: 800; bo
 .ch-welcome .editorial-photo figcaption { position: absolute; right: .5rem; bottom: .5rem; margin: 0; padding: .1rem .45rem; border-radius: 4px; background: rgba(255,255,255,.92); color: var(--secondary); font-size: .68rem; }
 .ch-top { display: grid; grid-template-columns: minmax(0, 1fr) minmax(16rem, 21rem); gap: 1.25rem; align-items: stretch; }
 .ch-top > .workspace-card { margin: 0; }
+.ch-journey-note { max-width: 46rem; margin: -.35rem 0 1.1rem; color: var(--secondary); font-size: .84rem; line-height: 1.5; }
 .ch-steps { counter-reset: step; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.25rem; margin: 0; padding: 0; list-style: none; }
 .ch-steps li { counter-increment: step; position: relative; display: grid; align-content: start; gap: .2rem; padding-top: 2.5rem; color: var(--secondary); font-size: .86rem; line-height: 1.45; }
 .ch-steps li::before { content: counter(step); position: absolute; top: 0; left: 0; display: grid; place-items: center; box-sizing: border-box; width: 1.75rem; height: 1.75rem; border: 1.5px solid #4d7d20; border-radius: 50%; background: #fff; box-shadow: 0 0 0 4px #eaf0e2; color: var(--green-text); font-size: .8rem; font-weight: 700; }
