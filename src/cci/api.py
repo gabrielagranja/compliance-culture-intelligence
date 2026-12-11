@@ -8,7 +8,8 @@ from the demo identity, never from what the interface shows or hides:
   ``aprobar`` and ``publicar`` permissions (``cci.review``);
 - ``corporativo``: their own company, and only what has been expressly
   published (``/published-insights``); never drafts, history or comments;
-- ``empleado``: no company data; they only answer an open Pulse.
+- ``empleado``: no company data and nothing to do with the identity: the Pulse is
+  answered only through the campaign's anonymous link, which carries no identity.
 
 A resource of a company the user cannot access is answered exactly like a
 missing one (404), so the API does not reveal whether it exists.
@@ -725,40 +726,8 @@ def create_app(database: Path, rules: PrivacyRules = PRIVACY_RULES, generator: A
     def close_campaign(company_id: str, campaign_id: str, user: Consultant) -> dict[str, Any]:
         return pulse_campaigns.close(user.id, company_id, campaign_id)
 
-    def employee(user: User) -> DemoUser:
-        if user.role != "empleado" or not user.company_id:
-            raise HTTPException(403, "Solo las personas empleadas responden el Pulse.")
-        return user
-
-    Employee = Annotated[DemoUser, Depends(employee)]
-
-    @app.get(f"{API_PREFIX}/pulse/campaign")
-    def pulse_campaign(user: Employee) -> dict[str, Any]:
-        """The open campaign of the employee's company: what the Pulse needs, and nothing else."""
-        campaign = pulse_campaigns.open_campaign(user.company_id)
-        if campaign is None:
-            raise HTTPException(404, "No hay ninguna campaña abierta para tu empresa.")
-        with engine.connect() as conn:
-            company = conn.execute(select(pilot.companies).where(pilot.companies.c.id == user.company_id)).one()
-        return {
-            "company": {"id": company.id, "name": company.name},
-            "campaign": {"id": campaign.id, "label": campaign.label},
-            "welcome": (settings := pulse_campaigns.settings(user.company_id, campaign.id))["welcome"],
-            "closes_on": settings["closes_on"],
-            **{name: settings[name] for name in TEXTS},
-            "custom_questions": settings["custom_questions"],
-            "questionnaire_version": campaign.questionnaire_version,
-            "areas": [{"id": a.id, "label": a.label} for a in pulse_campaigns.areas(user.company_id, campaign.id)],
-            "notice": "Respuesta anónima: no se guarda tu identidad, la hora ni ningún dato de tu equipo. "
-                      "Los resultados solo se muestran agregados y protegidos.",
-        }
-
-    @app.post(f"{API_PREFIX}/pulse/responses", status_code=201)
-    def pulse_response(user: Employee, body: Annotated[dict[str, Any], Body()]) -> dict[str, str]:
-        pulse_campaigns.submit(user.company_id, body)
-        return {"status": "recibida"}
-
-    # --- anonymous link: no identity at all; the code only says which campaign is answered ---
+    # --- anonymous link: the only way to answer a campaign. No identity at all; the code only says
+    # which campaign is answered. There is no route that answers with a demo identity. ---
 
     def linked(code: str) -> Any:
         campaign = pulse_campaigns.by_link(code)

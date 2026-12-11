@@ -36,7 +36,7 @@ La aplicación se abre en el inicio de sesión del espacio de trabajo. Se elige 
 | **Empresa cliente** | Usuario corporativo de la Empresa 1 o de la Empresa 2 | «Portal de tu empresa», de solo lectura: lo que Alejandro haya publicado (resultados, conclusiones, recomendaciones y planes) y el informe aprobado; Copilot sobre lo publicado y las políticas |
 | **Persona empleada** | Ninguna: no aparece en el acceso | Pulse de 12 preguntas que responde de forma anónima a la campaña abierta de su empresa desde el enlace o el QR que comparte la consultora; no inicia sesión ni ve ningún dato de la empresa |
 
-Fuera del espacio de trabajo siguen disponibles las páginas públicas: `#/pulse` (Pulse de práctica, sin envío), `#/fuentes` (referencias públicas y modelo) y `#/asistente` (asistente documental).
+Fuera del espacio de trabajo siguen disponibles las páginas públicas: `#/pulse` (Pulse de práctica, rotulado como tal: no pide ninguna campaña a la API ni envía ni registra respuestas, aunque haya una campaña abierta; solo el enlace o el QR de una campaña la responde), `#/fuentes` (referencias públicas y modelo) y `#/asistente` (asistente documental).
 
 ## Alcance del MVP
 

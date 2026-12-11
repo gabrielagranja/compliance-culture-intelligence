@@ -33,9 +33,25 @@ def stored(client, campaign="2027-03"):
         return conn.execute(select(pilot.responses).where(pilot.responses.c.campaign_id == campaign)).all()
 
 
-def test_no_open_campaign_means_nothing_to_answer(client):
-    assert call(client, "GET", "/pulse/campaign", EMPLOYEE).status_code == 404
-    assert call(client, "POST", "/pulse/responses", EMPLOYEE, answer()).status_code == 409
+def post_link(client, code, body, user=None):
+    """Answer through the campaign's anonymous link; a demo identity sent along changes nothing."""
+    headers = {DEMO_HEADER: user} if user else {}
+    return client.post(f"{API_PREFIX}/pulse/link/{code}/responses", json=body, headers=headers)
+
+
+def by_link(**extra):
+    return {k: v for k, v in answer(**extra).items() if k != "campaign"}
+
+
+def test_no_route_answers_the_pulse_with_a_demo_identity(client):
+    # The Pulse is answered only through the campaign's link or QR: there is no route that reads the
+    # open campaign or stores a response from an identity, whoever asks.
+    for user in (EMPLOYEE, CONSULTANT, CORPORATE):
+        assert call(client, "GET", "/pulse/campaign", user).status_code in (404, 405)
+        assert call(client, "POST", "/pulse/responses", user, answer()).status_code in (404, 405)
+    assert client.post(f"{API_PREFIX}/pulse/link/codigo-inventado/responses", json=by_link()).status_code == 404
+    with client.app.state.engine.connect() as conn:
+        assert conn.execute(select(pilot.responses).where(pilot.responses.c.campaign_id == "2027-03")).all() == []
 
 
 SETTINGS = "/companies/empresa-1/campaigns/2027-03/settings"
@@ -52,8 +68,6 @@ def test_only_the_company_consultant_prepares_a_campaign_as_a_draft(client):
 
 
 def test_a_draft_is_not_answered_analysed_or_seen_by_the_company(client):
-    assert call(client, "GET", "/pulse/campaign", EMPLOYEE).status_code == 404
-    assert call(client, "POST", "/pulse/responses", EMPLOYEE, answer()).status_code == 409
     assert call(client, "GET", "/companies/empresa-1/campaigns/2027-03/results", CONSULTANT).status_code == 409
     assert call(client, "POST", "/companies/empresa-1/campaigns/2027-03/close", CONSULTANT).status_code == 409
     corporate = [c["id"] for c in call(client, "GET", "/companies/empresa-1/campaigns", CORPORATE).json()]
@@ -86,34 +100,34 @@ def test_opening_the_draft_creates_its_anonymous_link_and_freezes_it(client):
     assert call(client, "DELETE", "/companies/empresa-1/campaigns/2027-03", CONSULTANT).status_code == 409
 
 
-def test_employee_sees_the_open_campaign_and_nothing_else(client):
-    reply = call(client, "GET", "/pulse/campaign", EMPLOYEE).json()
-    assert reply["campaign"] == {"id": "2027-03", "label": "Marzo de 2027"} and reply["company"]["id"] == "empresa-1"
+def test_the_link_shows_the_open_campaign_and_nothing_else(client):
+    reply = client.get(f"{API_PREFIX}/pulse/link/{link(client)}").json()
+    assert reply["campaign"] == {"id": "2027-03", "label": "Marzo de 2027"} and reply["company"]["name"]
     assert reply["welcome"] == "Gracias por dedicarnos tres minutos." and reply["closes_on"] == "2099-03-31"
     assert {"id", "label"} == set(reply["areas"][0]) and "headcount" not in str(reply)
-    assert call(client, "GET", "/pulse/campaign", CORPORATE).status_code == 403
     assert call(client, "GET", "/companies/empresa-1/campaigns/2027-03/results", EMPLOYEE).status_code == 404
 
 
 @pytest.mark.parametrize("field", ["email", "name", "employee_id", "ip", "token", "user"])
 def test_identifying_fields_are_rejected_and_nothing_is_stored(client, field):
-    reply = call(client, "POST", "/pulse/responses", EMPLOYEE, answer(**{field: "x"}))
+    reply = post_link(client, link(client), by_link(**{field: "x"}))
     assert reply.status_code == 422 and field in reply.json()["error"]
     assert stored(client) == []
 
 
 def test_incomplete_or_unknown_answers_are_rejected(client):
-    incomplete = answer()
+    code = link(client)
+    incomplete = by_link()
     del incomplete["P05"]
-    assert call(client, "POST", "/pulse/responses", EMPLOYEE, incomplete).status_code == 422
-    assert call(client, "POST", "/pulse/responses", EMPLOYEE, answer(area="inventada")).status_code == 422
-    assert call(client, "POST", "/pulse/responses", EMPLOYEE, {**answer(), "campaign": "2026-11"}).status_code == 409
-    assert call(client, "POST", "/pulse/responses", CONSULTANT, answer()).status_code == 403
+    assert post_link(client, code, incomplete).status_code == 422
+    assert post_link(client, code, by_link(area="inventada")).status_code == 422
+    assert post_link(client, code, {**by_link(), "P01": "7"}).status_code == 422
     assert stored(client) == []
 
 
 def test_a_response_is_stored_without_anything_that_links_it_to_a_person(client):
-    reply = call(client, "POST", "/pulse/responses", EMPLOYEE, answer(comment="Ejemplo inventado."))
+    # Even sent with a demo identity, nothing about it is kept: the link route never reads it.
+    reply = post_link(client, link(client), by_link(comment="Ejemplo inventado."), user=EMPLOYEE)
     assert reply.status_code == 201 and reply.json() == {"status": "recibida"}
     [row] = stored(client)
     assert row.area_id == "comercial" and row.comment == "Ejemplo inventado." and row.origin == "pulse_simulated"
@@ -150,8 +164,8 @@ def test_open_campaign_is_not_analysed_until_closed(client):
     assert [c["id"] for c in evolution["campaigns"]] == ["2026-02", "2026-06", "2026-11"]
     closed = call(client, "POST", "/companies/empresa-1/campaigns/2027-03/close", CONSULTANT)
     assert closed.json() == {"id": "2027-03", "status": "cerrada", "responses": 2}
-    assert call(client, "POST", "/pulse/responses", EMPLOYEE, answer()).status_code == 409
     assert client.get(f"{API_PREFIX}/pulse/link/{code}").status_code == 404
+    assert post_link(client, code, by_link()).status_code == 404
     results = call(client, "GET", "/companies/empresa-1/campaigns/2027-03/results", CONSULTANT).json()
     # Two responses are below the minimum of 5 valid responses: the company result stays protected.
     assert results["company"]["status"] != "published"
@@ -229,7 +243,6 @@ def test_the_consultant_rewrites_every_text_but_never_the_questions(fresh):
     public = fresh.get(f"{API_PREFIX}/pulse/link/{code}").json()
     assert public["introduction"] == texts["introduction"] and public["open_question"] == texts["open_question"]
     assert public["thanks"] is None
-    assert call(fresh, "GET", "/pulse/campaign", EMPLOYEE).json()["introduction"] == texts["introduction"]
     assert call(fresh, "PUT", settings, CONSULTANT, {"introduction": "Tarde"}).status_code == 409
 
 
@@ -277,7 +290,6 @@ def test_own_questions_are_answered_anonymously_kept_apart_and_shown_only_from_t
     code = call(fresh, "POST", f"{base}/2027-07/open", CONSULTANT).json()["link_code"]
     public = fresh.get(f"{API_PREFIX}/pulse/link/{code}").json()
     assert [q["id"] for q in public["custom_questions"]] == ["E1", "E2"]
-    assert call(fresh, "GET", "/pulse/campaign", EMPLOYEE).json()["custom_questions"] == public["custom_questions"]
     official = {k: v for k, v in answer().items() if k != "campaign"}
     post = lambda body: fresh.post(f"{API_PREFIX}/pulse/link/{code}/responses", json=body)
     assert post(official).status_code == 422  # the scale question is required, like the official ones
