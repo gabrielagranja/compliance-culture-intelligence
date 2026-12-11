@@ -51,7 +51,7 @@ export default function Login({ users, onSignIn }: { users: DemoUser[]; onSignIn
         <p className="workspace-login-survey">
           <strong>¿Cómo participan las personas?</strong> La encuesta se comparte con la plantilla mediante un enlace o código QR. Las personas responden sin crear una cuenta.
         </p>
-        <p className="workspace-login-footer"><span className="workspace-login-footer-topics">Ayuda · Metodología · Privacidad · Accesibilidad</span><br />Una solución de Ethical Strategists · © Ethical Strategists</p>
+        <p className="workspace-login-footer"><span className="workspace-login-footer-topics">Ayuda · Metodología · Privacidad · Accesibilidad</span><br />© Ethical Strategists</p>
       </div>
       <div className="workspace-login-visual">
         <EditorialPhoto slot="cartera" />

@@ -46,9 +46,9 @@ export function Icon({ name }: { name: string }) {
   );
 }
 
-/** Short name for the user menu, from the profile name: "Alejandro, responsable de…" → "Alejandro". */
+/** Short name for the user menu, from the profile name: "Alejandro Cuevas · Ethical Strategists" → "Alejandro Cuevas". */
 export const firstName = (user: DemoUser) => {
-  const head = profileName(user).split(",")[0];
+  const head = profileName(user).split(",")[0].replace(/ · Ethical Strategists$/, "");
   return head.length <= 22 ? head : user.role === "consultor" ? "Consultoría" : user.role === "corporativo" ? "Empresa" : "Persona empleada";
 };
 
@@ -244,8 +244,7 @@ export default function WorkspaceShell({ users, user, companies = [], company, c
       </>}
       <footer className="workspace-footer">
         <span>Ayuda · Metodología · Privacidad · Accesibilidad</span>
-        <span>© Ethical Strategists. Todos los derechos reservados.</span>
-        <span className="workspace-environment">Datos sintéticos · Demostración</span>
+        <span>© Ethical Strategists</span>
       </footer>
     </div>
   );

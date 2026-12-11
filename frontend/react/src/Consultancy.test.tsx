@@ -12,7 +12,7 @@ import { campaignName } from "./workspaceContext";
 import { questionnaire } from "./pulseData";
 
 const users = [
-  { id: "consultora", label: "Consultora de prueba", role: "consultor" },
+  { id: "consultora", label: "Consultora de prueba", role: "consultor", permissions: [] as string[] },
   { id: "corporativo-otra", label: "Contacto de otra empresa", role: "corporativo" },
   // The API still lists employees (the public Pulse practice uses one); the access screen must not.
   { id: "empleado", label: "Persona empleada de prueba", role: "empleado" },
@@ -419,7 +419,8 @@ test("la bienvenida presenta la plataforma sin los avisos de entorno de demostra
   expect(blocks[1].textContent).toContain("Explora esas percepciones a través de ocho dimensiones de cultura ética.");
   expect(blocks[2].textContent).toContain("Revisa los hallazgos y define próximos pasos con cada empresa.");
   expect(within(welcome).getByRole("button", { name: /Acceder a la plataforma/ })).toBeTruthy();
-  expect(within(welcome).getByText(/Una solución de Ethical Strategists · © Ethical Strategists/)).toBeTruthy();
+  const footer = welcome.querySelector(".workspace-login-footer")!;
+  expect(footer.textContent).toBe("Ayuda · Metodología · Privacidad · Accesibilidad© Ethical Strategists");
   expect(within(welcome).getAllByRole("list")).toHaveLength(1); // only the three steps: no extra guarantee blocks
   // Panel order: logo and platform, title and description, the flow, profile and access, participation note, footer.
   const order = [welcome.querySelector("img"), within(welcome).getByRole("heading", { level: 1 }), steps, within(welcome).getByLabelText("Selecciona tu perfil"),
@@ -448,7 +449,7 @@ test("el selector muestra cada perfil con su organización, y los colaboradores 
   const options = within(screen.getByLabelText("Selecciona tu perfil")).getAllByRole("option");
   expect(options.map((o) => [o.getAttribute("value"), o.textContent])).toEqual([
     ["", "Elige cómo quieres acceder"],
-    ["alejandro", "Alejandro, responsable de Ethical Strategists"],
+    ["alejandro", "Alejandro Cuevas · Ethical Strategists"],
     ["consultor-e2", "Consultor · Empresa 2"],
     ["consultora-e1", "Consultora · Empresa 1"],
     ["corporativo-e1", "Usuario corporativo de la Empresa 1"],
@@ -484,12 +485,42 @@ test("Equipo y Configuración son pantallas distintas con la cabecera aprobada",
   render(<App />);
   await signIn(user, "consultora");
   expect(await screen.findByRole("heading", { level: 2, name: "Equipo y permisos" })).toBeTruthy();
-  expect(screen.getByRole("region", { name: "Identidades de demostración" })).toBeTruthy();
+  const team = screen.getByRole("region", { name: "Tabla de perfiles con acceso" });
+  expect(within(team).getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["Perfil", "Rol", "Permisos"]);
+  expect(within(team).getAllByRole("row").slice(1).map((r) => [...r.children].map((c) => c.textContent))).toEqual([
+    ["Consultora de prueba", "Consultoría", "Gestiona campañas y prepara hallazgos, planes e informes. No aprueba ni publica."],
+  ]);
+  expect(screen.getByText("Ningún perfil tiene permiso para aprobar y publicar. El servidor lo comprueba en cada acción.")).toBeTruthy();
   expect(screen.queryByRole("heading", { name: "Gobernanza y auditoría" })).toBeNull();
   await user.click(screen.getByRole("link", { name: "Configuración" }));
   expect(await screen.findByRole("heading", { level: 2, name: "Configuración" })).toBeTruthy();
   expect(screen.getByRole("heading", { name: "Gobernanza y auditoría" })).toBeTruthy();
-  expect(screen.queryByRole("region", { name: "Identidades de demostración" })).toBeNull();
+  expect(screen.queryByRole("region", { name: "Tabla de perfiles con acceso" })).toBeNull();
+  expect(screen.getByText("Desde el menú de usuario. Acceso sin contraseña: no utilices datos reales.")).toBeTruthy();
+  expect(screen.getByText("La edición del perfil no está disponible en esta versión.")).toBeTruthy();
+  expect(document.body.textContent).not.toMatch(/Identidad de demo|autenticación de producción|API de demostración|API del piloto/);
+});
+
+test("Equipo describe lo que puede hacer cada perfil según sus permisos y dice quién aprueba y publica", async () => {
+  location.hash = "#/consultoria/equipo";
+  users.push({ id: "alejandro", label: "Alejandro, responsable de Ethical Strategists (aprueba y publica)", role: "consultor", permissions: ["aprobar", "publicar"] } as (typeof users)[number]);
+  try {
+    const user = userEvent.setup();
+    render(<App />);
+    await signIn(user, "consultora");
+    const team = await screen.findByRole("region", { name: "Tabla de perfiles con acceso" });
+    expect(within(team).getAllByRole("row").slice(1).map((r) => [...r.children].map((c) => c.textContent))).toEqual([
+      ["Consultora de prueba", "Consultoría", "Gestiona campañas y prepara hallazgos, planes e informes. No aprueba ni publica."],
+      ["Alejandro Cuevas · Ethical Strategists", "Consultoría", "Gestiona campañas y prepara hallazgos, planes e informes. Aprueba y publica."],
+    ]);
+    expect(screen.getByText("Solo Alejandro Cuevas · Ethical Strategists aprueba y publica hallazgos, planes, informes y resultados. El servidor lo comprueba en cada acción.")).toBeTruthy();
+    // The workspace carries the single approved notice, and its footer only the signature.
+    expect(screen.getByText("Acceso sin contraseña. No utilices datos reales.", { selector: ".notice" })).toBeTruthy();
+    expect(document.querySelector(".workspace-footer")!.textContent).toBe("Ayuda · Metodología · Privacidad · Accesibilidad© Ethical Strategists");
+    expect(document.body.textContent).not.toMatch(/Datos sintéticos|Identidad de demostración|usuario ficticio/);
+  } finally {
+    users.pop();
+  }
 });
 
 test("el Copilot flotante queda compacto en el análisis para no tapar contenido y sigue abriendo el panel", async () => {
