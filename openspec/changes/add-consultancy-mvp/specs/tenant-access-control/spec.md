@@ -19,11 +19,22 @@ El sistema SHALL autorizar cada consulta en la API y en el acceso a datos según
 - **THEN** ninguna ruta devuelve datos de otra empresa
 
 ### Requirement: Identidad de demostración explícita
-El sistema SHALL identificar como identidad de demostración cualquier mecanismo de selección de usuario del MVP y SHALL no presentarlo como autenticación de producción.
+El sistema SHALL señalar, en la pantalla de acceso y en el cambio de perfil del espacio de trabajo, que la selección de perfil del MVP es un acceso sin contraseña y que no deben usarse datos reales. SHALL no presentarla como autenticación de producción: no pide contraseña ni ofrece recuperarla. Los permisos y el aislamiento entre empresas SHALL comprobarse en el servidor en cada petición, igual que con autenticación real.
 
-#### Scenario: Selector de usuario de la demo
-- **WHEN** se usa el selector de usuario
-- **THEN** la interfaz indica que es una identidad de demostración
+#### Scenario: Selector de perfiles
+- **WHEN** se muestra el selector de perfiles en la pantalla de acceso o en el menú de usuario
+- **THEN** la interfaz indica «Acceso sin contraseña. No utilices datos reales.» y no muestra ningún campo de contraseña
+
+#### Scenario: Petición con otro perfil
+- **WHEN** un perfil seleccionado pide un recurso de una empresa o de un rol que no le corresponde
+- **THEN** el servidor lo deniega como con autenticación real, sin depender de lo que muestre la interfaz
+
+### Requirement: Datos reales solo con autenticación real
+El sistema SHALL no tratar datos reales de empresas clientes ni de personas empleadas mientras el acceso sea la selección de perfil sin contraseña. Antes SHALL sustituirse por autenticación real con permisos por empresa y rol (H22).
+
+#### Scenario: Uso con datos reales
+- **WHEN** se propone cargar datos reales de una empresa cliente
+- **THEN** el acceso sin contraseña no se acepta como control y se exige primero la autenticación real
 
 ### Requirement: Registro de auditoría
 El sistema SHALL registrar las acciones administrativas y de revisión (aprobar, descartar, editar y publicar), con quién, cuándo y sobre qué recurso, sin registrar respuestas individuales.

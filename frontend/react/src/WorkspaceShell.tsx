@@ -1,6 +1,7 @@
 import { Link, useLocation } from "wouter";
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import type { Campaign, Company, DemoUser } from "./consultancyApi";
+import { NO_PASSWORD_NOTICE, profileName } from "./profileName";
 import logo from "../../assets/logos/wordmark-positive.png";
 import CopilotPanel from "./CopilotPanel";
 import dot from "../../assets/dot/dot-acompana.png";
@@ -45,9 +46,9 @@ export function Icon({ name }: { name: string }) {
   );
 }
 
-/** Short name for the user menu: "Alejandro, responsable de…" → "Alejandro". */
+/** Short name for the user menu, from the profile name: "Alejandro, responsable de…" → "Alejandro". */
 export const firstName = (user: DemoUser) => {
-  const head = user.label.split(",")[0];
+  const head = profileName(user).split(",")[0];
   return head.length <= 22 ? head : user.role === "consultor" ? "Consultoría" : user.role === "corporativo" ? "Empresa" : "Persona empleada";
 };
 
@@ -152,12 +153,12 @@ function UserMenu({ users, user, onUserChange, onSignOut }: { users: DemoUser[];
       </button>
       {open && (
         <div id="workspace-user-menu" className="workspace-user-menu">
-          <p><strong>{user.label}</strong></p>
-          <label htmlFor="demo-user">Identidad de demostración</label>
+          <p><strong>{profileName(user)}</strong></p>
+          <label htmlFor="demo-user">Cambiar de perfil</label>
           <select id="demo-user" value={user.id} onChange={(event) => { onUserChange(event.target.value); setOpen(false); }}>
-            {users.map((candidate) => <option key={candidate.id} value={candidate.id}>{candidate.label}</option>)}
+            {users.map((candidate) => <option key={candidate.id} value={candidate.id}>{profileName(candidate)}</option>)}
           </select>
-          <p className="workspace-user-note">Usuario ficticio. No es autenticación de producción.</p>
+          <p className="workspace-user-note">{NO_PASSWORD_NOTICE}</p>
           <button type="button" className="workspace-user-signout" onClick={onSignOut}><Icon name="salir" /> Cerrar sesión</button>
         </div>
       )}
