@@ -5,6 +5,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import App from "./App";
+import Login from "./Login";
 import results from "./fixtures/campaign-results.json";
 import { signIn } from "./testAuth";
 import { campaignName } from "./workspaceContext";
@@ -256,7 +257,7 @@ test("el enlace anónimo abre solo el Pulse de su campaña y responde sin ningun
 test("la consultora navega de su cartera a los resultados de una campaña servidos por la API", async () => {
   const user = userEvent.setup();
   render(<App />);
-  expect(await screen.findByText(/no es un inicio de sesión/i)).toBeTruthy();
+  expect(await screen.findByText("Acceso sin contraseña. No utilices datos reales.")).toBeTruthy();
   await signIn(user, "consultora");
   await openCampaign(user);
   expect(location.hash).toBe("#/consultoria/empresa-fixture/2026-01");
@@ -288,7 +289,12 @@ test("al cambiar de identidad se retiran los datos de la cartera anterior", asyn
   await signIn(user, "consultora");
   expect((await screen.findAllByText("Empresa de prueba")).length).toBeGreaterThan(0);
   await user.click(document.querySelector<HTMLButtonElement>(".workspace-user-button")!);
-  await user.selectOptions(screen.getByLabelText("Identidad de demostración"), "corporativo-otra");
+  // The internal menu uses the same names and the same no-password warning as the access screen.
+  const menu = document.getElementById("workspace-user-menu")!;
+  expect(within(menu).getByText("Acceso sin contraseña. No utilices datos reales.")).toBeTruthy();
+  expect(within(menu).getByRole("option", { name: "Contacto de otra empresa" })).toBeTruthy();
+  expect(menu.textContent).not.toMatch(/Identidad de demostración|Usuario ficticio|autenticación de producción/);
+  await user.selectOptions(screen.getByLabelText("Cambiar de perfil"), "corporativo-otra");
   expect(screen.queryAllByText("Empresa de prueba")).toHaveLength(0);
   await vi.waitFor(() => expect(calls.some((c) => c.url === "/api/v1/companies" && c.user === "corporativo-otra")).toBe(true));
   expect(screen.queryAllByText("Empresa de prueba")).toHaveLength(0);
@@ -369,8 +375,8 @@ test("las pestañas del análisis mantienen los grupos protegidos fuera de la ta
   expect(location.hash).toBe("#/consultoria/sesion-cerrada");
   expect(screen.getByRole("heading", { name: "Has cerrado sesión." })).toBeTruthy();
   await user.click(screen.getByRole("link", { name: /Iniciar sesión/ }));
-  expect(screen.getByRole("heading", { level: 1, name: "Inicia sesión." })).toBeTruthy();
-  expect((screen.getByLabelText("Identidad de demostración") as HTMLSelectElement).value).toBe("");
+  expect(screen.getByRole("heading", { level: 1, name: "Escuchar para fortalecer la cultura ética." })).toBeTruthy();
+  expect((screen.getByLabelText("Selecciona tu perfil") as HTMLSelectElement).value).toBe("");
   expect(screen.queryByRole("heading", { name: "Cartera de empresas" })).toBeNull();
 });
 
@@ -390,15 +396,70 @@ test("las preguntas enlazan con un detalle que usa únicamente los agregados pub
 test("el acceso exige elegir una identidad y explica qué permite cada rol", async () => {
   const user = userEvent.setup();
   render(<App />);
-  expect(await screen.findByRole("heading", { level: 1, name: "Inicia sesión." })).toBeTruthy();
+  expect(await screen.findByRole("heading", { level: 1, name: "Escuchar para fortalecer la cultura ética." })).toBeTruthy();
   expect(screen.queryByLabelText(/contraseña/i)).toBeNull(); // no fake password: the API has no real authentication yet
   await user.click(screen.getByRole("button", { name: /Acceder/ }));
-  expect((await screen.findByRole("alert")).textContent).toBe("Selecciona una identidad para continuar.");
-  expect(screen.getByLabelText("Identidad de demostración").getAttribute("aria-invalid")).toBe("true");
-  await user.selectOptions(screen.getByLabelText("Identidad de demostración"), "corporativo-otra");
-  expect(screen.getByText(/Portal de solo lectura/)).toBeTruthy();
-  expect(screen.getByText(/No es un inicio de sesión ni autenticación de producción/)).toBeTruthy();
+  expect((await screen.findByRole("alert")).textContent).toBe("Selecciona tu perfil para continuar.");
+  expect(screen.getByLabelText("Selecciona tu perfil").getAttribute("aria-invalid")).toBe("true");
+  await user.selectOptions(screen.getByLabelText("Selecciona tu perfil"), "corporativo-otra");
+  expect(screen.queryByRole("alert")).toBeNull();
+  expect(screen.getByText("Acceso sin contraseña. No utilices datos reales.")).toBeTruthy();
   expect(calls.some((c) => c.url !== "/api/v1/demo-users")).toBe(false); // nothing loads before signing in
+});
+
+test("la bienvenida presenta la plataforma sin los avisos de entorno de demostración, datos sintéticos ni producción", async () => {
+  render(<App />);
+  const welcome = (await screen.findByRole("heading", { level: 1, name: "Escuchar para fortalecer la cultura ética." })).closest("section")!;
+  expect(within(welcome).getByText("Comprende cómo las personas perciben las condiciones de su trabajo que facilitan o dificultan hacer lo correcto.")).toBeTruthy();
+  const steps = within(welcome).getByRole("list", { name: "Escucha, comprende y actúa" });
+  expect(steps.tagName).toBe("OL"); // a numbered flow: screen readers announce the order too
+  const blocks = within(steps).getAllByRole("listitem");
+  expect(blocks.map((b) => b.querySelector("strong")?.textContent)).toEqual(["Escucha", "Comprende", "Actúa"]);
+  expect(blocks[0].textContent).toContain("Personaliza la encuesta para cada empresa y recoge cómo perciben las personas su entorno de trabajo.");
+  expect(blocks[1].textContent).toContain("Explora esas percepciones a través de ocho dimensiones de cultura ética.");
+  expect(blocks[2].textContent).toContain("Revisa los hallazgos y define próximos pasos con cada empresa.");
+  expect(within(welcome).getByRole("button", { name: /Acceder a la plataforma/ })).toBeTruthy();
+  expect(within(welcome).getByText(/Una solución de Ethical Strategists · © Ethical Strategists/)).toBeTruthy();
+  expect(within(welcome).getAllByRole("list")).toHaveLength(1); // only the three steps: no extra guarantee blocks
+  // Panel order: logo and platform, title and description, the flow, profile and access, participation note, footer.
+  const order = [welcome.querySelector("img"), within(welcome).getByRole("heading", { level: 1 }), steps, within(welcome).getByLabelText("Selecciona tu perfil"),
+    within(welcome).getByRole("button", { name: /Acceder a la plataforma/ }), within(welcome).getByText("¿Cómo participan las personas?"), within(welcome).getByText(/Ayuda · Metodología/)];
+  order.slice(1).forEach((node, i) => expect(order[i]!.compareDocumentPosition(node!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy());
+  expect(within(welcome).getByText("Acceso sin contraseña. No utilices datos reales.")).toBeTruthy();
+  expect(within(welcome).queryByText(/Acceso de demostración/)).toBeNull();
+  // The photo's generation with AI is recorded in the authorisation register; no "piloto" nor "escena ficticia" here.
+  expect(within(welcome).getByRole("img", { name: /Tres personas conversan/ }).closest("figure")?.textContent).toBe("Imagen generada con IA");
+  expect(within(welcome).getByLabelText("Selecciona tu perfil")).toBeTruthy();
+  expect(within(welcome).getByRole("option", { name: "Elige cómo quieres acceder" })).toBeTruthy();
+  const survey = within(welcome).getByText("¿Cómo participan las personas?").closest("p")!;
+  expect(survey.textContent).toBe("¿Cómo participan las personas? La encuesta se comparte con la plantilla mediante un enlace o código QR. Las personas responden sin crear una cuenta.");
+  // No technical explanations, no fictitious users, no product name for the survey aimed at employees.
+  expect(welcome.textContent).not.toMatch(/Entorno de demostración|Datos sintéticos|En producción|usuario ficticio|servidor|permisos|Pulse|piloto|escena ficticia/i);
+});
+
+test("el selector muestra cada perfil con su organización, y los colaboradores por su cartera, sin permisos entre paréntesis", async () => {
+  const signedIn: string[] = [];
+  render(<Login onSignIn={(id) => signedIn.push(id)} users={[
+    { id: "alejandro", label: "Alejandro, responsable de Ethical Strategists (aprueba y publica; cartera: Empresas 1 y 2)", role: "consultor" },
+    { id: "consultor-e2", label: "Consultor colaborador de Ethical Strategists (cartera: Empresa 2)", role: "consultor" },
+    { id: "consultora-e1", label: "Consultora colaboradora de Ethical Strategists (cartera: Empresa 1)", role: "consultor" },
+    { id: "corporativo-e1", label: "Usuario corporativo de la Empresa 1", role: "corporativo" },
+  ]} />);
+  const options = within(screen.getByLabelText("Selecciona tu perfil")).getAllByRole("option");
+  expect(options.map((o) => [o.getAttribute("value"), o.textContent])).toEqual([
+    ["", "Elige cómo quieres acceder"],
+    ["alejandro", "Alejandro, responsable de Ethical Strategists"],
+    ["consultor-e2", "Consultor · Empresa 2"],
+    ["consultora-e1", "Consultora · Empresa 1"],
+    ["corporativo-e1", "Usuario corporativo de la Empresa 1"],
+  ]);
+  // Same identities underneath: choosing the simplified name signs in with that profile, permissions and all.
+  const user = userEvent.setup();
+  await user.selectOptions(screen.getByLabelText("Selecciona tu perfil"), "alejandro");
+  await user.click(screen.getByRole("button", { name: /Acceder a la plataforma/ }));
+  await user.selectOptions(screen.getByLabelText("Selecciona tu perfil"), "Consultor · Empresa 2");
+  await user.click(screen.getByRole("button", { name: /Acceder a la plataforma/ }));
+  expect(signedIn).toEqual(["alejandro", "consultor-e2"]);
 });
 
 test("la bienvenida lleva a la cartera completa, sin elegir empresa, y el buscador abre el resumen de la empresa", async () => {
@@ -469,10 +530,10 @@ test("los identificadores de campaña se muestran como mes y año", () => {
 test("la persona empleada no inicia sesión: el acceso no la ofrece y la remite al enlace o QR de su campaña", async () => {
   location.hash = "#/consultoria/inicio";
   render(<App />);
-  const select = await screen.findByLabelText("Identidad de demostración");
+  const select = await screen.findByLabelText("Selecciona tu perfil");
   const options = within(select).getAllByRole("option").map((o) => o.getAttribute("value"));
   expect(options).toEqual(["", "consultora", "corporativo-otra"]);
-  expect(screen.getByText(/entra desde el enlace o el código QR/)).toBeTruthy();
+  expect(screen.getByText(/La encuesta se comparte con la plantilla mediante un enlace o código QR. Las personas responden sin crear una cuenta./)).toBeTruthy();
   expect(calls.some((c) => c.url !== "/api/v1/demo-users")).toBe(false);
 });
 
@@ -480,7 +541,7 @@ test("una identidad de empleado recordada en la pestaña no abre el espacio de t
   sessionStorage.setItem("cci.demo-identity", "empleado");
   location.hash = "#/consultoria/inicio";
   render(<App />);
-  expect(await screen.findByRole("heading", { level: 1, name: "Inicia sesión." })).toBeTruthy();
+  expect(await screen.findByRole("heading", { level: 1, name: "Escuchar para fortalecer la cultura ética." })).toBeTruthy();
   expect(calls.some((c) => c.user === "empleado")).toBe(false);
 });
 
@@ -494,12 +555,12 @@ test("la identidad de demo se conserva al recargar la pestaña y se olvida al ce
   location.hash = "#/consultoria/empresa-fixture";
   render(<App />);
   expect((await screen.findAllByText("Empresa de prueba")).length).toBeGreaterThan(0);
-  expect(screen.queryByRole("heading", { level: 1, name: "Inicia sesión." })).toBeNull();
+  expect(screen.queryByRole("heading", { level: 1, name: "Escuchar para fortalecer la cultura ética." })).toBeNull();
   await user.click(screen.getByRole("button", { name: /Cerrar sesión/ }));
   expect(await screen.findByRole("heading", { name: "Has cerrado sesión." })).toBeTruthy();
   expect(sessionStorage.getItem("cci.demo-identity")).toBeNull();
   cleanup();
   location.hash = "#/consultoria/inicio";
   render(<App />);
-  expect(await screen.findByRole("heading", { level: 1, name: "Inicia sesión." })).toBeTruthy();
+  expect(await screen.findByRole("heading", { level: 1, name: "Escuchar para fortalecer la cultura ética." })).toBeTruthy();
 });

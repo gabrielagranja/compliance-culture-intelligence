@@ -307,26 +307,68 @@
 }
 
 .workspace-login { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); min-height: 100vh; background: #f5f4ed; color: var(--navy); font-family: var(--font); }
-.workspace-login-panel { display: flex; flex-direction: column; justify-content: center; width: min(460px, 100%); margin: 0 auto; padding: 2.5rem 1.5rem; }
-.workspace-login-logo { width: 150px; height: auto; margin-bottom: 2rem; }
+.workspace-login-panel { display: flex; flex-direction: column; justify-content: center; width: min(530px, 100%); margin: 0 auto; padding: 2rem 1.5rem; }
+.workspace-login-logo { width: 160px; height: auto; margin-bottom: 1.5rem; }
 .workspace-login .workspace-product { margin: 0; font-size: 1.05rem; }
-.workspace-login h1 { margin: .8rem 0 .4rem; font: 700 2rem/1.1 var(--font); letter-spacing: -.02em; color: var(--navy); }
+.workspace-login h1 { margin: .8rem 0 .4rem; font: 700 2.2rem/1.1 var(--font); letter-spacing: -.02em; color: var(--navy); }
 .workspace-login h1:focus { outline: none; }
-.workspace-login-lead { margin: 0 0 1.75rem; color: var(--secondary); font-size: .9rem; }
+.workspace-login-lead { margin: 0 0 1.5rem; color: var(--secondary); font-size: 1rem; line-height: 1.55; }
 .workspace-login form { display: grid; gap: .5rem; margin: 0; }
-.workspace-login label { font-size: .8rem; font-weight: 700; }
-.workspace-login select { width: 100%; max-width: none; min-height: 44px; margin: 0; padding: .4rem .6rem; border: 1px solid var(--border); border-radius: 8px; background: #fff; font-size: .85rem; }
+.workspace-login label { font-size: .88rem; font-weight: 700; }
+.workspace-login select { width: 100%; max-width: none; min-height: 48px; margin: 0; padding: .45rem .75rem; border: 1px solid var(--border); border-radius: 8px; background: #fff; font-size: .95rem; }
 .workspace-login select[aria-invalid="true"] { border-color: #b3261e; }
 .workspace-login-error { margin: 0; color: #b3261e; font-size: .8rem; font-weight: 600; }
-.workspace-login-role { margin: 0 0 .75rem; min-height: 2.6em; color: var(--secondary); font-size: .8rem; }
-.workspace-login .button-primary { justify-self: start; display: inline-flex; gap: .4rem; min-height: 44px; padding: .6rem 1.4rem; border-radius: 999px; background: #2f5114; font-size: .9rem; }
-.workspace-login-notice { margin-top: 1.75rem; padding: .9rem 1rem; border-left: 4px solid #4d7d20; border-radius: 8px; background: #fff; font-size: .78rem; }
-.workspace-login-notice p { margin: 0; }
-.workspace-login-notice p + p { margin-top: .4rem; color: var(--secondary); }
-.workspace-login-trust { display: grid; gap: .45rem; margin: 1.25rem 0 0; padding: 0; list-style: none; font-size: .78rem; color: var(--secondary); }
-.workspace-login-trust li { position: relative; padding-left: 1.3rem; }
-.workspace-login-trust li::before { content: "\2713"; position: absolute; left: 0; color: var(--green-text); font-weight: 700; }
-.workspace-login-footer { margin: 2rem 0 0; color: var(--secondary); font-size: .7rem; line-height: 1.7; }
+.workspace-login .button-primary { justify-self: start; display: inline-flex; gap: .4rem; min-height: 46px; margin-top: .75rem; padding: .6rem 1.5rem; border-radius: 999px; background: #2f5114; font-size: .95rem; }
+.workspace-login-demo { margin: .25rem 0 0; color: var(--secondary); font-size: .78rem; }
+.workspace-login-survey { position: relative; margin: 1.9rem 0 0; padding-left: 1.6rem; color: var(--secondary); font-size: .9rem; line-height: 1.55; }
+.workspace-login-survey::before { content: ""; position: absolute; top: .3rem; left: .15rem; width: .6rem; height: .6rem; border-radius: 50%; background: #4d7d20; box-shadow: 0 0 0 4px #e3ecd8; }
+.workspace-login-survey strong { display: block; color: var(--navy); }
+/* Escucha → Comprende → Actúa: small numbers joined by a thin vertical line. */
+.workspace-login-steps { counter-reset: step; display: grid; gap: .9rem; margin: 0 0 1.6rem; padding: 0; list-style: none; font-size: .92rem; line-height: 1.5; color: var(--secondary); }
+.workspace-login-steps li { counter-increment: step; position: relative; padding-left: 2.5rem; }
+.workspace-login-steps li::before { content: counter(step); position: absolute; top: 0; left: 0; display: grid; place-items: center; box-sizing: border-box; width: 1.65rem; height: 1.65rem; border: 1.5px solid #4d7d20; border-radius: 50%; background: #fff; box-shadow: 0 0 0 4px #eaf0e2; color: var(--green-text); font-size: .78rem; font-weight: 700; line-height: 1; }
+.workspace-login-steps li:not(:last-child)::after { content: ""; position: absolute; top: 2.05rem; bottom: -.55rem; left: calc(.825rem - 2px); width: 4px; background: #a9bf92; -webkit-mask: radial-gradient(circle, #000 1.6px, transparent 2px) center top / 4px 7px repeat-y; mask: radial-gradient(circle, #000 1.6px, transparent 2px) center top / 4px 7px repeat-y; }
+.workspace-login-steps strong { display: block; color: var(--navy); }
+/* On load, the numbers and the line light up once in sequence (1 → line → 2 → line → 3) and return to
+   their resting look. Only the markers move: the texts are visible from the start and never wait. */
+.workspace-login-steps li::before { animation: login-step-number .7s ease-out both; }
+.workspace-login-steps li:not(:last-child)::after { animation: login-step-line .7s ease-out both; }
+.workspace-login-steps li:nth-child(1)::before { animation-delay: .3s; }
+.workspace-login-steps li:nth-child(1)::after { animation-delay: .6s; }
+.workspace-login-steps li:nth-child(2)::before { animation-delay: .9s; }
+.workspace-login-steps li:nth-child(2)::after { animation-delay: 1.2s; }
+.workspace-login-steps li:nth-child(3)::before { animation-delay: 1.5s; }
+@keyframes login-step-number {
+  0%, 100% { background: #fff; color: var(--green-text); box-shadow: 0 0 0 4px #eaf0e2; transform: scale(1); }
+  40% { background: #4d7d20; color: #fff; box-shadow: 0 0 0 6px rgba(77, 125, 32, .18); transform: scale(1.08); }
+}
+@keyframes login-step-line {
+  0%, 100% { background: #a9bf92; }
+  50% { background: #4d7d20; }
+}
+/* Access button: a discreet response to the pointer and a clear keyboard focus. */
+.workspace-login .button-primary { transition: background-color .15s ease, box-shadow .15s ease, transform .15s ease; }
+.workspace-login .button-primary:hover { background: #24400f; box-shadow: 0 4px 12px rgba(47, 81, 20, .22); transform: translateY(-1px); }
+.workspace-login .button-primary:active { box-shadow: 0 1px 4px rgba(47, 81, 20, .2); transform: translateY(0); }
+.workspace-login .button-primary:focus-visible { outline: 3px solid #2f5114; outline-offset: 3px; }
+/* Profile selector: a clear focus ring (the transparent outline keeps it visible in forced-colours mode). */
+.workspace-login select { transition: border-color .15s ease, box-shadow .15s ease; }
+.workspace-login select:focus { border-color: #4d7d20; outline: 2px solid transparent; box-shadow: 0 0 0 3px rgba(77, 125, 32, .3); }
+.workspace-login select:focus-visible { outline: 2px solid transparent; }
+/* The photo stays still, and nothing on this screen moves when reduced motion is requested. */
+@media (prefers-reduced-motion: reduce) {
+  .workspace-login-steps li::before, .workspace-login-steps li:not(:last-child)::after { animation: none; }
+  .workspace-login .button-primary, .workspace-login select { transition: none; }
+  .workspace-login .button-primary:hover, .workspace-login .button-primary:active { transform: none; }
+}
+.workspace-login-footer { margin: clamp(2.5rem, 7vh, 4rem) 0 0; color: #4a5560; font-size: .82rem; line-height: 1.75; }
+/* Desktop: a little less room before the footer so the Home fits at 1366 × 900; the gap stays clearly visible. */
+@media (min-width: 901px) {
+  .workspace-login-panel { padding-bottom: 1.5rem; }
+  .workspace-login-footer { margin-top: clamp(2.25rem, 4vh, 3.5rem); }
+}
+/* Still plain text, not links: dark green and a little heavier, with no underline, pointer or hover effect. */
+.workspace-login-footer-topics { color: #2f5114; font-weight: 600; }
 .workspace-login-visual { position: relative; overflow: hidden; }
 .workspace-login-visual .editorial-photo { position: absolute; inset: 0; margin: 0; }
 .workspace-login-visual .editorial-photo img { width: 100%; height: 100%; object-fit: cover; display: block; border-radius: 0; }
@@ -336,6 +378,24 @@
 @media (max-width: 900px) {
   .workspace-login { grid-template-columns: 1fr; }
   .workspace-login-visual { display: none; }
+}
+/* Phones: a tighter top block keeps the access button close to the first screen; body text keeps its size. */
+@media (max-width: 480px) {
+  .workspace-login-panel { padding: 1.25rem 1.25rem 1.5rem; }
+  .workspace-login-logo { width: 130px; margin-bottom: 1rem; }
+  .workspace-login h1 { font-size: 1.75rem; }
+  .workspace-login-lead { margin-bottom: 1.25rem; }
+  .workspace-login-steps { gap: .8rem; margin-bottom: 1.25rem; font-size: .88rem; }
+  .workspace-login-lead { font-size: .95rem; }
+}
+/* Short phones: tighten only the spacing, never the type, so the access button stays in the first view. */
+@media (max-width: 480px) and (max-height: 720px) {
+  .workspace-login-panel { padding-top: .9rem; }
+  .workspace-login-logo { margin-bottom: .7rem; }
+  .workspace-login h1 { margin-top: .6rem; }
+  .workspace-login-lead { margin-bottom: 1rem; }
+  .workspace-login-steps { gap: .6rem; margin-bottom: 1rem; }
+  .workspace-login .button-primary { margin-top: .5rem; }
 }
 .consultancy-root .workspace-login { width: 100%; max-width: none; margin: 0; padding: 0; }
 .workspace .workspace-search input { padding-left: 2.2rem; }

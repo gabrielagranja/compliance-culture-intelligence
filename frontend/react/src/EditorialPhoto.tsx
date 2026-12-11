@@ -17,6 +17,8 @@ export type Photo = {
 };
 
 const GENERATED = "Imagen generada para el piloto · escena ficticia";
+// The access screen's photo: its generation with ChatGPT is recorded in the authorisation register.
+const AI_GENERATED = "Imagen generada con IA";
 
 const team = {
   src: analisis,
@@ -28,7 +30,7 @@ export const photos: Partial<Record<PhotoSlot, Photo>> = {
   cartera: {
     src: cartera,
     alt: "Tres personas conversan mientras caminan por la terraza de un edificio de oficinas",
-    credit: GENERATED,
+    credit: AI_GENERATED,
   },
   pulse: {
     src: pulse,
