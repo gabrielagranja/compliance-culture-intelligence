@@ -481,7 +481,8 @@ html:has(.workspace-copilot-launch) { scroll-padding-bottom: 7rem; }
 
 /* ===== Analysis pages, as in the approved Figma screens (8-12-2026) ===== */
 .workspace-content { padding-bottom: 6rem; }
-.ws-page { display: grid; gap: 1rem; align-content: start; }
+/* One column no wider than the page: a wide table scrolls inside its .table-scroll instead of widening every card. */
+.ws-page { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; align-content: start; }
 .workspace .ws-page-header, .workspace .ws-tabs { max-width: none; margin: 0; padding: 0; }
 .ws-page-header { display: grid; gap: .55rem; margin: 0 0 .25rem; }
 .workspace .ws-page-header { margin-bottom: .25rem; }
