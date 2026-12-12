@@ -734,3 +734,7 @@ button.ws-plot-label[aria-pressed="true"] { color: #24420f; font-weight: 800; bo
   .workspace-sidebar a, .workspace-signout { flex: none; width: 100%; min-height: 44px; font-size: .9rem; white-space: normal; }
   .workspace-sidebar .workspace-search { order: 0; flex: none; margin: 0 0 .5rem; } /* first, as in the keyboard order */
 }
+
+/* Sidebar chooser (/consultoria/elegir): the existing action list, with room under its hint. */
+.ws-actions > .ws-note { margin: .25rem 0 .9rem; }
+.ws-chooser-change { margin: 1rem 0 0; }

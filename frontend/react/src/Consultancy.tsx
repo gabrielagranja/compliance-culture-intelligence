@@ -10,6 +10,7 @@ import Login from "./Login";
 import AnalysisHeader from "./AnalysisHeader";
 import { WorkspaceContext, useWorkspace } from "./workspaceContext";
 import AnalysisWorkspace from "./AnalysisWorkspace";
+import { CHOOSER, isSection, SECTIONS, sectionHref } from "./sections";
 import EditorialPhoto from "./EditorialPhoto";
 import { NO_PASSWORD_NOTICE, profileAbilities, profileName } from "./profileName";
 // Recharts is only downloaded when the comparison is opened.
@@ -353,6 +354,55 @@ function ConsultantHome({ user, companies }: { user: DemoUser; companies: Compan
       </ul>
     </section>
   </div>;
+}
+
+// A sidebar section that needs a company or an evaluation the route does not give (from Inicio, for example):
+// choose it here and go on to the section asked for. Only the companies and campaigns the API serves to this
+// profile are offered; with none, it says so.
+function SectionChooser({ user }: { user: DemoUser }) {
+  const { section = "", company: companyId } = useParams<{ section: string; company?: string }>();
+  const companies = useLoad(() => api.companies(user.id), [user.id]);
+  if (!isSection(section)) return <Redirect to="/consultoria/inicio" replace />;
+  const s = SECTIONS[section];
+  return <div className="ws-page">
+    <AnalysisHeader title={s.label} context="none" />
+    <Status load={companies}>{(list: Company[]) => {
+      const company = companyId ? list.find((c) => c.id === companyId) : undefined;
+      if (!list.length) return <section className="workspace-card"><p role="status">No tienes empresas en tu cartera, así que no hay nada que abrir en {s.label}.</p></section>;
+      // A portfolio of one: that company is the context, as everywhere else in the workspace.
+      if (!company && list.length === 1) return <Redirect to={sectionHref(section, list[0].id)} replace />;
+      if (company && s.needs === "empresa") return <Redirect to={s.to(company.id)} replace />;
+      if (!company) return <nav className="workspace-card ws-actions" aria-labelledby="chooser-title">
+        <h3 id="chooser-title">Elige la empresa</h3>
+        <p className="ws-note">{companyId ? "Esa empresa no está en tu cartera. " : ""}Para abrir {s.label}, elige primero la empresa.</p>
+        <ul>{list.map((c) => <li key={c.id}><Link href={sectionHref(section, c.id)}><strong>{c.name.replace(/ \(ficticia.*\)$/, "")}</strong><span>{s.needs === "evaluacion" ? "Después eliges la evaluación" : `Abrir ${s.label}`}</span></Link></li>)}</ul>
+      </nav>;
+      return <EvaluationChoice user={user} company={company} section={section} several={list.length > 1} />;
+    }}</Status>
+  </div>;
+}
+
+function EvaluationChoice({ user, company, section, several }: { user: DemoUser; company: Company; section: keyof typeof SECTIONS; several: boolean }) {
+  const s = SECTIONS[section];
+  const campaigns = useLoad(() => api.campaigns(user.id, company.id), [user.id, company.id]);
+  const name = company.name.replace(/ \(ficticia.*\)$/, "");
+  const change = several && <p className="ws-chooser-change"><Link className="ws-back" href={`${CHOOSER}/${section}`}>Cambiar de empresa</Link></p>;
+  return <Status load={campaigns}>{(list: Campaign[]) => {
+    // Analysis, findings, plans and reports exist only for closed campaigns; the most recent first.
+    const closed = list.filter((c) => c.status === "cerrada").sort((a, b) => b.id.localeCompare(a.id));
+    if (!closed.length) return <section className="workspace-card" aria-labelledby="chooser-title">
+      <h3 id="chooser-title">{name} todavía no tiene evaluaciones cerradas</h3>
+      <p role="status">{s.label} se abre sobre una evaluación cerrada. Los resultados se calculan al cerrar una campaña.</p>
+      <p><Link href={`/consultoria/${company.id}/campanas`}>Ver las campañas de {name} <span aria-hidden="true">→</span></Link></p>
+      {change}
+    </section>;
+    return <nav className="workspace-card ws-actions" aria-labelledby="chooser-title">
+      <h3 id="chooser-title">Elige la evaluación de {name}</h3>
+      <p className="ws-note">Para abrir {s.label}, elige la evaluación.</p>
+      <ul>{closed.map((c, i) => <li key={c.id}><Link href={s.to(company.id, c.id)}><strong>Evaluación de {c.label.toLowerCase()}</strong><span>{i === 0 ? "Cerrada · la más reciente" : "Cerrada"}</span></Link></li>)}</ul>
+      {change}
+    </nav>;
+  }}</Status>;
 }
 
 function CampaignsView({ user }: { user: DemoUser }) {
@@ -847,6 +897,7 @@ export default function Consultancy() {
           <Route path="/consultoria/inicio"><WorkspaceHome user={selected} /></Route>
           <Route path="/consultoria/equipo"><TeamSettingsView user={selected} users={list} section="equipo" /></Route>
           <Route path="/consultoria/configuracion"><TeamSettingsView user={selected} users={list} section="configuracion" /></Route>
+          {selected?.role === "consultor" && <Route path={`${CHOOSER}/:section/:company?`}><SectionChooser user={selected} /></Route>}
           {/* Links shared before preparing and previewing became one page still open it. */}
           {selected && <Route path="/consultoria/:company/campanas/:campaign/vista-previa"><CampaignPage user={selected} /></Route>}
           {selected && <Route path="/consultoria/:company/campanas/:campaign"><CampaignPage user={selected} /></Route>}
