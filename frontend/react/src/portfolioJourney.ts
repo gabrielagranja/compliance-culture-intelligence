@@ -2,8 +2,9 @@ import { api, review, type ActionPlan, type Campaign, type Company, type Insight
 
 // Where each evaluation of the portfolio stands in Escucha · Comprende · Actúa, what needs attention and the
 // next action available, derived only from data the API already serves: campaigns and their status, the
-// findings of each closed campaign, the company's action plans, the results published in the portal and the
-// planned closing date of an open campaign. Nothing is estimated: what cannot be loaded is reported as such.
+// findings of each closed campaign, the company's action plans, the results published in the portal (and when),
+// the participation of the latest closed campaign and the planned closing date of an open campaign. Nothing is
+// estimated: what cannot be loaded is reported as such, and a figure the backend protects is simply not shown.
 
 export type Step = "escucha" | "comprende" | "actua";
 export const STEPS: { id: Step; label: string; text: string }[] = [
@@ -22,17 +23,24 @@ export type CompanyData = {
   published: string[] | null;
   // Planned closing date (YYYY-MM-DD) of the campaign in progress, when it has one.
   closesOn: string | null;
+  // When each campaign's results were published in the portal (ISO date), by campaign id.
+  publishedAt?: Record<string, string>;
+  // Participation of the latest closed campaign, only when the backend publishes it (never a protected group).
+  participation?: { campaign: string; responses: number; headcount: number; percent: number } | null;
 };
 
 // `state` says exactly what each step counts: an open or draft measurement; a closed evaluation still without
 // an action plan; a plan with open actions or with all of them closed.
 export type EvaluationState = "abierta" | "borrador" | "analisis" | "plan_en_curso" | "plan_terminado";
-export type Evaluation = { campaign: Campaign; step: Step; kind: "medicion" | "evaluacion" | "plan"; state: EvaluationState; detail: string };
+// `facts`: checked context for the evaluation (participation, publication date); empty when there is none.
+export type Evaluation = { campaign: Campaign; step: Step; kind: "medicion" | "evaluacion" | "plan"; state: EvaluationState; detail: string; facts: string[] };
 // inmediata: something is late or stuck and needs acting on now; seguimiento: a task to review or continue;
 // informativo: a state worth knowing that is not a problem by itself (results not yet published).
 export type Level = "inmediata" | "seguimiento" | "informativo";
 export const LEVELS: Record<Level, string> = { inmediata: "Atención inmediata", seguimiento: "Seguimiento", informativo: "Informativo" };
-export type Attention = { company: string; title: string; note: string; href: string; order: number; level: Level };
+// Each notice says what happens (title), where (company and evaluation), why when there is more to say (reason)
+// and what to do (action), which is also where `href` leads.
+export type Attention = { company: string; title: string; context: string; reason: string | null; action: string; href: string; order: number; level: Level };
 export type NextAction = { label: string; href: string };
 export type CompanyJourney = { company: Company; name: string; evaluations: Evaluation[]; attention: Attention[]; next: NextAction; incomplete: boolean };
 
@@ -60,16 +68,22 @@ export function journeyOf(data: CompanyData, today: string): CompanyJourney {
 
   const evaluations: Evaluation[] = [];
   const attention: Attention[] = [];
-  const add = (order: number, level: Level, title: string, note: string, href: string) => attention.push({ company: name, title, note, href, order, level });
+  const add = (order: number, level: Level, title: string, context: string, reason: string | null, action: string, href: string) => attention.push({ company: name, title, context, reason, action, href, order, level });
+  const facts = (campaign: Campaign) => [
+    data.participation?.campaign === campaign.id ? `Participación: ${data.participation.responses} de ${data.participation.headcount} (${formatPercent(data.participation.percent)})` : null,
+    data.publishedAt?.[campaign.id] ? `Publicada en el portal el ${formatDate(data.publishedAt[campaign.id])}` : null,
+  ].filter((f): f is string => f !== null);
 
   if (current) {
     const past = current.status === "abierta" && data.closesOn !== null && data.closesOn < today;
     evaluations.push({
       campaign: current, step: "escucha", kind: "medicion", state: current.status === "abierta" ? "abierta" : "borrador",
       detail: current.status === "abierta" ? "Abierta: recoge respuestas. Los resultados se calculan al cerrarla." : "En borrador: todavía no la ha recibido nadie.",
+      facts: current.status === "abierta" && data.closesOn ? [`Cierre previsto el ${formatDate(data.closesOn)}`] : [],
     });
-    if (current.status === "borrador") add(4, "seguimiento", `Campaña de ${lower(current.label)} en borrador`, `${name} · pendiente de abrir`, `${root}/campanas/${current.id}`);
-    if (past) add(1, "inmediata", "Fecha prevista de cierre superada", `${name} · ${current.label}: ciérrala para analizarla`, `${root}/campanas/${current.id}`);
+    const where = `Medición de ${lower(current.label)}`;
+    if (current.status === "borrador") add(4, "seguimiento", `Campaña de ${lower(current.label)} en borrador`, where, "Todavía no la ha recibido nadie.", "Continuar preparando la campaña", `${root}/campanas/${current.id}`);
+    if (past) add(1, "inmediata", "Fecha prevista de cierre superada", where, `Debía cerrarse el ${formatDate(data.closesOn!)}; sin cerrarla no se puede analizar.`, "Cerrar la campaña", `${root}/campanas/${current.id}`);
   }
 
   if (latest) {
@@ -78,34 +92,36 @@ export function journeyOf(data: CompanyData, today: string): CompanyJourney {
     const pending = list ? list.filter((f) => !REVIEWED.includes(f.status)).length : null;
     const unpublished = data.published ? !data.published.includes(latest.id) : null;
     if (latestPlan) {
-      evaluations.push({ campaign: latest, step: "actua", kind: "plan", state: latestPlan.open.length ? "plan_en_curso" : "plan_terminado", detail: planDetail(latestPlan.open, latestPlan.all) });
+      evaluations.push({ campaign: latest, step: "actua", kind: "plan", state: latestPlan.open.length ? "plan_en_curso" : "plan_terminado", detail: planDetail(latestPlan.open, latestPlan.all), facts: facts(latest) });
     } else {
       const parts = [
         pending === null ? "Hallazgos no disponibles" : list!.length === 0 ? "Sin hallazgos todavía" : pending > 0 ? plural(pending, "hallazgo por revisar", "hallazgos por revisar") : "Hallazgos revisados",
         unpublished === null ? null : unpublished ? "resultados sin publicar en el portal" : "resultados publicados en el portal",
       ].filter(Boolean);
-      evaluations.push({ campaign: latest, step: "comprende", kind: "evaluacion", state: "analisis", detail: `${parts.join("; ")}.` });
+      evaluations.push({ campaign: latest, step: "comprende", kind: "evaluacion", state: "analisis", detail: `${parts.join("; ")}.`, facts: facts(latest) });
     }
-    if (pending) add(2, "seguimiento", plural(pending, "hallazgo por revisar", "hallazgos por revisar"), `${name} · ${latest.label}`, `${base}/revision`);
-    if (unpublished) add(5, "informativo", "Resultados sin publicar en el portal", `${name} · ${latest.label}: la empresa todavía no los ve`, `${base}/informes`);
+    const where = `Evaluación de ${lower(latest.label)}`;
+    if (pending) add(2, "seguimiento", plural(pending, "hallazgo por revisar", "hallazgos por revisar"), where, "Pendientes de aprobar o descartar.", "Revisar los hallazgos", `${base}/revision`);
+    if (unpublished) add(5, "informativo", "Resultados sin publicar en el portal", where, "La empresa todavía no los ve.", "Ver informes y publicación", `${base}/informes`);
   }
 
-  if (earlierPlan) evaluations.push({ campaign: earlierPlan.campaign, step: "actua", kind: "plan", state: "plan_en_curso", detail: planDetail(earlierPlan.open, earlierPlan.all) });
+  if (earlierPlan) evaluations.push({ campaign: earlierPlan.campaign, step: "actua", kind: "plan", state: "plan_en_curso", detail: planDetail(earlierPlan.open, earlierPlan.all), facts: facts(earlierPlan.campaign) });
 
   for (const plan of plans) {
     const href = `${root}/${plan.campaign.id}/planes`;
     const overdue = plan.open.filter((a) => a.overdue).length;
     const blocked = plan.open.filter((a) => a.status === "bloqueada").length;
     const cancel = plan.open.filter((a) => a.status === "cancelacion_propuesta").length;
-    if (overdue) add(0, "inmediata", plural(overdue, "acción vencida", "acciones vencidas"), `${name} · plan de ${lower(plan.campaign.label)}`, href);
-    if (blocked) add(1, "inmediata", plural(blocked, "acción bloqueada", "acciones bloqueadas"), `${name} · plan de ${lower(plan.campaign.label)}`, href);
-    if (cancel) add(2, "seguimiento", plural(cancel, "cancelación propuesta", "cancelaciones propuestas"), `${name} · plan de ${lower(plan.campaign.label)}: requiere aprobación`, href);
+    const where = `Plan de ${lower(plan.campaign.label)}`;
+    if (overdue) add(0, "inmediata", plural(overdue, "acción vencida", "acciones vencidas"), where, "Han superado su fecha límite sin completarse.", "Revisar el plan de acción", href);
+    if (blocked) add(1, "inmediata", plural(blocked, "acción bloqueada", "acciones bloqueadas"), where, null, "Revisar el plan de acción", href);
+    if (cancel) add(2, "seguimiento", plural(cancel, "cancelación propuesta", "cancelaciones propuestas"), where, "Requiere aprobación.", "Revisar el plan de acción", href);
   }
 
   attention.sort((a, b) => a.order - b.order);
   const first = attention[0];
   const next: NextAction = first
-    ? { label: nextLabel(first), href: first.href }
+    ? { label: first.action, href: first.href }
     : current?.status === "abierta" ? { label: "Ver el enlace y el QR", href: `${root}/campanas/${current.id}` }
     : !campaigns.length ? { label: "Preparar la primera campaña", href: `${root}/campanas` }
     : { label: `Ver el resumen de ${name}`, href: root };
@@ -119,11 +135,16 @@ function planDetail(open: ActionPlan[], all: ActionPlan[]) {
   return `Plan de acción en curso: ${plural(open.length, "acción abierta", "acciones abiertas")}${overdue ? `, ${plural(overdue, "vencida", "vencidas")}` : ""}.`;
 }
 
-function nextLabel(item: Attention) {
-  if (item.href.endsWith("/revision")) return "Revisar los hallazgos";
-  if (item.href.endsWith("/informes")) return "Ver informes y publicación";
-  if (item.href.endsWith("/planes")) return "Revisar el plan de acción";
-  return item.title.startsWith("Fecha prevista") ? "Cerrar la campaña" : "Continuar preparando la campaña";
+export function evaluationTitle(e: Pick<Evaluation, "campaign" | "kind">) {
+  const when = lower(e.campaign.label);
+  return e.kind === "medicion" ? `Medición de ${when}` : e.kind === "plan" ? `Plan de ${when}` : `Evaluación de ${when}`;
+}
+
+const formatPercent = (n: number) => `${n.toLocaleString("es-ES", { maximumFractionDigits: 0 })} %`;
+// "2026-12-08T21:15:05+00:00" or "2026-12-10" → "8 de diciembre de 2026" (a bare date is read as a local date).
+export function formatDate(value: string) {
+  const date = /^\d{4}-\d{2}-\d{2}$/.test(value) ? new Date(`${value}T12:00:00`) : new Date(value);
+  return date.toLocaleDateString("es-ES", { day: "numeric", month: "long", year: "numeric" });
 }
 
 // Portfolio totals for the journey summary: evaluations at each step, broken down by the states they include.
@@ -162,12 +183,15 @@ export async function loadCompany(user: string, company: Company): Promise<Compa
   const campaigns = await api.campaigns(user, company.id);
   const closed = campaigns.filter((c) => c.status === "cerrada");
   const open = campaigns.find((c) => c.status === "abierta");
-  const [findingLists, actions, portal, settings] = await Promise.all([
+  const latest = [...closed].sort((a, b) => a.id.localeCompare(b.id)).at(-1);
+  const [findingLists, actions, portal, settings, results] = await Promise.all([
     Promise.all(closed.map((c) => review.list(user, company.id, c.id).catch(() => null))),
     api.actions(user, company.id).then((r) => r.actions).catch(() => null),
     api.portal(user, company.id).catch(() => null),
     open ? api.campaignSettings(user, company.id, open.id).catch(() => null) : Promise.resolve(null),
+    latest ? api.results(user, company.id, latest.id).catch(() => null) : Promise.resolve(null),
   ]);
+  const population = results?.company;
   return {
     company,
     campaigns,
@@ -175,6 +199,11 @@ export async function loadCompany(user: string, company: Company): Promise<Compa
     actions,
     published: portal ? portal.results.map((r) => r.campaign.id) : null,
     closesOn: settings?.closes_on ?? null,
+    publishedAt: portal ? Object.fromEntries(portal.results.map((r) => [r.campaign.id, r.published_at])) : {},
+    // Only a published population carries its figures; a protected one shows nothing.
+    participation: latest && population?.status === "published" && population.responses !== undefined && population.headcount !== undefined && population.participation_percent !== undefined
+      ? { campaign: latest.id, responses: population.responses, headcount: population.headcount, percent: population.participation_percent }
+      : null,
   };
 }
 

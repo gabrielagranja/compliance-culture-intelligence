@@ -22,6 +22,9 @@ test("una medición en curso convive con el plan de la evaluación anterior: Esc
     ["1 hallazgo por revisar", "seguimiento", "/consultoria/e1/2026-11/revision"],
   ]);
   expect(j.next).toEqual({ label: "Revisar el plan de acción", href: "/consultoria/e1/2026-11/planes" });
+  // Each notice carries its context, reason and the action its link leads to.
+  expect(j.attention[0]).toMatchObject({ company: "Empresa 1", context: "Plan de noviembre de 2026", reason: "Han superado su fecha límite sin completarse.", action: "Revisar el plan de acción" });
+  expect(j.attention[1]).toMatchObject({ context: "Evaluación de noviembre de 2026", reason: "Pendientes de aprobar o descartar.", action: "Revisar los hallazgos" });
   expect(stepCounts([j])).toEqual({ escucha: 1, comprende: 0, actua: 1 });
   // Each number says which states it includes.
   const states = stateCounts([j]);
@@ -69,7 +72,7 @@ test("sin campañas, la siguiente acción es preparar la primera; un borrador pi
 });
 
 test("los avisos de atención inmediata se muestran siempre; los de seguimiento completan hasta tres; los informativos nunca se mezclan", () => {
-  const n = (level: Level, title: string): Attention => ({ company: "E", title, note: "", href: "#", order: 0, level });
+  const n = (level: Level, title: string): Attention => ({ company: "E", title, context: "", reason: null, action: "", href: "#", order: 0, level });
   const all = [n("inmediata", "vencida"), n("inmediata", "bloqueada"), n("inmediata", "cierre superado"), n("inmediata", "otra bloqueada"), n("seguimiento", "hallazgos"), n("informativo", "sin publicar")];
   expect(priorityNotices(all).map((a) => a.title)).toEqual(["vencida", "bloqueada", "cierre superado", "otra bloqueada"]);
   expect(priorityNotices(all.slice(4)).map((a) => a.title)).toEqual(["hallazgos"]);
@@ -84,4 +87,23 @@ test("cada recuento describe solo los estados que incluye", () => {
   expect(stepDescription("actua", zero)).toBe("Ninguna con plan de acción");
   expect(stepDescription("actua", { ...zero, plan_terminado: 1 })).toBe("Con plan de acción terminado");
   expect(stepDescription("actua", { ...zero, plan_en_curso: 2, plan_terminado: 1 })).toBe("Con plan de acción: 2 en curso · 1 terminado");
+});
+
+test("cada evaluación muestra solo el contexto comprobado: participación publicada, fecha de publicación y cierre previsto", () => {
+  const campaigns = [campaign("2026-11", "Noviembre de 2026", "cerrada"), campaign("2026-12", "Diciembre de 2026", "abierta")];
+  const j = journeyOf(base({
+    campaigns, findings: { "2026-11": [] }, published: ["2026-11"], closesOn: "2026-12-20",
+    publishedAt: { "2026-11": "2026-12-08T21:15:05+00:00" },
+    participation: { campaign: "2026-11", responses: 215, headcount: 250, percent: 86 },
+  }), "2026-12-11");
+  expect(j.evaluations.map((e) => e.facts)).toEqual([
+    ["Cierre previsto el 20 de diciembre de 2026"],
+    ["Participación: 215 de 250 (86 %)", "Publicada en el portal el 8 de diciembre de 2026"],
+  ]);
+  // Without those data (a protected population, nothing published), nothing is shown in their place.
+  const bare = journeyOf(base({ campaigns, findings: { "2026-11": [] }, published: [], participation: null }), "2026-12-11");
+  expect(bare.evaluations.map((e) => e.facts)).toEqual([[], []]);
+  // A closing date already passed says when it was due.
+  const late = journeyOf(base({ campaigns, findings: { "2026-11": [] }, published: ["2026-11"], closesOn: "2026-12-10" }), "2026-12-11");
+  expect(late.attention[0]).toMatchObject({ level: "inmediata", reason: "Debía cerrarse el 10 de diciembre de 2026; sin cerrarla no se puede analizar.", action: "Cerrar la campaña" });
 });

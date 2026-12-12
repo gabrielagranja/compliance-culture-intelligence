@@ -179,7 +179,8 @@ export default function WorkspaceShell({ users, user, companies = [], company, c
     return () => window.removeEventListener("scroll", update);
   }, [path]);
   // Analysis, findings, plans and reports are dense: there the chip stays compact so it never covers links or fields.
-  const workArea = /\/\d{4}-\d{2}(?:\/|$)|\/evolucion$/.test(path);
+  // The start screen is a work area too: the launcher starts compact so it covers none of its controls.
+  const workArea = /\/\d{4}-\d{2}(?:\/|$)|\/evolucion$|^\/consultoria\/inicio$/.test(path);
   const content = useRef<HTMLDivElement>(null);
   useEffect(() => { content.current?.focus({ preventScroll: true }); setCopilotOpen(false); }, [path]);
   const signOut = () => { onUserChange(""); navigate("/consultoria/sesion-cerrada"); };
@@ -244,8 +245,7 @@ export default function WorkspaceShell({ users, user, companies = [], company, c
       </>}
       <footer className="workspace-footer">
         <span>Ayuda · Metodología · Privacidad · Accesibilidad</span>
-        <span>© Ethical Strategists. Todos los derechos reservados.</span>
-        <span className="workspace-environment">Datos sintéticos · Demostración</span>
+        <span>© Ethical Strategists</span>
       </footer>
     </div>
   );
