@@ -9,6 +9,7 @@ import Login from "./Login";
 import results from "./fixtures/campaign-results.json";
 import { signIn } from "./testAuth";
 import { campaignName } from "./workspaceContext";
+import { suggestedMonth } from "./surveys";
 import { questionnaire } from "./pulseData";
 
 const users = [
@@ -105,23 +106,30 @@ function campaignServer(initial: Partial<{ status: string; label: string; welcom
   return sent;
 }
 
-test("la consultora prepara la campaña en borrador, la personaliza, la previsualiza y la abre con enlace y QR", async () => {
+test("la consultora crea la encuesta, la personaliza, la previsualiza y la abre con enlace y QR", async () => {
+  // Only the date is fixed (March 2027), so «Crear encuesta» suggests that month.
+  vi.useFakeTimers({ now: new Date("2027-03-10T10:00:00"), toFake: ["Date"] });
   const sent = campaignServer();
   const user = userEvent.setup();
   render(<App />);
   await signIn(user, "consultora");
   location.hash = "#/consultoria/empresa-fixture/campanas";
-  await user.type(await screen.findByLabelText("Mes de la nueva campaña (AAAA-MM)"), "2027-03");
-  await user.type(screen.getByLabelText("Nombre"), "Marzo");
-  await user.click(screen.getByRole("button", { name: "Preparar campaña" }));
-  expect(await screen.findByRole("heading", { level: 3, name: "Marzo" })).toBeTruthy();
+  // «Crear encuesta» creates the draft right away and opens it on «Personaliza».
+  await user.click(await screen.findByRole("button", { name: "Crear encuesta" }));
+  expect(await screen.findByRole("heading", { level: 3, name: "Marzo de 2027" })).toBeTruthy();
   expect(location.hash).toBe("#/consultoria/empresa-fixture/campanas/2027-03");
+  expect(sent.find((s) => s.method === "POST")?.body).toEqual({ id: "2027-03", label: "Marzo de 2027" });
+  expect(screen.getByRole("heading", { level: 3, name: "Personaliza la encuesta" })).toBeTruthy();
+  expect(screen.getByRole("heading", { level: 4, name: /Datos/ })).toBeTruthy();
+  expect(screen.getByText("Todos los cambios están guardados.")).toBeTruthy();
   // Steps on the left, starting on personalising; the live preview on the right.
   const steps = screen.getByRole("navigation", { name: "Pasos de la campaña" });
   expect(within(steps).getByRole("button", { name: /Personaliza/ }).getAttribute("aria-current")).toBe("step");
-  await user.clear(screen.getByLabelText("Nombre de la campaña"));
-  await user.type(screen.getByLabelText("Nombre de la campaña"), "Marzo de 2027");
-  await user.type(screen.getByLabelText("Mensaje de bienvenida para la plantilla (opcional)"), "Gracias por participar.");
+  await user.type(screen.getByLabelText("Nombre de la campaña"), " · Pulse");
+  // Each block says when it has changes not saved, and so does the save bar.
+  expect(screen.getByRole("heading", { level: 4, name: /Datos.*Sin guardar/ })).toBeTruthy();
+  expect(screen.getByText(/Cambios sin guardar en Datos\./)).toBeTruthy();
+  await user.type(screen.getByLabelText("Mensaje de bienvenida (opcional)"), "Gracias por participar.");
   const intro = screen.getByLabelText("Introducción") as HTMLTextAreaElement;
   expect(intro.value).toBe(questionnaire.introduction);
   await user.clear(intro);
@@ -139,7 +147,7 @@ test("la consultora prepara la campaña en borrador, la personaliza, la previsua
   expect((screen.getByLabelText("Introducción") as HTMLTextAreaElement).value).toBe("Cinco minutos para mejorar juntos.");
   await user.click(screen.getByRole("button", { name: "Guardar cambios" }));
   expect(await screen.findByText("Cambios guardados.")).toBeTruthy();
-  expect(sent.find((s) => s.method === "PUT")?.body).toEqual({ label: "Marzo de 2027", welcome: "Gracias por participar.", introduction: "Cinco minutos para mejorar juntos." });
+  expect(sent.find((s) => s.method === "PUT")?.body).toEqual({ label: "Marzo de 2027 · Pulse", welcome: "Gracias por participar.", introduction: "Cinco minutos para mejorar juntos." });
   expect(within(screen.getByRole("region", { name: "Cuestionario en vista previa" })).getByText("Gracias por participar.")).toBeTruthy();
   // Review, then send: opening asks for confirmation, then shows the link and its QR.
   await user.click(screen.getByRole("button", { name: /Continuar: revisar/ }));
@@ -155,13 +163,75 @@ test("la consultora prepara la campaña en borrador, la personaliza, la previsua
   const mail = new URL(screen.getByRole("link", { name: "Preparar correo con el enlace" }).getAttribute("href") ?? "");
   expect(mail.protocol).toBe("mailto:");
   expect(mail.pathname).toBe("");
-  expect(mail.searchParams.get("subject")).toBe("Encuesta Pulse · Marzo de 2027");
+  expect(mail.searchParams.get("subject")).toBe("Encuesta Pulse · Marzo de 2027 · Pulse");
   expect(mail.searchParams.get("body")).toContain("Gracias por participar.");
   expect(mail.searchParams.get("body")).toContain(link.value);
   expect(screen.getByText(/cualquiera con el enlace puede responder, también más de una vez/)).toBeTruthy();
   expect(screen.queryByLabelText("Nombre de la campaña")).toBeNull();
   expect(sent.some((s) => s.url.startsWith("/api/v1/pulse"))).toBe(false);
+  vi.useRealTimers();
 }, 20000);
+
+test("con una encuesta abierta, «Crear encuesta» explica la regla en un diálogo accesible y no crea nada", async () => {
+  const sent = campaignServer({ status: "abierta", label: "Diciembre de 2026" });
+  const user = userEvent.setup();
+  render(<App />);
+  await signIn(user, "consultora");
+  location.hash = "#/consultoria/empresa-fixture/campanas";
+  const create = await screen.findByRole("button", { name: "Crear encuesta" });
+  await waitFor(() => expect(create.getAttribute("aria-haspopup")).toBe("dialog"));
+  expect(screen.queryByText(/Solo puede haber una encuesta en curso/)).toBeNull(); // no fixed notice on the page
+  await user.click(create);
+  const dialog = screen.getByRole("dialog", { name: "Ya hay una encuesta abierta" });
+  expect(dialog.getAttribute("aria-modal")).toBe("true");
+  expect(within(dialog).getByText("Solo puede haber una encuesta en curso por empresa y la de diciembre de 2026 está abierta: ciérrala antes de crear otra.")).toBeTruthy();
+  const open = within(dialog).getByRole("link", { name: "Ver encuesta abierta" });
+  expect(open.getAttribute("href")).toBe("#/consultoria/empresa-fixture/campanas/2027-03");
+  // Keyboard: the focus starts inside, Tab stays inside, Escape closes and returns to the button.
+  expect(document.activeElement).toBe(open);
+  await user.tab();
+  expect(document.activeElement).toBe(within(dialog).getByRole("button", { name: "Volver" }));
+  await user.tab();
+  expect(document.activeElement).toBe(open);
+  await user.keyboard("{Escape}");
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(document.activeElement).toBe(create);
+  await user.click(create);
+  await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Volver" }));
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(sent.some((s) => s.method === "POST")).toBe(false);
+});
+
+test("sin empresa elegida, «Crear encuesta» pide la empresa de la cartera y abre el borrador en «Personaliza»", async () => {
+  vi.useFakeTimers({ now: new Date("2027-03-10T10:00:00"), toFake: ["Date"] });
+  try {
+    const sent = campaignServer();
+    const user = userEvent.setup();
+    render(<App />);
+    await signIn(user, "consultora");
+    location.hash = "#/consultoria/cartera/campanas";
+    const create = await screen.findByRole("button", { name: "Crear encuesta" });
+    expect(create.getAttribute("aria-expanded")).toBe("false");
+    await user.click(create);
+    const company = screen.getByRole("combobox", { name: "Empresa" }) as HTMLSelectElement;
+    expect([...company.options].map((o) => o.textContent)).toEqual(["Elige una empresa de tu cartera", "Empresa de prueba"]);
+    await user.click(await screen.findByRole("button", { name: "Crear el borrador" }));
+    expect(await screen.findByRole("heading", { level: 3, name: "Personaliza la encuesta" })).toBeTruthy();
+    expect(location.hash).toBe("#/consultoria/empresa-fixture/campanas/2027-03");
+    expect(sent.filter((s) => s.method === "POST").map((s) => s.user)).toEqual(["consultora"]);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+test("el mes que propone una encuesta nueva es el actual o el siguiente libre", () => {
+  const c = (id: string) => ({ id, label: id, questionnaire_version: "pulse-v2", status: "cerrada" });
+  const today = new Date("2026-12-12T10:00:00");
+  expect(suggestedMonth([], today)).toBe("2026-12");
+  expect(suggestedMonth([c("2026-10")], today)).toBe("2026-12");
+  expect(suggestedMonth([c("2026-12")], today)).toBe("2027-01");
+  expect(suggestedMonth([c("2027-01"), c("2026-11")], today)).toBe("2027-02");
+});
 
 test("la consultora añade preguntas propias: se ven en la vista previa al escribirlas y se guardan con la campaña", async () => {
   const sent = campaignServer({ status: "borrador", label: "Marzo de 2027" });
@@ -170,7 +240,7 @@ test("la consultora añade preguntas propias: se ven en la vista previa al escri
   await signIn(user, "consultora");
   location.hash = "#/consultoria/empresa-fixture/campanas/2027-03";
   await screen.findByRole("heading", { level: 3, name: "Personaliza la encuesta" });
-  expect(screen.getByText(/No cuentan en los indicadores, la evolución ni los hallazgos/)).toBeTruthy();
+  expect(screen.getByText(/Ni la pregunta abierta ni las preguntas propias cuentan en los indicadores, la evolución ni los hallazgos/)).toBeTruthy();
   await user.click(screen.getByRole("button", { name: "Añadir pregunta propia" }));
   await user.click(screen.getByLabelText("Pregunta propia 1"));
   await user.paste("¿Conoces el protocolo de regalos?");
@@ -206,6 +276,16 @@ test("una campaña cerrada muestra sus preguntas propias solo agregadas y proteg
   await signIn(user, "consultora");
   location.hash = "#/consultoria/empresa-fixture/campanas/2027-03";
   const table = await screen.findByRole("region", { name: "Resultados de las preguntas propias" });
+  // Its configuration is only read: no editor, and it says why.
+  const sections = screen.getByRole("navigation", { name: "Secciones de la campaña" });
+  await user.click(within(sections).getByRole("button", { name: /Configuración/ }));
+  expect(screen.getByRole("heading", { level: 3, name: "Configuración de la encuesta" })).toBeTruthy();
+  expect(screen.getByText(/La encuesta está cerrada: su configuración ya no se puede modificar/)).toBeTruthy();
+  expect(screen.queryByRole("textbox")).toBeNull();
+  expect(screen.queryByRole("button", { name: "Guardar cambios" })).toBeNull();
+  expect(screen.getByText("¿Conoces el protocolo?")).toBeTruthy();
+  await user.click(within(sections).getByRole("button", { name: /Resultados/ }));
+  await screen.findByRole("region", { name: "Resultados de las preguntas propias" });
   expect(within(table).getByText(/Fortaleza 75 %/)).toBeTruthy();
   expect(within(table).getByText("Protegida: menos de 5 respuestas")).toBeTruthy();
   expect(screen.getByText(/sin desglose por área/)).toBeTruthy();

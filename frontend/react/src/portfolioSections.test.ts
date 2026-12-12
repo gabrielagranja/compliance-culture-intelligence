@@ -34,8 +34,8 @@ test("Encuestas: borrador, abierta y cerrada, con la acción de cada una", () =>
   const rows = sectionRows("campanas", data());
   expect(rows.map((r) => [r.item, r.state, r.action, r.href])).toEqual([
     ["Diciembre de 2026", "Abierta", "Ver el enlace y el QR", "/consultoria/e1/campanas/2026-12"],
-    ["Noviembre de 2026", "Cerrada", "Ver el análisis", "/consultoria/e1/2026-11"],
-    ["Junio de 2026", "Cerrada", "Ver el análisis", "/consultoria/e1/2026-06"],
+    ["Noviembre de 2026", "Cerrada", "Ver los resultados", "/consultoria/e1/2026-11"],
+    ["Junio de 2026", "Cerrada", "Ver los resultados", "/consultoria/e1/2026-06"],
   ]);
   expect(rows[0].detail).toContain("cierre previsto el 20 de diciembre de 2026");
   expect(sectionRows("campanas", data({ campaigns: [] }))).toMatchObject([{ state: "Sin encuestas", action: "Preparar la primera campaña", href: "/consultoria/e1/campanas" }]);

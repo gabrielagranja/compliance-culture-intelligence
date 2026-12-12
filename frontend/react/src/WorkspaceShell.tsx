@@ -226,8 +226,9 @@ export default function WorkspaceShell({ users, user, companies = [], company, c
   const items = consultant ? [
     { icon: "inicio", label: "Inicio", href: "/consultoria/inicio", match: /^\/consultoria\/inicio$/ },
     { icon: "empresas", label: "Empresas", href: "/consultoria", match: /^\/consultoria(?:\/(?!inicio$|equipo$|configuracion$|cartera$)[^/]+)?$/ },
-    section("campanas", "Encuestas", "campanas", /\/campanas$/),
-    section("analisis", "Análisis", "analisis", /\/analisis(?:\/|$)|\/evolucion$|\/\d{4}-\d{2}$/),
+    // A survey's own page (…/campanas/<id>) is Encuestas, not the analysis of that month.
+    section("campanas", "Encuestas", "campanas", /\/campanas(?:\/|$)/),
+    section("analisis", "Análisis", "analisis", /\/analisis(?:\/|$)|\/evolucion$|^\/consultoria\/[^/]+\/\d{4}-\d{2}$/),
     section("hallazgos", "Hallazgos", "hallazgos", /\/revision$/),
     section("planes", "Planes de acción", "planes", /\/planes$/),
     section("informes", "Informes", "informes", /\/informes$/),

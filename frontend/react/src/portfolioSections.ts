@@ -51,10 +51,10 @@ export function sectionRows(section: SectionId, data: SectionData): Row[] {
   if (section === "campanas") {
     if (!campaigns.length) return [row("vacia", null, "Sin encuestas", "Todavía no hay ninguna campaña.", "Preparar la primera campaña", `${root}/campanas`)];
     return newestFirst(campaigns).map((c) => c.status === "cerrada"
-      ? row(c.id, c.label, STATUS.cerrada, participation(c) ?? "Resultados disponibles en Análisis.", "Ver el análisis", `${root}/${c.id}`)
+      ? row(c.id, c.label, STATUS.cerrada, participation(c) ?? "Resultados disponibles en Análisis.", "Ver los resultados", `${root}/${c.id}`)
       : row(c.id, c.label, STATUS[c.status] ?? c.status,
         c.status === "abierta" ? (data.closesOn ? `Recoge respuestas; cierre previsto el ${formatDate(data.closesOn)}.` : "Recoge respuestas; los resultados se calculan al cerrarla.") : "Todavía no la ha recibido nadie.",
-        c.status === "abierta" ? "Ver el enlace y el QR" : "Personalizar y enviar", `${root}/campanas/${c.id}`));
+        c.status === "abierta" ? "Ver el enlace y el QR" : "Continuar el borrador", `${root}/campanas/${c.id}`));
   }
 
   if (section === "portal" || section === "copilot") {

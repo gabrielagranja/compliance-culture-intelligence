@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { Link, Redirect, Route, Switch, useLocation, useParams } from "wouter";
 import { Pulse } from "./App";
 import { questionnaire } from "./pulseData";
@@ -12,6 +12,7 @@ import { WorkspaceContext, useWorkspace } from "./workspaceContext";
 import AnalysisWorkspace from "./AnalysisWorkspace";
 import { isSection, OVERVIEW, overviewHref, routeCompany, SECTIONS, type SectionId } from "./sections";
 import { ITEM_COLUMN, loadSection, sectionRows, unavailableRow, type Row } from "./portfolioSections";
+import { inProgress, monthName, suggestedMonth } from "./surveys";
 import { NO_PASSWORD_NOTICE, profileAbilities, profileName } from "./profileName";
 import { companyName, evaluationTitle, journeyOf, LEVELS, loadCompany, priorityNotices, stateCounts, stepCounts, stepDescription, STEPS, type Attention, type CompanyJourney, type Evaluation } from "./portfolioJourney";
 // Recharts is only downloaded when the comparison is opened.
@@ -68,48 +69,99 @@ const campaignStatus: Record<string, string> = { borrador: "Borrador", abierta: 
 
 // 6.1: the consultant prepares one campaign at a time as a draft, personalises and previews it, then
 // opens it (which creates its link and QR) and closes it. Only a closed campaign is analysed.
-function CampaignControl({ user, company, list }: { user: string; company: string; list: Campaign[] }) {
-  const [, navigate] = useLocation();
-  const current = list.find((c) => c.status === "abierta") ?? list.find((c) => c.status === "borrador");
-  const [id, setId] = useState("");
-  const [label, setLabel] = useState("");
-  const [message, setMessage] = useState("");
-  if (current)
-    return (
-      <div className="campaign-control">
-        <p>
-          {current.status === "abierta"
-            ? `La campaña de ${current.label.toLowerCase()} está abierta y recoge respuestas. Sus resultados se calculan al cerrarla.`
-            : `La campaña de ${current.label.toLowerCase()} está en borrador: todavía no la ha recibido nadie.`}
-        </p>
-        <Link className="ws-button" href={`/consultoria/${company}/campanas/${current.id}`}>
-          {current.status === "abierta" ? "Ver el enlace y el QR" : "Continuar preparándola"} <span aria-hidden="true">→</span>
-        </Link>
+// A modal dialog for a rule that stops an action: the focus moves into it, Tab stays inside, Escape or «Volver»
+// closes it and the focus goes back to the button that opened it.
+function RuleDialog({ title, text, action, onClose }: { title: string; text: string; action: { label: string; href: string }; onClose: () => void }) {
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const opener = document.activeElement as HTMLElement | null;
+    box.current?.querySelector<HTMLElement>("a, button")?.focus();
+    return () => opener?.focus();
+  }, []);
+  const keys = (e: KeyboardEvent) => {
+    if (e.key === "Escape") { e.preventDefault(); onClose(); return; }
+    if (e.key !== "Tab") return;
+    const items = [...(box.current?.querySelectorAll<HTMLElement>("a, button") ?? [])];
+    const first = items[0], last = items.at(-1);
+    if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last?.focus(); }
+    else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first?.focus(); }
+  };
+  return <div className="ws-dialog-backdrop" onClick={(e) => e.target === e.currentTarget && onClose()}>
+    <div ref={box} className="ws-dialog" role="dialog" aria-modal="true" aria-labelledby="ws-dialog-title" aria-describedby="ws-dialog-text" onKeyDown={keys}>
+      <h3 id="ws-dialog-title">{title}</h3>
+      <p id="ws-dialog-text">{text}</p>
+      <div className="ws-dialog-actions">
+        <Link className="ws-button" href={action.href}>{action.label}</Link>
+        <button type="button" className="ws-button ws-button-secondary" onClick={onClose}>Volver</button>
       </div>
-    );
-  return (
-    <form
-      className="campaign-control ws-form"
-      onSubmit={async (e) => {
-        e.preventDefault();
-        setMessage("");
-        try {
-          await apiPost(`/companies/${encodeURIComponent(company)}/campaigns`, user, { id, label });
-          navigate(`/consultoria/${company}/campanas/${id}`);
-        } catch (err) {
-          setMessage(err instanceof ApiError ? err.message : "Error inesperado.");
-        }
-      }}
-    >
-      <label htmlFor={`campaign-id-${company}`}>Mes de la nueva campaña (AAAA-MM)</label>
-      <input id={`campaign-id-${company}`} value={id} onChange={(e) => setId(e.target.value)} pattern="\d{4}-\d{2}" required />
-      <label htmlFor={`campaign-label-${company}`}>Nombre</label>
-      <input id={`campaign-label-${company}`} value={label} onChange={(e) => setLabel(e.target.value)} required maxLength={60} />
-      <p className="ws-note">Se crea como borrador: podrás personalizarla y ver la vista previa antes de enviarla a la plantilla.</p>
-      <button type="submit" className="ws-button">Preparar campaña</button>
-      {message && <p role="alert">{message}</p>}
-    </form>
-  );
+    </div>
+  </div>;
+}
+
+// The rule that stops a new survey (one in progress per company, as the API enforces), in the words agreed.
+function creationRule(company: string, current: Campaign) {
+  const when = current.label.toLowerCase();
+  return current.status === "abierta"
+    ? { title: "Ya hay una encuesta abierta", text: `Solo puede haber una encuesta en curso por empresa y la de ${when} está abierta: ciérrala antes de crear otra.`, action: { label: "Ver encuesta abierta", href: `/consultoria/${company}/campanas/${current.id}` } }
+    : { title: "Ya hay una encuesta en borrador", text: `Solo puede haber una encuesta en curso por empresa y ya hay un borrador (${when}): termínalo o descártalo antes de crear otro.`, action: { label: "Continuar el borrador", href: `/consultoria/${company}/campanas/${current.id}` } };
+}
+
+// «Crear encuesta»: creates the draft right away for the company already chosen (or the one picked here from the
+// portfolio), with the next free month as its id and name, and opens it on «Personaliza», where the name and texts
+// are adapted. When the rules do not allow another survey yet, a dialog says why and leads to the one in progress.
+function CreateSurvey({ user, companies, company }: { user: DemoUser; companies: Company[]; company?: string }) {
+  const [, navigate] = useLocation();
+  const [choosing, setChoosing] = useState(false);
+  const [picked, setPicked] = useState(companies.length === 1 ? companies[0].id : "");
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
+  const chosen = company ?? picked;
+  const campaigns = useLoad(chosen ? () => api.campaigns(user.id, chosen) : null, [user.id, chosen]);
+  const list = campaigns?.state === "ready" ? campaigns.data : undefined;
+  const current = list ? inProgress(list) : undefined;
+  const [ruleOpen, setRuleOpen] = useState(false);
+  const create = async () => {
+    if (!chosen || !list) return;
+    if (current) { setRuleOpen(true); return; }
+    const id = suggestedMonth(list);
+    setBusy(true);
+    setMessage("");
+    try {
+      await apiPost(`/companies/${encodeURIComponent(chosen)}/campaigns`, user.id, { id, label: monthName(id) });
+      navigate(`/consultoria/${chosen}/campanas/${id}`);
+    } catch (err) {
+      setMessage(err instanceof ApiError ? err.message : "Error inesperado.");
+      setBusy(false);
+    }
+  };
+  const rule = ruleOpen && current && <RuleDialog {...creationRule(chosen, current)} onClose={() => setRuleOpen(false)} />;
+  const ready = !!list && !busy;
+  if (company) return <div className="ws-create">
+    <div className="ws-create-row">
+      <button type="button" className="ws-button" disabled={!ready} aria-haspopup={current ? "dialog" : undefined} onClick={() => void create()}>
+        {busy ? "Creando el borrador…" : "Crear encuesta"}
+      </button>
+      {rule}
+    </div>
+    {message && <p role="alert">{message}</p>}
+  </div>;
+  return <div className="ws-create">
+    <div className="ws-create-row">
+      <button type="button" className="ws-button" aria-expanded={choosing} aria-controls="create-survey" onClick={() => setChoosing((value) => !value)}>Crear encuesta</button>
+    </div>
+    {choosing && <div id="create-survey" className="ws-create-row ws-create-choose" role="group" aria-label="Crear encuesta">
+      <label htmlFor="create-survey-company">Empresa</label>
+      <select id="create-survey-company" value={picked} onChange={(e) => { setPicked(e.target.value); setMessage(""); }}>
+        <option value="">Elige una empresa de tu cartera</option>
+        {companies.map((c) => <option key={c.id} value={c.id}>{companyName(c)}</option>)}
+      </select>
+      <button type="button" className="ws-button" disabled={!ready} aria-haspopup={current ? "dialog" : undefined} onClick={() => void create()}>
+        {busy ? "Creando el borrador…" : "Crear el borrador"}
+      </button>
+      {rule}
+    </div>}
+    {message && <p role="alert">{message}</p>}
+  </div>;
 }
 
 // One row of the portfolio: the company's latest closed campaign and whether one is open.
@@ -485,6 +537,7 @@ function OverviewBody({ user, section, list, companyId }: { user: DemoUser; sect
       {chosen && <Link className="ws-back" href={overviewHref(section)}>Ver todas las empresas</Link>}
     </div>}
     {companyId && !chosen && <p role="status">Esa empresa no está en tu cartera: se muestran todas las de tu cartera.</p>}
+    {section === "campanas" && <CreateSurvey key={chosen?.id ?? ""} user={user} companies={list} company={chosen?.id} />}
     <Status load={loaded}>{(groups: Row[][]) => <div className="table-scroll" tabIndex={0} role="region" aria-label={title}>
       <table className="ws-table ws-overview">
         <caption className="workspace-sr-only">{title}</caption>
@@ -503,6 +556,7 @@ function OverviewBody({ user, section, list, companyId }: { user: DemoUser; sect
 
 function CampaignsView({ user }: { user: DemoUser }) {
   const { company = "" } = useParams<{ company: string }>();
+  const { companies } = useWorkspace();
   const [reload, setReload] = useState(0);
   const campaigns = useLoad(user.role === "consultor" ? () => api.campaigns(user.id, company) : null, [user.id, company, reload]);
   if (user.role !== "consultor") return <p role="status">Esta identidad no gestiona campañas. Puedes consultar el portal de tu empresa.</p>;
@@ -510,28 +564,26 @@ function CampaignsView({ user }: { user: DemoUser }) {
     <AnalysisHeader title="Encuestas" context="company" />
     <Status load={campaigns}>{(list: Campaign[]) => <>
       <section className="workspace-card" aria-labelledby="campaigns-title">
-        <h3 id="campaigns-title">Encuestas de la empresa</h3>
+        <div className="ws-card-head">
+          <h3 id="campaigns-title">Encuestas de la empresa</h3>
+          <CreateSurvey user={user} companies={companies} company={company} />
+        </div>
         <div className="table-scroll" tabIndex={0} role="region" aria-label="Encuestas">
           <table className="ws-table">
             <caption className="workspace-sr-only">Encuestas de la empresa</caption>
-            <thead><tr><th scope="col">Campaña</th><th scope="col">Estado</th><th scope="col">Análisis</th><th scope="col">Revisión</th><th scope="col">Cuestionario y envío</th></tr></thead>
+            <thead><tr><th scope="col">Encuesta</th><th scope="col">Estado</th><th scope="col">Acción</th></tr></thead>
             <tbody>{[...list].sort((a, b) => b.id.localeCompare(a.id)).map((item) => <tr key={item.id}>
               <th scope="row">{item.label}</th>
               <td><span className="ws-status">{campaignStatus[item.status] ?? item.status}</span></td>
-              <td>{item.status === "cerrada" ? <Link href={`/consultoria/${company}/${item.id}`}>Ver análisis <span aria-hidden="true">→</span></Link> : "Disponible al cerrar"}</td>
-              <td>{item.status === "cerrada" ? <Link href={`/consultoria/${company}/${item.id}/revision`}>Revisar hallazgos <span aria-hidden="true">→</span></Link> : "Pendiente"}</td>
-              <td><Link href={`/consultoria/${company}/campanas/${item.id}`}>
-                {item.status === "borrador" ? "Personalizar y enviar" : item.status === "abierta" ? "Enlace y QR" : "Ver cuestionario"}
-                <span className="workspace-sr-only"> de {item.label.toLowerCase()}</span> <span aria-hidden="true">→</span>
-              </Link></td>
+              <td className="ws-row-actions">{item.status === "cerrada" ? <>
+                <Link href={`/consultoria/${company}/${item.id}`}>Ver los resultados<span className="workspace-sr-only"> de {item.label.toLowerCase()}</span> <span aria-hidden="true">→</span></Link>
+                <Link className="ws-secondary-link" href={`/consultoria/${company}/campanas/${item.id}`}>Configuración<span className="workspace-sr-only"> de {item.label.toLowerCase()}</span></Link>
+              </> : <Link href={`/consultoria/${company}/campanas/${item.id}`}>
+                {item.status === "borrador" ? "Continuar el borrador" : "Ver el enlace y el QR"}<span className="workspace-sr-only"> de {item.label.toLowerCase()}</span> <span aria-hidden="true">→</span>
+              </Link>}</td>
             </tr>)}</tbody>
           </table>
         </div>
-      </section>
-      <section className="workspace-card" aria-labelledby="campaign-manage-title">
-        <h3 id="campaign-manage-title">Nueva campaña</h3>
-        <p className="ws-note">Borrador → abierta (con enlace y QR para la plantilla) → cerrada. Solo una campaña cerrada se analiza.</p>
-        <CampaignControl user={user.id} company={company} list={list} />
       </section>
     </>}</Status>
   </div>;
@@ -612,10 +664,37 @@ function CustomResults({ user, company, campaign, companyName }: { user: string;
 }
 
 const editorSteps: { id: Step; title: string; text: string }[] = [
-  { id: "personaliza", title: "Personaliza", text: "Todos los textos de la encuesta" },
+  { id: "personaliza", title: "Personaliza", text: "Datos, mensajes y preguntas" },
   { id: "revisa", title: "Revisa", text: "Comprueba lo que verá la plantilla" },
   { id: "envia", title: "Envía", text: "Enlace, QR o correo" },
 ];
+// An open or closed campaign is no longer edited: its configuration is only read, next to its link or results.
+const readSteps = (status: string): { id: Step; title: string; text: string }[] => [
+  { id: "personaliza", title: "Configuración", text: "Solo lectura" },
+  { id: "envia", title: status === "abierta" ? "Enlace" : "Resultados", text: status === "abierta" ? "Enlace, QR o correo" : "Respuestas y preguntas propias" },
+];
+
+// The twelve base questions grouped by their eight dimensions, to read only: editing them is a separate requirement.
+function BaseQuestions({ version }: { version: string }) {
+  if (version !== questionnaire.version) return <p className="ws-note">Esta campaña usa el Pulse {version}; su lista de preguntas no está disponible aquí.</p>;
+  return <details className="campaign-base">
+    <summary>Ver las {questionnaire.questions.length} preguntas por dimensión</summary>
+    <ol className="campaign-base-list">{questionnaire.dimensions.map((d) => <li key={d.id}>
+      <strong>{d.label}</strong>
+      <ul>{questionnaire.questions.filter((q) => q.dimension === d.id).map((q) => <li key={q.id}><span className="campaign-base-id">{q.id}</span> {q.text}</li>)}</ul>
+    </li>)}</ol>
+  </details>;
+}
+
+// One block of the survey's configuration: numbered title, what it covers and, while editing, whether it has
+// changes not saved yet.
+function CampaignBlock({ id, n, title, note, pending, children }: { id: string; n: number; title: string; note?: ReactNode; pending?: boolean; children: ReactNode }) {
+  return <section className="campaign-block" aria-labelledby={`block-${id}`}>
+    <h4 id={`block-${id}`}><span className="campaign-block-n" aria-hidden="true">{n}</span> {title}{pending && <span className="campaign-pending"> Sin guardar</span>}</h4>
+    {note && <p className="ws-note">{note}</p>}
+    {children}
+  </section>;
+}
 
 // A rewritten text equal to the official one is stored as "official" (null), so a later change of the
 // official wording still reaches campaigns that never changed it.
@@ -649,7 +728,14 @@ function CampaignDetail({ user, company, companyName, settings, reload, message,
     thanks: thanks.trim() || null,
   };
   const changedTexts = (Object.keys(texts) as (keyof typeof texts)[]).filter((k) => texts[k] !== (settings[k] ?? null));
-  const dirty = draft && (label !== settings.label || welcome !== settings.welcome || closesOn !== (settings.closes_on ?? "") || changedTexts.length > 0 || ownChanged);
+  // Which blocks have changes not saved yet.
+  const pending = {
+    datos: label !== settings.label || closesOn !== (settings.closes_on ?? ""),
+    mensajes: welcome !== settings.welcome || changedTexts.includes("introduction") || changedTexts.includes("thanks"),
+    preguntas: changedTexts.includes("open_question") || ownChanged,
+  };
+  const dirty = draft && (pending.datos || pending.mensajes || pending.preguntas);
+  const pendingNames = [pending.datos && "Datos", pending.mensajes && "Mensajes", pending.preguntas && "Pregunta abierta y preguntas propias"].filter(Boolean).join(", ");
   const run = async (action: () => Promise<unknown>, after: () => void, done?: string) => {
     setBusy(true);
     setMessage(null);
@@ -679,14 +765,15 @@ function CampaignDetail({ user, company, companyName, settings, reload, message,
         custom_questions: cleanOwn.filter((q) => q.text).map((q, i) => ({ id: `E${i + 1}`, ...q })) }
     : { label: settings.label, welcome: settings.welcome, closes_on: settings.closes_on, introduction: settings.introduction, open_question: settings.open_question, thanks: settings.thanks,
         custom_questions: settings.custom_questions ?? [] };
-  const active = editorSteps.findIndex((s) => s.id === step);
+  const steps = draft ? editorSteps : readSteps(settings.status);
+  const active = steps.findIndex((s) => s.id === step);
   const url = settings.link_code ? surveyUrl(settings.link_code) : "";
   const summary = <dl className="campaign-data">
     <div><dt>Nombre</dt><dd>{shown.label}</dd></div>
     <div><dt>Mensaje de bienvenida</dt><dd>{shown.welcome || "Sin mensaje"}</dd></div>
     <div><dt>Introducción</dt><dd>{shown.introduction ? "Personalizada" : "Texto oficial"}</dd></div>
     <div><dt>Pregunta abierta</dt><dd>{shown.open_question ?? officialOpen}</dd></div>
-    <div><dt>Mensaje final</dt><dd>{shown.thanks || "Sin mensaje"}</dd></div>
+    <div><dt>Agradecimiento</dt><dd>{shown.thanks || "Sin mensaje"}</dd></div>
     <div><dt>Preguntas propias</dt><dd>{shown.custom_questions.length
       ? <ol className="campaign-own-list">{shown.custom_questions.map((q) => <li key={q.id}>{q.text} <span className="ws-note">({q.kind === "escala" ? "escala" : "abierta"})</span></li>)}</ol>
       : "Ninguna"}</dd></div>
@@ -707,70 +794,122 @@ function CampaignDetail({ user, company, companyName, settings, reload, message,
     {message && <p role={message.kind} className={message.kind === "alert" ? "ws-alert" : "ws-success"}>{message.text}</p>}
     <div className="campaign-editor">
       <div className="campaign-editor-main">
-        <nav aria-label="Pasos de la campaña">
-          <ol className="campaign-steps">
-            {editorSteps.map((s, i) => <li key={s.id} className={s.id === step ? "current" : i < active || (!draft && s.id !== "envia") ? "done" : undefined}>
+        <nav aria-label={draft ? "Pasos de la campaña" : "Secciones de la campaña"}>
+          <ol className={`campaign-steps${draft ? "" : " campaign-steps-read"}`}>
+            {steps.map((s, i) => <li key={s.id} className={s.id === step ? "current" : draft && i < active ? "done" : undefined}>
               <button type="button" aria-current={s.id === step ? "step" : undefined} onClick={() => setStep(s.id)}>
                 <strong>{s.title}</strong><span>{s.text}</span>
               </button>
             </li>)}
           </ol>
         </nav>
-        {step === "personaliza" && <section className="workspace-card" aria-labelledby="campaign-setup-title">
-          <h3 id="campaign-setup-title">{draft ? "Personaliza la encuesta" : "Textos de la campaña"}</h3>
-          {draft ? <form className="ws-form" onSubmit={(e) => { e.preventDefault(); save(); }}>
-            <label htmlFor="campaign-name">Nombre de la campaña</label>
-            <input id="campaign-name" value={label} onChange={(e) => setLabel(e.target.value)} required minLength={3} maxLength={60} />
-            <label htmlFor="campaign-welcome">Mensaje de bienvenida para la plantilla (opcional)</label>
-            <textarea id="campaign-welcome" value={welcome} onChange={(e) => setWelcome(e.target.value)} maxLength={600} rows={3} aria-describedby="campaign-welcome-help" />
-            <p id="campaign-welcome-help" className="ws-note">{welcome.length} de 600 caracteres. Aparece al inicio de la encuesta. No incluyas nombres ni datos personales.</p>
-            <label htmlFor="campaign-intro">Introducción</label>
-            <textarea id="campaign-intro" value={introduction} onChange={(e) => setIntroduction(e.target.value)} maxLength={600} rows={4} aria-describedby="campaign-intro-help" />
-            <p id="campaign-intro-help" className="ws-note">
-              {introduction.length} de 600 caracteres. {texts.introduction ? "Personalizada." : "Texto oficial."}{" "}
-              {texts.introduction && <button type="button" className="ws-link-button" onClick={() => setIntroduction(officialIntro)}>Restablecer el texto oficial</button>}
-            </p>
-            <label htmlFor="campaign-open-question">Pregunta abierta (opcional para la plantilla)</label>
-            <input id="campaign-open-question" value={openQuestion} onChange={(e) => setOpenQuestion(e.target.value)} maxLength={200} aria-describedby="campaign-open-help" />
-            <p id="campaign-open-help" className="ws-note">
-              {texts.open_question ? "Personalizada." : "Texto oficial."}{" "}
-              {texts.open_question && <button type="button" className="ws-link-button" onClick={() => setOpenQuestion(officialOpen)}>Restablecer el texto oficial</button>}{" "}
-              No cuenta en los indicadores; el aviso del canal ético la acompaña siempre.
-            </p>
-            <label htmlFor="campaign-thanks">Mensaje final, tras enviar (opcional)</label>
-            <textarea id="campaign-thanks" value={thanks} onChange={(e) => setThanks(e.target.value)} maxLength={300} rows={2} aria-describedby="campaign-thanks-help" />
-            <p id="campaign-thanks-help" className="ws-note">{thanks.length} de 300 caracteres. Se muestra junto a la confirmación de que la respuesta es anónima.</p>
-            <fieldset className="campaign-own">
-              <legend>Preguntas propias de {companyName} (opcional)</legend>
-              <p className="ws-note">
-                Se muestran después de las 12 oficiales. No cuentan en los indicadores, la evolución ni los hallazgos. Sus
-                resultados solo se ven con 5 o más respuestas válidas y, de las abiertas, solo cuántas personas respondieron.
+        {step === "personaliza" && draft && <section className="workspace-card" aria-labelledby="campaign-setup-title">
+          <h3 id="campaign-setup-title">Personaliza la encuesta</h3>
+          <form className="ws-form campaign-form" onSubmit={(e) => { e.preventDefault(); save(); }}>
+            <CampaignBlock id="datos" n={1} title="Datos" pending={pending.datos}>
+              <p className="campaign-field-read"><span>Empresa</span> <strong>{companyName}</strong></p>
+              <label htmlFor="campaign-name">Nombre de la campaña</label>
+              <input id="campaign-name" value={label} onChange={(e) => setLabel(e.target.value)} required minLength={3} maxLength={60} />
+              <label htmlFor="campaign-closes">Fecha prevista de cierre (opcional)</label>
+              <input id="campaign-closes" type="date" value={closesOn} onChange={(e) => setClosesOn(e.target.value)} aria-describedby="campaign-closes-help" />
+              <p id="campaign-closes-help" className="ws-note">Se muestra a la plantilla como referencia; la campaña se cierra cuando tú lo decidas.</p>
+            </CampaignBlock>
+            <CampaignBlock id="mensajes" n={2} title="Mensajes" pending={pending.mensajes} note="Lo que lee la plantilla antes y después de responder. No incluyas nombres ni datos personales.">
+              <label htmlFor="campaign-welcome">Mensaje de bienvenida (opcional)</label>
+              <textarea id="campaign-welcome" value={welcome} onChange={(e) => setWelcome(e.target.value)} maxLength={600} rows={3} aria-describedby="campaign-welcome-help" />
+              <p id="campaign-welcome-help" className="ws-note">{welcome.length} de 600 caracteres. Aparece al inicio de la encuesta.</p>
+              <label htmlFor="campaign-intro">Introducción</label>
+              <textarea id="campaign-intro" value={introduction} onChange={(e) => setIntroduction(e.target.value)} maxLength={600} rows={4} aria-describedby="campaign-intro-help" />
+              <p id="campaign-intro-help" className="ws-note">
+                {introduction.length} de 600 caracteres. {texts.introduction ? "Personalizada." : "Texto oficial."}{" "}
+                {texts.introduction && <button type="button" className="ws-link-button" onClick={() => setIntroduction(officialIntro)}>Restablecer el texto oficial</button>}
               </p>
-              {own.map((q, i) => <div className="campaign-own-item" key={i}>
-                <label htmlFor={`own-text-${i}`}>Pregunta propia {i + 1}</label>
-                <input id={`own-text-${i}`} value={q.text} onChange={(e) => setOwnAt(i, { text: e.target.value })} maxLength={200} required minLength={3} />
-                <label htmlFor={`own-kind-${i}`}>Tipo de la pregunta {i + 1}</label>
-                <select id={`own-kind-${i}`} value={q.kind} onChange={(e) => setOwnAt(i, { kind: e.target.value as CustomQuestion["kind"] })}>
-                  <option value="escala">Escala de acuerdo (1 a 4 y «No lo sé»)</option>
-                  <option value="abierta">Respuesta abierta</option>
-                </select>
-                <button type="button" className="ws-link-button" onClick={() => setOwn((list) => list.filter((_, j) => j !== i))}>Quitar la pregunta {i + 1}</button>
-              </div>)}
-              {own.length < 5
-                ? <button type="button" className="ws-button ws-button-secondary" onClick={() => setOwn((list) => [...list, { text: "", kind: "escala" }])}>Añadir pregunta propia</button>
-                : <p className="ws-note">Has llegado al máximo de 5 preguntas propias.</p>}
-            </fieldset>
-            <label htmlFor="campaign-closes">Fecha prevista de cierre (opcional)</label>
-            <input id="campaign-closes" type="date" value={closesOn} onChange={(e) => setClosesOn(e.target.value)} aria-describedby="campaign-closes-help" />
-            <p id="campaign-closes-help" className="ws-note">Se muestra a la plantilla como referencia; la campaña se cierra cuando tú lo decidas.</p>
+              <label htmlFor="campaign-thanks">Agradecimiento, tras enviar (opcional)</label>
+              <textarea id="campaign-thanks" value={thanks} onChange={(e) => setThanks(e.target.value)} maxLength={300} rows={2} aria-describedby="campaign-thanks-help" />
+              <p id="campaign-thanks-help" className="ws-note">{thanks.length} de 300 caracteres. Se muestra junto a la confirmación de que la respuesta es anónima.</p>
+            </CampaignBlock>
+            <CampaignBlock id="base" n={3} title={`Preguntas base · Pulse ${settings.questionnaire_version}`}
+              note={<><strong>La edición de las preguntas base todavía no está disponible.</strong> Son {questionnaire.questions.length} preguntas sobre {questionnaire.dimensions.length} dimensiones, las mismas en todas las campañas para que los resultados sean comparables.</>}>
+              <BaseQuestions version={settings.questionnaire_version} />
+            </CampaignBlock>
+            <CampaignBlock id="preguntas" n={4} title="Pregunta abierta y preguntas propias" pending={pending.preguntas}
+              note="Se muestran después de las preguntas base. Ni la pregunta abierta ni las preguntas propias cuentan en los indicadores, la evolución ni los hallazgos.">
+              <label htmlFor="campaign-open-question">Pregunta abierta (opcional para la plantilla)</label>
+              <input id="campaign-open-question" value={openQuestion} onChange={(e) => setOpenQuestion(e.target.value)} maxLength={200} aria-describedby="campaign-open-help" />
+              <p id="campaign-open-help" className="ws-note">
+                {texts.open_question ? "Personalizada." : "Texto oficial."}{" "}
+                {texts.open_question && <button type="button" className="ws-link-button" onClick={() => setOpenQuestion(officialOpen)}>Restablecer el texto oficial</button>}{" "}
+                El aviso del canal ético la acompaña siempre.
+              </p>
+              <fieldset className="campaign-own">
+                <legend>Preguntas propias de {companyName} (opcional, hasta 5)</legend>
+                <p className="ws-note">
+                  Sus resultados solo se ven con 5 o más respuestas válidas, para toda la empresa y sin desglose por área; de
+                  las abiertas, solo cuántas personas respondieron.
+                </p>
+                {own.map((q, i) => <div className="campaign-own-item" key={i}>
+                  <label htmlFor={`own-text-${i}`}>Pregunta propia {i + 1}</label>
+                  <input id={`own-text-${i}`} value={q.text} onChange={(e) => setOwnAt(i, { text: e.target.value })} maxLength={200} required minLength={3} />
+                  <label htmlFor={`own-kind-${i}`}>Tipo de la pregunta {i + 1}</label>
+                  <select id={`own-kind-${i}`} value={q.kind} onChange={(e) => setOwnAt(i, { kind: e.target.value as CustomQuestion["kind"] })}>
+                    <option value="escala">Escala de acuerdo (1 a 4 y «No lo sé»)</option>
+                    <option value="abierta">Respuesta abierta</option>
+                  </select>
+                  <button type="button" className="ws-link-button" onClick={() => setOwn((list) => list.filter((_, j) => j !== i))}>Quitar la pregunta {i + 1}</button>
+                </div>)}
+                {own.length < 5
+                  ? <button type="button" className="ws-button ws-button-secondary" onClick={() => setOwn((list) => [...list, { text: "", kind: "escala" }])}>Añadir pregunta propia</button>
+                  : <p className="ws-note">Has llegado al máximo de 5 preguntas propias.</p>}
+              </fieldset>
+            </CampaignBlock>
             {fixed}
-            <div className="campaign-actions">
-              <button type="submit" className="ws-button" disabled={!dirty || busy}>Guardar cambios</button>
-              <button type="button" className="ws-button ws-button-secondary" disabled={busy} onClick={() => (dirty ? save("revisa") : setStep("revisa"))}>
-                {dirty ? "Guardar y revisar" : "Continuar: revisar"} <span aria-hidden="true">→</span>
-              </button>
+            <div className="campaign-savebar">
+              <p className="campaign-save-state" aria-live="polite">
+                <span className="ws-status">Borrador</span>{" "}
+                {dirty ? <span className="campaign-pending-text">Cambios sin guardar en {pendingNames}. La plantilla no los verá hasta que los guardes.</span> : <span>Todos los cambios están guardados.</span>}
+              </p>
+              <div className="campaign-actions">
+                <button type="submit" className="ws-button" disabled={!dirty || busy}>Guardar cambios</button>
+                <button type="button" className="ws-button ws-button-secondary" disabled={busy} onClick={() => (dirty ? save("revisa") : setStep("revisa"))}>
+                  {dirty ? "Guardar y revisar" : "Continuar: revisar"} <span aria-hidden="true">→</span>
+                </button>
+              </div>
             </div>
-          </form> : <>{summary}{fixed}</>}
+          </form>
+        </section>}
+        {step === "personaliza" && !draft && <section className="workspace-card" aria-labelledby="campaign-setup-title">
+          <h3 id="campaign-setup-title">Configuración de la encuesta</h3>
+          <p className="campaign-readonly" role="note">
+            <strong>Solo lectura.</strong> {settings.status === "abierta"
+              ? "La encuesta está abierta: su configuración ya no se puede modificar, para que toda la plantilla responda a la misma encuesta."
+              : "La encuesta está cerrada: su configuración ya no se puede modificar."}
+          </p>
+          <CampaignBlock id="datos" n={1} title="Datos">
+            <dl className="campaign-data">
+              <div><dt>Empresa</dt><dd>{companyName}</dd></div>
+              <div><dt>Nombre</dt><dd>{settings.label}</dd></div>
+              <div><dt>Fecha prevista de cierre</dt><dd>{settings.closes_on ? longDate(settings.closes_on) : "Sin fecha"}</dd></div>
+            </dl>
+          </CampaignBlock>
+          <CampaignBlock id="mensajes" n={2} title="Mensajes">
+            <dl className="campaign-data">
+              <div><dt>Bienvenida</dt><dd>{settings.welcome || "Sin mensaje"}</dd></div>
+              <div><dt>Introducción{settings.introduction ? " · personalizada" : " · texto oficial"}</dt><dd>{settings.introduction ?? officialIntro}</dd></div>
+              <div><dt>Agradecimiento</dt><dd>{settings.thanks || "Sin mensaje"}</dd></div>
+            </dl>
+          </CampaignBlock>
+          <CampaignBlock id="base" n={3} title={`Preguntas base · Pulse ${settings.questionnaire_version}`}>
+            <BaseQuestions version={settings.questionnaire_version} />
+          </CampaignBlock>
+          <CampaignBlock id="preguntas" n={4} title="Pregunta abierta y preguntas propias" note="No cuentan en los indicadores, la evolución ni los hallazgos.">
+            <dl className="campaign-data">
+              <div><dt>Pregunta abierta{settings.open_question ? " · personalizada" : " · texto oficial"}</dt><dd>{settings.open_question ?? officialOpen}</dd></div>
+              <div><dt>Preguntas propias</dt><dd>{(settings.custom_questions ?? []).length
+                ? <ol className="campaign-own-list">{settings.custom_questions.map((q) => <li key={q.id}>{q.text} <span className="ws-note">({q.kind === "escala" ? "escala" : "abierta"})</span></li>)}</ol>
+                : "Ninguna"}</dd></div>
+            </dl>
+          </CampaignBlock>
+          {fixed}
         </section>}
         {step === "revisa" && <section className="workspace-card" aria-labelledby="campaign-review-title">
           <h3 id="campaign-review-title">Revisa lo que verá la plantilla</h3>
@@ -837,7 +976,7 @@ function CampaignDetail({ user, company, companyName, settings, reload, message,
       </div>
       <aside className="workspace-card pulse-preview campaign-editor-preview" aria-labelledby="campaign-preview-title">
         <h3 id="campaign-preview-title">Vista previa · lo que verá la plantilla</h3>
-        <p className="ws-note">{draft ? "Se actualiza mientras escribes; la plantilla solo verá lo guardado." : "Lo que ve la plantilla."} Desde aquí no se envía ninguna respuesta.</p>
+        <p className="ws-note">{draft ? "Se actualiza mientras escribes; la plantilla solo verá lo guardado." : settings.status === "abierta" ? "Lo que ve la plantilla." : "Lo que vio la plantilla."} Desde aquí no se envía ninguna respuesta.</p>
         <div role="region" aria-label="Cuestionario en vista previa">
           <Pulse preview={{ company: companyName, campaign: shown.label, welcome: shown.welcome, closes_on: shown.closes_on, introduction: shown.introduction, open_question: shown.open_question, thanks: shown.thanks, custom_questions: shown.custom_questions }} />
         </div>
@@ -872,8 +1011,9 @@ function CampaignPage({ user }: { user: DemoUser }) {
         reload={() => setReload((value) => value + 1)}
         message={message}
         setMessage={setMessage}
-        // A draft starts on personalising; an open or closed campaign, on sending.
-        step={settings.status !== "borrador" && step !== "personaliza" && step !== "revisa" ? "envia" : step ?? "personaliza"}
+        // A draft starts on personalising; an open or closed campaign, on its link or results, with its
+        // configuration only to read (it has no review step: nothing is edited any more).
+        step={settings.status !== "borrador" ? (step === "personaliza" ? "personaliza" : "envia") : step ?? "personaliza"}
         setStep={setStep}
       />
     )}</Status>
