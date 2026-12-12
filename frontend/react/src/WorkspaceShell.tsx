@@ -34,6 +34,8 @@ const paths: Record<string, string> = {
   pulse: "M4 4h16v12H8l-4 4zM8 9h8M8 12h5",
   salir: "M10 4H5v16h5M15 8l4 4-4 4M19 12H9",
   menu: "M4 7h16M4 12h16M4 17h16",
+  contraer: "M15 6l-6 6 6 6M20 4v16",
+  expandir: "M9 6l6 6-6 6M4 4v16",
   buscar: "M10.5 17a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13ZM15.5 15.5 21 21",
   usuario: "M12 12a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9ZM4 21c0-4.5 3.5-7 8-7s8 2.5 8 7",
   ayuda: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18ZM9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6M12 17h.01",
@@ -68,6 +70,18 @@ function usePhone() {
     return () => list.removeEventListener("change", update);
   }, []);
   return phone;
+}
+
+// Desktop and laptop: the sidebar can fold to its icons. Only this yes/no preference is kept on the device, never any
+// content; if the browser refuses storage, the choice simply lasts until the page is reloaded.
+const COMPACT_KEY = "cci.menu-compacto";
+function useCompactSidebar() {
+  const [compact, setCompact] = useState(() => { try { return localStorage.getItem(COMPACT_KEY) === "1"; } catch { return false; } });
+  const toggle = () => setCompact((value) => {
+    try { if (value) localStorage.removeItem(COMPACT_KEY); else localStorage.setItem(COMPACT_KEY, "1"); } catch { /* the choice still applies to this page */ }
+    return !value;
+  });
+  return [compact, toggle] as const;
 }
 
 function Search({ user, companies }: { user: DemoUser; companies: Company[] }) {
@@ -202,6 +216,8 @@ export default function WorkspaceShell({ users, user, companies = [], company, c
   const content = useRef<HTMLDivElement>(null);
   const phone = usePhone();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [compactChoice, toggleCompact] = useCompactSidebar();
+  const compact = compactChoice && !phone; // phones keep their folding «Menú»
   const menuButton = useRef<HTMLButtonElement>(null);
   useEffect(() => { content.current?.focus({ preventScroll: true }); setCopilotOpen(false); setMenuOpen(false); }, [path]);
   // Escape closes the menu and returns to its button.
@@ -242,7 +258,7 @@ export default function WorkspaceShell({ users, user, companies = [], company, c
     { icon: "copilot", label: "Copilot IA", href: scoped("/copilot"), match: /\/copilot$/ },
   ];
   return (
-    <div className="workspace">
+    <div className={compact ? "workspace is-compact" : "workspace"}>
       <header className="workspace-topbar">
         <Link href="/consultoria/inicio" className="workspace-logo" aria-label="Ethical Strategists · Inicio">
           <img src={logo} alt="Ethical Strategists" />
@@ -257,13 +273,19 @@ export default function WorkspaceShell({ users, user, companies = [], company, c
       <nav id="workspace-nav" className="workspace-sidebar" aria-label={consultant ? "Navegación de consultoría" : "Navegación del portal"} hidden={phone && !menuOpen} onClick={(event) => { if ((event.target as HTMLElement).closest("a")) setMenuOpen(false); }}>
         {phone && <p className="workspace-menu-product">Compliance Culture Intelligence</p>}
         {phone && user && <Search user={user} companies={companies} />}
+        {!phone && (
+          <button type="button" className="workspace-sidebar-toggle" aria-pressed={compact} onClick={toggleCompact} data-label={compact ? "Expandir menú" : undefined}>
+            <Icon name={compact ? "expandir" : "contraer"} /> <span className="workspace-nav-label">{compact ? "Expandir menú" : "Contraer menú"}</span>
+          </button>
+        )}
+        {/* Folded, each link keeps its name for screen readers and shows it as a label on focus and on hover. */}
         {items.map((item) => (
-          <Link key={item.label} href={item.href} aria-current={item.match.test(path) ? "page" : undefined}>
-            <Icon name={item.icon} /> {item.label}
+          <Link key={item.label} href={item.href} aria-current={item.match.test(path) ? "page" : undefined} data-label={compact ? item.label : undefined}>
+            <Icon name={item.icon} /> <span className="workspace-nav-label">{item.label}</span>
           </Link>
         ))}
-        <button type="button" className="workspace-signout" onClick={signOut}>
-          <Icon name="salir" /> Cerrar sesión
+        <button type="button" className="workspace-signout" onClick={signOut} data-label={compact ? "Cerrar sesión" : undefined}>
+          <Icon name="salir" /> <span className="workspace-nav-label">Cerrar sesión</span>
         </button>
       </nav>
       <div className="workspace-content" ref={content} tabIndex={-1} aria-label={consultant ? "Contenido de consultoría" : "Portal de tu empresa"}><h1 className="workspace-sr-only">{consultant ? "Espacio de consultoría" : "Portal de tu empresa"}</h1>{children}</div>

@@ -58,6 +58,24 @@ def test_engine_proposals_are_stored_once_as_drafts(client, imported):
     assert insight["origin"] == "motor_estadistico" and insight["versions"][0]["change_kind"] == "propuesta_automatica"
 
 
+def test_list_carries_what_each_insight_measures_and_whether_a_person_retitled_it(client, imported):
+    listed = {i["id"]: i for i in call(client, "GET", f"{CAMPAIGN}/insights", COLLABORATOR).json()}
+    item = listed[imported["created"][0]]
+    assert item["indicator"]["type"] in {"pregunta", "bloque"} and item["population"]["type"] in {"empresa", "area"}
+    assert item["title_edited"] is False
+
+
+def test_repeated_imports_log_each_rejected_proposal_once(client):
+    store = client.app.state.review
+    report = {"company_id": "empresa-1", "campaign": {"id": "2026-11"}, "findings": [],
+              "rejected": [{"id": "prueba:rechazada", "reasons": ["sin evidencia"]}]}
+    count = lambda: sum(1 for a in store.audit("empresa-1")
+                        if a["action"] == "propuesta_rechazada" and a["detail"].get("source") == "prueba:rechazada")
+    store.import_findings("consultora", report)
+    store.import_findings("consultora", report)
+    assert count() == 1
+
+
 def test_manual_insight_uses_the_same_evidence_check(client):
     body = {"title": "Lectura conjunta de viabilidad", "observation": "P05 y P06 se leen juntos en la revisión.",
             "evidence": ["pulse:empresa-1:2026-11:empresa:P05", "pulse:empresa-1:2026-11:empresa:P06"],

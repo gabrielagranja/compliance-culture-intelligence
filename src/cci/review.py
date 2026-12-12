@@ -239,10 +239,15 @@ class ReviewStore:
         return insight_id
 
     def import_findings(self, user: str, report: Mapping[str, Any]) -> dict[str, Any]:
-        """Store the engine's proposals of one campaign once (idempotent by finding id)."""
+        """Store the engine's proposals of one campaign once (idempotent by finding id).
+
+        Repeating the call changes nothing a person reviewed and logs each rejected proposal only once,
+        so the workspace can run it every time the findings are opened."""
         with self.engine.connect() as conn:
             known = set(conn.execute(select(insights.c.source_finding_id).where(
                 insights.c.company_id == report["company_id"], insights.c.campaign_id == report["campaign"]["id"])).scalars())
+            logged = {json.loads(detail).get("source") for detail in conn.execute(select(audit_log.c.detail).where(
+                audit_log.c.company_id == report["company_id"], audit_log.c.action == "propuesta_rechazada")).scalars()}
         created, skipped = [], []
         for finding in report["findings"]:
             if finding["id"] in known:
@@ -251,6 +256,8 @@ class ReviewStore:
             created.append(self.save_proposal(user, finding))
         with self.engine.begin() as conn:
             for item in report.get("rejected", []):
+                if item["id"] in logged:
+                    continue
                 self._audit(conn, user, report["company_id"], "propuesta_rechazada", source=item["id"], reasons=item["reasons"])
         return {"created": created, "skipped": skipped, "rejected": report.get("rejected", [])}
 
@@ -464,6 +471,11 @@ class ReviewStore:
                     "title": content["title"], "current_version": row.current_version,
                     "approved_version": row.approved_version, "published_version": published.version if published else None,
                     "group_id": row.group_id,
+                    # Read-only context for the list: what the insight measures and for whom (an area only
+                    # appears when the insight is about a published one), and whether a person rewrote the
+                    # title, so the interface never replaces a human title with a generated one.
+                    "indicator": content.get("indicator"), "population": content.get("population"),
+                    "title_edited": row.current_version > 1 and self._content(conn, row.id, 1)["title"] != content["title"],
                 })
         return result
 

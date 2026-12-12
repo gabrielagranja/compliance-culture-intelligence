@@ -1,10 +1,13 @@
 // Professional review of insights and their action plans (add-consultancy-mvp 4.2, 4.4 and 5.1).
 // The interface only offers what the identity may do; the server checks every action anyway.
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import { Link } from "wouter";
 import AnalysisHeader from "./AnalysisHeader";
 import ResultsPublication from "./ResultsPublication";
 import { useWorkspace } from "./workspaceContext";
+import { confirmDiscard, useUnsaved } from "./unsaved";
+import { overviewHref } from "./sections";
+import { dimensionLabel, questionnaire } from "./pulseData";
 import {
   ApiError,
   apiDownload,
@@ -15,13 +18,15 @@ import {
   type ActionPlan,
   type InsightDetail,
   type InsightEdit,
+  type InsightIndicator,
+  type InsightPopulation,
   type InsightSummary,
   type LlmRun,
   type Me,
 } from "./consultancyApi";
 
 const statusLabels: Record<string, string> = {
-  propuesto: "Propuesto",
+  propuesto: "Pendiente de revisión",
   en_revision: "En revisión",
   requiere_investigacion: "Requiere investigación",
   descarte_propuesto: "Descarte propuesto",
@@ -34,21 +39,57 @@ const statusLabels: Record<string, string> = {
   completada: "Completada",
   cancelada: "Cancelada",
 };
-const originLabels: Record<string, string> = { motor_estadistico: "Motor", manual: "Manual", llm: "Modelo (borrador)" };
+// The statistical engine is named for what it is: an analysis of the survey, not a trained AI.
+const originLabels: Record<string, string> = { motor_estadistico: "Análisis estadístico", manual: "Manual", llm: "Modelo de lenguaje (borrador)" };
 const label = (s: string) => statusLabels[s] ?? s;
+// Publication is its own state, never merged with approval.
+const publication = (published: number | null) => (published ? `Publicado (versión ${published})` : "Sin publicar");
+
+// Natural titles («Fortaleza · Claridad») built from what the insight measures, only when they say exactly what the
+// methodological title says: the statistical analysis proposed it and nobody rewrote the title. Otherwise the title as written.
+const typeLabels: Record<string, string> = {
+  fortaleza: "Fortaleza", oportunidad: "Oportunidad de mejora", mejora: "Mejora", deterioro: "Descenso",
+  estabilidad: "Sin cambios", divergencia: "Diferencia",
+};
+function dimensionOf(indicator: InsightIndicator) {
+  if (indicator.type === "bloque") return dimensionLabel(indicator.id);
+  const question = questionnaire.questions.find((q) => q.id === indicator.id);
+  return question ? dimensionLabel(question.dimension) : undefined;
+}
+function displayTitle(item: { title: string; type: string; origin: string; indicator?: InsightIndicator | null; title_edited?: boolean }) {
+  const kind = typeLabels[item.type];
+  const dimension = item.indicator ? dimensionOf(item.indicator) : undefined;
+  return kind && dimension && item.origin === "motor_estadistico" && !item.title_edited ? `${kind} · ${dimension}` : item.title;
+}
+// Traceability: the question or block it rests on, and for whom. An area only appears when the insight is about one,
+// which the statistical analysis only proposes for areas whose results are published.
+function scopeOf(indicator?: InsightIndicator | null, population?: InsightPopulation | null) {
+  const what = indicator ? (indicator.type === "pregunta" ? `Pregunta ${indicator.id}` : `Bloque ${dimensionLabel(indicator.id)}`) : "";
+  const who = population?.type === "area" ? `Área ${population.label.replace(/^el área /, "")}` : population ? "Toda la empresa" : "";
+  return [what, who].filter(Boolean).join(" · ");
+}
+const changeKinds: Record<string, string> = {
+  propuesta_automatica: "propuesta del análisis estadístico", creacion_manual: "creación manual", edicion_manual: "edición",
+};
+const contextKinds: Record<string, string> = {
+  publico: "Fuentes públicas", modelo: "Modelo entrenado con datos públicos", independiente: "Fuente independiente",
+};
 
 function useAction(onDone: () => void) {
   const [message, setMessage] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
-  const run = async (action: () => Promise<unknown>, ok: string) => {
+  // Resolves to whether the action succeeded, so a form keeps what was typed when the server refuses it.
+  const run = async (action: () => Promise<unknown>, ok: string): Promise<boolean> => {
     setBusy(true);
     setMessage(null);
     try {
       await action();
       setMessage({ kind: "ok", text: ok });
       onDone();
+      return true;
     } catch (error) {
       setMessage({ kind: "error", text: error instanceof ApiError ? error.message : "Error inesperado." });
+      return false;
     } finally {
       setBusy(false);
     }
@@ -125,6 +166,7 @@ function ActionRow({ me, company, action, onDone }: { me: Me; company: string; a
 function NewAction({ me, company, insight, onDone }: { me: Me; company: string; insight: InsightDetail; onDone: () => void }) {
   const soon = new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10);
   const [form, setForm] = useState({ recommendation: 0, title: "", owner: "", priority: "media", due_date: soon });
+  useUnsaved(`action-${insight.id}`, Boolean(form.title.trim() || form.owner.trim()));
   const { message, busy, run } = useAction(onDone);
   if (insight.status !== "aprobado") {
     return <p>Las acciones se planifican desde las recomendaciones de un hallazgo aprobado. Aprueba la versión vigente para crearlas.</p>;
@@ -171,7 +213,7 @@ function NewAction({ me, company, insight, onDone }: { me: Me; company: string; 
           Plazo
           <input type="date" required value={form.due_date} onChange={(e) => setForm({ ...form, due_date: e.target.value })} />
         </label>
-        <button disabled={busy}>Crear acción</button>
+        <button className="ws-button" disabled={busy}>Crear acción</button>
       </fieldset>
       <Feedback message={message} />
     </form>
@@ -209,7 +251,7 @@ const same = (a: string[], b: string[]) => a.length === b.length && a.every((v, 
 // and the server verifies the new version and sends an approved insight back to review.
 function InsightEditor({ me, company, insight, notice, onSaved }: { me: Me; company: string; insight: InsightDetail; notice: string; onSaved: (text: string) => void }) {
   const approver = me.permissions.includes("aprobar");
-  const saved = `Versión ${insight.current_version + 1} guardada y en revisión. ${approver ? `Apruébala con «Aprobar versión ${insight.current_version + 1}» para crear acciones.` : "Alejandro debe aprobarla antes de crear acciones."}`;
+  const saved = `Borrador guardado como versión ${insight.current_version + 1}, en revisión. ${approver ? "Apruébalo con «Aprobar» para crear acciones." : "Alejandro debe aprobarlo antes de crear acciones."}`;
   const original = insight.content;
   const initial = {
     title: original.title,
@@ -227,20 +269,21 @@ function InsightEditor({ me, company, insight, notice, onSaved }: { me: Me; comp
   if (!same(clean(form.limitations), original.limitations)) changes.limitations = clean(form.limitations);
   if (!same(clean(form.recommendations), initial.recommendations)) changes.recommendations = clean(form.recommendations);
   const changed = Object.keys(changes).length > 0;
+  useUnsaved(`edit-${insight.id}`, open && (changed || Boolean(note.trim())));
   const kept = new Set(clean(form.recommendations));
   const orphaned = insight.actions.filter((a) => !kept.has(a.recommendation));
   if (insight.status === "descartado") return null;
   return (
     <section className="ws-editor" aria-labelledby={`edit-${insight.id}`}>
-      <h4 id={`edit-${insight.id}`}>Edición del hallazgo</h4>
+      <h5 id={`edit-${insight.id}`} className="workspace-sr-only">Editar la observación</h5>
       {!open ? (
         <>
           {original.recommendations.length === 0 && (
-            <p className="ws-note">Este hallazgo no tiene recomendaciones: añádelas para poder planificar acciones.</p>
+            <p className="ws-note">Todavía no hay recomendaciones: añádelas para poder planificar acciones.</p>
           )}
           {notice && <p role="status">{notice}</p>}
           <button type="button" className="ws-button" aria-expanded={false} onClick={() => setOpen(true)}>
-            Editar hallazgo y recomendaciones
+            Editar observación y recomendaciones
           </button>
         </>
       ) : (
@@ -255,9 +298,9 @@ function InsightEditor({ me, company, insight, notice, onSaved }: { me: Me; comp
           }}
         >
           <p className="ws-note" role="note">
-            Guardar crea la versión {insight.current_version + 1}; las evidencias verificadas se conservan y no se pueden quitar.
+            Guardar el borrador crea la versión {insight.current_version + 1}; las evidencias verificadas se conservan y no se pueden quitar.
             {insight.status === "aprobado"
-              ? " El hallazgo vuelve a revisión: hay que aprobarlo de nuevo antes de crear acciones o publicarlo."
+              ? " La observación vuelve a revisión: hay que aprobarla de nuevo antes de crear acciones o publicarla."
               : " Para crear acciones, la versión nueva debe aprobarse."}
           </p>
           <label>
@@ -282,7 +325,7 @@ function InsightEditor({ me, company, insight, notice, onSaved }: { me: Me; comp
           </label>
           <div className="ws-buttons">
             <button className="ws-button" disabled={busy || !changed}>
-              Guardar versión {insight.current_version + 1}
+              Guardar borrador
             </button>
             <button type="button" className="ws-link-button" disabled={busy} onClick={() => { setForm(initial); setNote(""); setOpen(false); }}>
               Cancelar
@@ -310,6 +353,9 @@ function InsightPanel({ me, company, id, onChanged, focusPlan = false }: { me: M
   const [comment, setComment] = useState("");
   const [llm, setLlm] = useState<LlmRun | null>(null);
   const [editNotice, setEditNotice] = useState("");
+  const [discardNote, setDiscardNote] = useState("");
+  const [panel, setPanel] = useState<"discard" | "states" | null>(null);
+  useUnsaved(`notes-${id}`, Boolean(note.trim() || comment.trim() || discardNote.trim()));
   useEffect(() => {
     let active = true;
     review.detail(me.id, company, id).then(
@@ -321,150 +367,162 @@ function InsightPanel({ me, company, id, onChanged, focusPlan = false }: { me: M
     };
   }, [me.id, company, id, version]);
   if (error) return <p role="alert">{error}</p>;
-  if (!insight) return <p role="status">Cargando el hallazgo…</p>;
+  if (!insight) return <p role="status">Cargando la observación…</p>;
   const approver = me.permissions.includes("aprobar");
   const publisher = me.permissions.includes("publicar");
+  // Every review state stays available, as before; the frequent decisions get their own short buttons.
   const states = ["propuesto", "en_revision", "requiere_investigacion", "descarte_propuesto", ...(approver ? ["descartado"] : [])];
+  const content = insight.content;
+  // The original proposal (version 1) tells whether a person rewrote the title.
+  const title = displayTitle({ ...insight, indicator: content.indicator, title_edited: insight.original ? content.title !== insight.original.title : true });
+  const scope = scopeOf(content.indicator, content.population);
+  const open = insight.status !== "aprobado" && insight.status !== "descartado";
+  const context = content.context ?? [];
   return (
     <article className="review-panel" aria-labelledby="insight-title">
-      <h3 id="insight-title">{insight.content.title}</h3>
-      <p>
-        {label(insight.status)} · {originLabels[insight.origin]} · versión {insight.current_version} · aprobada{" "}
-        {insight.approved_version ?? "—"} · publicada {insight.published_version ?? "—"}
+      {scope && <p className="review-scope">{scope}</p>}
+      <h3 id="insight-title" tabIndex={-1}>{title}</h3>
+      <p className="review-meta">
+        <span className="ws-status">{label(insight.status)}</span>
+        <span className="review-chip">{publication(insight.published_version)}</span>
+        <span className="review-chip">{originLabels[insight.origin]}</span>
+        <span className="review-versions">
+          Versión {insight.current_version}
+          {insight.approved_version ? ` · aprobada la ${insight.approved_version}` : ""}
+        </span>
       </p>
-      <p>{insight.content.observation}</p>
-      {insight.content.hypotheses.length > 0 && <>
-      <h4>Hipótesis</h4>
-      <ul>
-        {insight.content.hypotheses.map((h) => (
-          <li key={h.text}>
-            {h.text} <small>({originLabels[h.origin]})</small>
-          </li>
-        ))}
-      </ul>
-      </>}
-      <h4>Limitaciones</h4>
-      <ul>
-        {insight.content.limitations.map((l) => (
-          <li key={l}>{l}</li>
-        ))}
-      </ul>
-      <p className="source">{insight.content.evidence.length === 1 ? "1 evidencia verificada" : `${insight.content.evidence.length} evidencias verificadas`}</p>
-      <InsightEditor
-        key={insight.current_version}
-        me={me}
-        company={company}
-        insight={insight}
-        notice={editNotice}
-        onSaved={(text) => {
-          setEditNotice(text);
-          reload();
-        }}
-      />
+      {title !== content.title && <p className="ws-note">Denominación metodológica: {content.title}</p>}
 
-      {focusPlan && <><h4>Nueva acción vinculada al hallazgo aprobado</h4><NewAction me={me} company={company} insight={insight} onDone={reload} /></>}
+      <section className="review-section" aria-labelledby={`heard-${insight.id}`}>
+        <h4 id={`heard-${insight.id}`}>Lo que hemos escuchado</h4>
+        <p>{content.observation}</p>
+      </section>
 
-      <h4>Revisión</h4>
-      <form
-        onSubmit={(e: FormEvent) => {
-          e.preventDefault();
-          void run(
-            () => review.status(me.id, company, insight.id, { status, base_version: insight.current_version, note }),
-            "Estado actualizado.",
-          );
-        }}
-      >
-        <label>
-          Nuevo estado
-          <select value={status} onChange={(e) => setStatus(e.target.value)}>
-            {states.map((s) => (
-              <option key={s} value={s}>
-                {label(s)}
-              </option>
+      <Support insight={insight} />
+
+      <section className="review-section" aria-labelledby={`analysis-${insight.id}`}>
+        <h4 id={`analysis-${insight.id}`}>Análisis</h4>
+        <h5>Limitaciones</h5>
+        <ul>
+          {content.limitations.map((l) => (
+            <li key={l}>{l}</li>
+          ))}
+        </ul>
+        {content.hypotheses.length > 0 && <>
+          <h5>Hipótesis por contrastar</h5>
+          <p className="ws-note">Son posibles explicaciones, no conclusiones: hay que contrastarlas antes de presentarlas.</p>
+          <ul>
+            {content.hypotheses.map((h) => (
+              <li key={h.text}>
+                {h.text} <small>({originLabels[h.origin]})</small>
+              </li>
             ))}
-          </select>
-        </label>
-        <label>
-          Nota o justificación
-          <input value={note} onChange={(e) => setNote(e.target.value)} />
-        </label>
-        <button disabled={busy}>Cambiar estado</button>
-      </form>
-      <form
-        onSubmit={(e: FormEvent) => {
-          e.preventDefault();
-          void run(() => review.comment(me.id, company, insight.id, comment), "Observación añadida.").then(() =>
-            setComment(""),
-          );
-        }}
-      >
-        <label>
-          Observación
-          <textarea value={comment} onChange={(e) => setComment(e.target.value)} />
-        </label>
-        <button disabled={busy || !comment.trim()}>Añadir observación</button>
-      </form>
-      <button
-        disabled={busy}
-        onClick={() =>
-          run(async () => setLlm(await review.llm(me.id, company, insight.id)), "Ejecución del modelo registrada.")
-        }
-      >
-        Proponer hipótesis con el modelo
-      </button>
-      <p className="fine-print">
-        Capacidad en evaluación, no validada: en la prueba con el modelo local, 5 de 18 afirmaciones superaron la
-        verificación y 4 de ellas atribuían causas, por lo que la verificación se endureció. Se ejecuta en diferido (varios minutos por hallazgo con Ollama) y lo aceptado queda
-        como borrador para tu revisión.
-      </p>
-      {llm && (
-        <p role="note">
-          {llm.mode === "determinista"
-            ? `Sin modelo: ${llm.reason}`
-            : llm.created_insight_id
-              ? `Borrador nuevo n.º ${llm.created_insight_id} con ${llm.claims?.filter((c) => c.accepted).length} hipótesis verificadas; requiere revisión.`
-              : `Ninguna hipótesis superó la verificación (${llm.claims?.length ?? 0} rechazadas).`}
-        </p>
-      )}
-      {approver && insight.status !== "aprobado" && insight.status !== "descartado" && (
-        <button
-          disabled={busy}
-          onClick={() => run(() => review.approve(me.id, company, insight.id, insight.current_version), "Hallazgo aprobado.")}
+          </ul>
+        </>}
+        <details className="review-llm">
+          <summary>Proponer hipótesis con un modelo de lenguaje</summary>
+          <p className="fine-print">
+            Función opcional, en evaluación y no validada: en la prueba con el modelo local, 5 de 18 afirmaciones superaron la
+            verificación y 4 de ellas atribuían causas, por lo que la verificación se endureció. Se ejecuta en diferido (varios
+            minutos por observación con Ollama) y lo aceptado queda como borrador para tu revisión. Es distinta del modelo
+            entrenado con datos públicos.
+          </p>
+          <button
+            type="button"
+            className="ws-button ws-button-secondary"
+            disabled={busy}
+            onClick={() =>
+              run(async () => setLlm(await review.llm(me.id, company, insight.id)), "Ejecución del modelo de lenguaje registrada.")
+            }
+          >
+            Proponer hipótesis
+          </button>
+          {llm && (
+            <p role="note">
+              {llm.mode === "determinista"
+                ? `Sin modelo de lenguaje: ${llm.reason}`
+                : llm.created_insight_id
+                  ? `Borrador nuevo n.º ${llm.created_insight_id} con ${llm.claims?.filter((c) => c.accepted).length} hipótesis verificadas; requiere revisión.`
+                  : `Ninguna hipótesis superó la verificación (${llm.claims?.length ?? 0} rechazadas).`}
+            </p>
+          )}
+        </details>
+      </section>
+
+      <section className="review-section" aria-labelledby={`context-${insight.id}`}>
+        <h4 id={`context-${insight.id}`}>Contexto de investigación</h4>
+        {context.length === 0 ? (
+          <p className="ws-note">No hay contexto de fuentes públicas pertinente para esta observación.</p>
+        ) : (
+          <>
+            <p className="ws-note">Es contexto externo: no describe a la plantilla de esta empresa, no es evidencia de sus resultados ni indica causas.</p>
+            <ul>
+              {context.map((c) => (
+                <li key={c.statement}>
+                  <strong>{contextKinds[c.kind] ?? c.kind}.</strong> {c.statement}
+                  {c.limitations.length > 0 && <small> Limitaciones: {c.limitations.join(" ")}</small>}
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+      </section>
+
+      <section className="review-section" aria-labelledby={`recommend-${insight.id}`}>
+        <h4 id={`recommend-${insight.id}`}>Tu recomendación</h4>
+        {content.recommendations.length > 0 && (
+          <ul>
+            {content.recommendations.map((r) => (
+              <li key={r.text}>{r.text}</li>
+            ))}
+          </ul>
+        )}
+        <InsightEditor
+          key={insight.current_version}
+          me={me}
+          company={company}
+          insight={insight}
+          notice={editNotice}
+          onSaved={(text) => {
+            setEditNotice(text);
+            reload();
+          }}
+        />
+        {focusPlan && <><h5>Nueva acción vinculada a la observación aprobada</h5><NewAction me={me} company={company} insight={insight} onDone={reload} /></>}
+        {insight.actions.length > 0 && <h5>Plan de acción</h5>}
+        <ul className="review-actions">
+          {insight.actions.map((a) => (
+            <ActionRow key={`${a.id}:${a.revision}`} me={me} company={company} action={a} onDone={reload} />
+          ))}
+        </ul>
+        {!focusPlan && <NewAction me={me} company={company} insight={insight} onDone={reload} />}
+      </section>
+
+      <section className="review-section review-comments" aria-labelledby={`notes-${insight.id}`}>
+        <h4 id={`notes-${insight.id}`}>Comentarios internos</h4>
+        <p className="ws-note">Solo para el equipo de consultoría: nunca se publican.</p>
+        <form
+          onSubmit={(e: FormEvent) => {
+            e.preventDefault();
+            void run(() => review.comment(me.id, company, insight.id, comment), "Comentario añadido.").then((done) => {
+              if (done) setComment("");
+            });
+          }}
         >
-          Aprobar versión {insight.current_version}
-        </button>
-      )}
-      {publisher && insight.status === "aprobado" && insight.published_version !== insight.approved_version && (
-        <button disabled={busy} onClick={() => run(() => review.publish(me.id, company, insight.id), "Hallazgo publicado.")}>
-          Publicar versión {insight.approved_version}
-        </button>
-      )}
-      {publisher && insight.published_version !== null && (
-        <button disabled={busy} onClick={() => run(() => review.withdraw(me.id, company, insight.id), "Publicación retirada.")}>
-          Retirar publicación
-        </button>
-      )}
-      <Feedback message={message} />
+          <label>
+            Comentario
+            <textarea rows={3} value={comment} onChange={(e) => setComment(e.target.value)} />
+          </label>
+          <button className="ws-button ws-button-secondary" disabled={busy || !comment.trim()}>Añadir comentario</button>
+        </form>
+      </section>
 
-      <h4>Recomendaciones y planes de acción</h4>
-      <ul>
-        {insight.content.recommendations.map((r) => (
-          <li key={r.text}>{r.text}</li>
-        ))}
-      </ul>
-      <ul className="review-actions">
-        {insight.actions.map((a) => (
-          <ActionRow key={`${a.id}:${a.revision}`} me={me} company={company} action={a} onDone={reload} />
-        ))}
-      </ul>
-      {!focusPlan && <NewAction me={me} company={company} insight={insight} onDone={reload} />}
-
-      <details>
-        <summary>Historial ({insight.versions.length} versiones, {insight.comments.length} observaciones)</summary>
+      <details className="review-history">
+        <summary>Historial ({insight.versions.length} versiones, {insight.comments.length} comentarios)</summary>
         <ul>
           {insight.versions.map((v) => (
             <li key={v.version}>
-              Versión {v.version} · {v.change_kind} · {v.author}
+              Versión {v.version} · {changeKinds[v.change_kind] ?? v.change_kind} · {v.author}
               {v.note && ` · ${v.note}`}
             </li>
           ))}
@@ -475,6 +533,110 @@ function InsightPanel({ me, company, id, onChanged, focusPlan = false }: { me: M
           ))}
         </ul>
       </details>
+
+      {/* One decision area, kept at hand at the bottom of the dialog: the review decision (approve, discard, other
+          states) and, apart, publication, which is always a separate step taken by whoever may publish. */}
+      <section className="review-decision" aria-labelledby={`decide-${insight.id}`}>
+        <div className="review-decision-row">
+          <div className="review-decision-group" role="group" aria-labelledby={`decide-${insight.id}`}>
+            <h4 id={`decide-${insight.id}`}>Decisión</h4>
+            {approver && open && (
+              <button
+                type="button"
+                className="ws-button"
+                disabled={busy}
+                onClick={() => run(() => review.approve(me.id, company, insight.id, insight.current_version), "Observación aprobada.")}
+              >
+                Aprobar
+              </button>
+            )}
+            {insight.status !== "descartado" && (
+              <button type="button" className="ws-button ws-button-secondary" aria-expanded={panel === "discard"} aria-controls={`discard-${insight.id}`}
+                onClick={() => setPanel(panel === "discard" ? null : "discard")}>
+                {approver ? "Descartar" : "Proponer descarte"}
+              </button>
+            )}
+            <button type="button" className="ws-button ws-button-secondary" aria-expanded={panel === "states"} aria-controls={`states-${insight.id}`}
+              onClick={() => setPanel(panel === "states" ? null : "states")}>
+              Otros estados de revisión
+            </button>
+          </div>
+          {publisher && (insight.status === "aprobado" || insight.published_version !== null) && (
+            <div className="review-decision-group review-publication" role="group" aria-labelledby={`publish-${insight.id}`}>
+              <h4 id={`publish-${insight.id}`}>Publicación</h4>
+              {insight.status === "aprobado" && insight.published_version !== insight.approved_version && (
+                <button type="button" className="ws-button" disabled={busy} onClick={() => run(() => review.publish(me.id, company, insight.id), "Observación publicada.")}>
+                  Publicar
+                </button>
+              )}
+              {insight.published_version !== null && (
+                <button type="button" className="ws-button ws-button-secondary" disabled={busy} onClick={() => run(() => review.withdraw(me.id, company, insight.id), "Publicación retirada.")}>
+                  Retirar publicación
+                </button>
+              )}
+            </div>
+          )}
+        </div>
+        {panel === "discard" && insight.status !== "descartado" && (
+          <form
+            id={`discard-${insight.id}`}
+            className="review-decision-form"
+            onSubmit={(e: FormEvent) => {
+              e.preventDefault();
+              const next = approver ? "descartado" : "descarte_propuesto";
+              void run(
+                () => review.status(me.id, company, insight.id, { status: next, base_version: insight.current_version, note: discardNote }),
+                approver ? "Observación descartada." : "Descarte propuesto.",
+              ).then((done) => { if (done) { setDiscardNote(""); setPanel(null); } });
+            }}
+          >
+            <label>
+              {approver ? "Motivo del descarte (opcional)" : "Motivo del descarte (obligatorio)"}
+              <input value={discardNote} required={!approver} onChange={(e) => setDiscardNote(e.target.value)} />
+            </label>
+            <button className="ws-button" disabled={busy || (!approver && !discardNote.trim())}>
+              {approver ? "Confirmar descarte" : "Enviar propuesta de descarte"}
+            </button>
+          </form>
+        )}
+        {panel === "states" && (
+          <form
+            id={`states-${insight.id}`}
+            className="review-decision-form"
+            onSubmit={(e: FormEvent) => {
+              e.preventDefault();
+              void run(
+                () => review.status(me.id, company, insight.id, { status, base_version: insight.current_version, note }),
+                "Estado actualizado.",
+              ).then((done) => { if (done) { setNote(""); setPanel(null); } });
+            }}
+          >
+            <label>
+              Nuevo estado
+              <select value={status} onChange={(e) => setStatus(e.target.value)}>
+                {states.map((s) => (
+                  <option key={s} value={s}>
+                    {label(s)}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Nota o justificación
+              <input value={note} onChange={(e) => setNote(e.target.value)} />
+            </label>
+            <button className="ws-button" disabled={busy}>Cambiar estado</button>
+          </form>
+        )}
+        <p className="ws-note">
+          {approver && open
+            ? `«Aprobar» fija la versión ${insight.current_version}. Publicar es un paso aparte.`
+            : !approver
+              ? "Solo Alejandro puede aprobar, descartar definitivamente y publicar."
+              : insight.status === "aprobado" ? `Aprobada la versión ${insight.approved_version}. Publicar es un paso aparte.` : null}
+        </p>
+        <Feedback message={message} />
+      </section>
     </article>
   );
 }
@@ -543,6 +705,265 @@ function CampaignReport({ me, company, campaign }: { me: Me; company: string; ca
   );
 }
 
+// A methodological term with its explanation behind an ⓘ button.
+// The explanation sits apart from the results and from the consultant's own text, and says where it comes from.
+type Concept = { term: string; text: string; source: string };
+
+const CONCEPTS = {
+  fuerza: {
+    term: "Fuerza",
+    text: "Porcentaje de respuestas válidas que eligen las opciones 3 o 4 de la escala. «No lo sé» no cuenta como respuesta válida.",
+    source: "Cuestionario Pulse v2, criterios de cálculo del indicador.",
+  },
+  intervalo: {
+    term: "Intervalo de confianza del 95 %",
+    text: "Margen en el que es razonable situar el valor real con el número de respuestas recibido. Cuanto menos respuestas, más amplio es.",
+    source: "Motor estadístico de observaciones: intervalo de Wilson para un valor y de Newcombe para un cambio.",
+  },
+  umbral: {
+    term: "Umbral de la observación",
+    text: "Una pregunta o un bloque se propone como fortaleza desde el 70 % de fuerza y como oportunidad de mejora por debajo del 50 %. Si el intervalo cruza el umbral, la lectura es menos firme.",
+    source: "Reglas del motor estadístico de observaciones: propuesta de trabajo pendiente de ratificar.",
+  },
+  holm: {
+    term: "Probabilidad ajustada (Holm)",
+    text: "Al comparar muchos indicadores a la vez, alguno parecería distinto por azar. La corrección de Holm lo compensa: la diferencia se propone solo si la probabilidad ajustada es menor que 0,05 y el cambio es de al menos 5 puntos.",
+    source: "Reglas del motor estadístico de observaciones: propuesta de trabajo pendiente de ratificar.",
+  },
+  minimo: {
+    term: "Mínimo de respuestas",
+    text: "Ningún resultado con menos de 5 respuestas se muestra ni se usa como evidencia; se agrupa o se oculta para proteger el anonimato.",
+    source: "Cuestionario Pulse v2, criterio de privacidad (el mínimo de 5 o 10 está pendiente de decisión).",
+  },
+} satisfies Record<string, Concept>;
+
+// The explanation opens beside the icon: on hover (it stays open while the pointer is on the icon or on the
+// explanation), on a tap, or with Enter or Space. × or Escape close it and focus returns to the icon. It is
+// placed in the viewport (fixed), so neither the dialog nor the screen edge can cut it.
+function Info({ concept }: { concept: Concept }) {
+  const [open, setOpen] = useState<"hover" | "pinned" | null>(null);
+  const [place, setPlace] = useState<{ left: number; top: number; width: number } | null>(null);
+  const wrapper = useRef<HTMLSpanElement>(null);
+  const button = useRef<HTMLButtonElement>(null);
+  const bubble = useRef<HTMLSpanElement>(null);
+  const timer = useRef<number | undefined>(undefined);
+  const id = `info-${useId().replace(/:/g, "")}`;
+  const close = (focus: boolean) => {
+    window.clearTimeout(timer.current);
+    setOpen(null);
+    if (focus) button.current?.focus();
+  };
+  useLayoutEffect(() => {
+    if (!open) return setPlace(null);
+    const position = () => {
+      const anchor = button.current?.getBoundingClientRect();
+      if (!anchor) return;
+      const margin = 8;
+      const width = Math.min(320, window.innerWidth - 2 * margin);
+      const height = bubble.current?.offsetHeight ?? 0;
+      const left = Math.min(Math.max(anchor.left + anchor.width / 2 - width / 2, margin), window.innerWidth - width - margin);
+      const below = anchor.bottom + 6;
+      const top = below + height > window.innerHeight - margin && anchor.top - 6 - height >= margin ? anchor.top - 6 - height : below;
+      setPlace({ left, top, width });
+    };
+    position();
+    requestAnimationFrame(position); // again once the bubble has its real height
+    window.addEventListener("resize", position);
+    window.addEventListener("scroll", position, true);
+    const escape = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      event.preventDefault(); // keeps the review dialog open: Escape closes only the explanation
+      event.stopPropagation();
+      close(true);
+    };
+    const outside = (event: PointerEvent) => {
+      if (!wrapper.current?.contains(event.target as Node)) close(false);
+    };
+    window.addEventListener("keydown", escape, true);
+    document.addEventListener("pointerdown", outside);
+    return () => {
+      window.removeEventListener("resize", position);
+      window.removeEventListener("scroll", position, true);
+      window.removeEventListener("keydown", escape, true);
+      document.removeEventListener("pointerdown", outside);
+    };
+  }, [open]);
+  useEffect(() => () => window.clearTimeout(timer.current), []);
+  return (
+    <span
+      ref={wrapper}
+      className="review-info-wrap"
+      onPointerEnter={(e) => {
+        if (e.pointerType !== "mouse") return;
+        window.clearTimeout(timer.current);
+        setOpen((now) => now ?? "hover");
+      }}
+      onPointerLeave={(e) => {
+        if (e.pointerType !== "mouse") return;
+        timer.current = window.setTimeout(() => setOpen((now) => (now === "hover" ? null : now)), 250);
+      }}
+    >
+      <button
+        ref={button}
+        type="button"
+        className="review-info-button"
+        aria-expanded={open !== null}
+        aria-controls={open ? id : undefined}
+        aria-label={`Qué significa «${concept.term}»`}
+        onClick={() => setOpen((now) => (now === "pinned" ? null : "pinned"))}
+      >
+        <span aria-hidden="true">ⓘ</span>
+      </button>
+      {open && (
+        <span
+          ref={bubble}
+          id={id}
+          className="review-info"
+          role="region"
+          aria-label={`Explicación: ${concept.term}`}
+          style={place ? { left: place.left, top: place.top, width: place.width } : { visibility: "hidden" }}
+        >
+          <span className="review-info-head">
+            <strong>{concept.term}</strong>
+            <button type="button" className="review-info-close" aria-label="Cerrar explicación" onClick={() => close(true)}>
+              <span aria-hidden="true">×</span>
+            </button>
+          </span>
+          <span>{concept.text}</span>
+          <small>Origen: {concept.source}</small>
+        </span>
+      )}
+    </span>
+  );
+}
+
+const number = (value: unknown, digits = 1) =>
+  typeof value === "number" && Number.isFinite(value) ? value.toLocaleString("es-ES", { maximumFractionDigits: digits, minimumFractionDigits: digits }) : null;
+const signed = (value: unknown) => (typeof value === "number" ? `${value > 0 ? "+" : ""}${number(value)}` : null);
+
+// The engine's own figures for the observation, as stored with it: nothing is recomputed here.
+function Support({ insight }: { insight: InsightDetail }) {
+  const stats = (insight.content.statistics ?? {}) as Record<string, unknown>;
+  const interval = Array.isArray(stats.interval95) && stats.interval95.length === 2 ? stats.interval95 as number[] : null;
+  const rows: [string, string, Concept | null][] = [];
+  const strength = number(stats.strength_percent);
+  if (strength) rows.push(["Fuerza", `${strength} %`, CONCEPTS.fuerza]);
+  const change = signed(stats.change_points);
+  if (change) rows.push(["Cambio respecto a la evaluación anterior", `${change} puntos`, null]);
+  const gap = signed(stats.difference_vs_rest_points);
+  if (gap) rows.push(["Diferencia con el resto de la empresa", `${gap} puntos`, null]);
+  if (interval) rows.push(["Intervalo de confianza del 95 %", `${number(interval[0])} a ${number(interval[1])}${strength ? " %" : " puntos"}`, CONCEPTS.intervalo]);
+  const holm = number(stats.p_value_holm, 3);
+  if (holm) rows.push(["Probabilidad ajustada (Holm)", `${holm}${typeof stats.family_size === "number" ? `, entre ${stats.family_size} comparaciones` : ""}`, CONCEPTS.holm]);
+  if (typeof stats.crosses_threshold === "boolean") rows.push(["Umbral de la observación", stats.crosses_threshold ? "El intervalo cruza el umbral: lectura menos firme" : "El intervalo no cruza el umbral", CONCEPTS.umbral]);
+  if (typeof stats.test === "string") rows.push(["Prueba", stats.test, null]);
+  return (
+    <section className="review-section" aria-labelledby={`support-${insight.id}`}>
+      <h4 id={`support-${insight.id}`}>Resultados que la respaldan</h4>
+      {rows.length > 0 ? (
+        <dl className="review-stats">
+          {rows.map(([term, value, concept]) => (
+            <div key={term}>
+              <dt>{term}{concept && <> <Info concept={concept} /></>}</dt>
+              <dd>{value}</dd>
+            </div>
+          ))}
+        </dl>
+      ) : (
+        <p className="ws-note">Esta observación no tiene cifras del análisis estadístico asociadas.</p>
+      )}
+      <p className="source">
+        {insight.content.evidence.length === 1 ? "1 evidencia verificada" : `${insight.content.evidence.length} evidencias verificadas`} de
+        los resultados publicables de la encuesta <Info concept={CONCEPTS.minimo} />
+      </p>
+    </section>
+  );
+}
+
+// The list is the main view. «Revisar» opens the observation in a modal dialog of its own (full screen on a
+// phone); closing it returns to the same place in the list, after asking when something is unsaved.
+function Observations({ me, company, campaign, items, notice, onChanged }: { me: Me; company: string; campaign: string; items: InsightSummary[]; notice: string; onChanged: () => void }) {
+  const { company: companyInfo, campaign: campaignInfo } = useWorkspace();
+  const [openId, setOpenId] = useState<number | null>(null);
+  const dialog = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const element = dialog.current;
+    if (openId === null || !element || element.open) return;
+    if (typeof element.showModal === "function") element.showModal();
+    else element.setAttribute("open", "");
+  }, [openId]);
+  const close = () => {
+    if (!confirmDiscard()) return;
+    const id = openId;
+    const element = dialog.current;
+    if (element?.open) (typeof element.close === "function" ? element.close() : element.removeAttribute("open"));
+    setOpenId(null);
+    requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-review="${id}"]`)?.focus());
+  };
+  if (items.length === 0) return (
+    <div className="workspace-card review-empty">
+      {notice ? <p role="alert">{notice}</p> : <p role="status">Todavía no hay observaciones para esta evaluación: el análisis estadístico no ha encontrado resultados con datos suficientes para proponer una.</p>}
+      <p><Link href={`/consultoria/${company}/${campaign}`}>Volver al análisis <span aria-hidden="true">→</span></Link></p>
+    </div>
+  );
+  const current = items.find((item) => item.id === openId);
+  return (
+    <>
+      {notice && <p className="ws-alert" role="alert">{notice}</p>}
+      <section className="workspace-card review-list" aria-labelledby="observations-title">
+        <h3 id="observations-title">Observaciones <span className="review-count">({items.length})</span></h3>
+        <ul className="review-rows">
+          {items.map((item) => {
+            const scope = scopeOf(item.indicator ?? null, item.population ?? null);
+            return (
+              <li key={item.id} className="review-row">
+                <div className="review-row-text">
+                  <strong id={`row-${item.id}`}>{displayTitle(item)}</strong>
+                  {scope && <span className="review-list-scope">{scope}</span>}
+                  <small>{label(item.status)} · {publication(item.published_version)}</small>
+                </div>
+                <button type="button" className="ws-button" data-review={item.id} aria-describedby={`row-${item.id}`} onClick={() => setOpenId(item.id)}>
+                  Revisar
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+        <p className="review-to-analysis">
+          <Link href={`/consultoria/${company}/${campaign}`}>Volver al análisis <span aria-hidden="true">→</span></Link>
+        </p>
+      </section>
+      <dialog
+        ref={dialog}
+        className="review-dialog"
+        aria-labelledby="insight-title"
+        onCancel={(e) => { e.preventDefault(); close(); }}
+      >
+        {openId !== null && (
+          <>
+            <div className="review-dialog-bar">
+              <p className="review-dialog-context">
+                <span>Empresa: <strong>{companyInfo?.name.replace(/ \(ficticia.*\)$/, "") ?? company}</strong></span>
+                <span>Evaluación: <strong>{campaignInfo?.label ?? campaign}</strong></span>
+                {current && <span className="workspace-sr-only">Observación {items.indexOf(current) + 1} de {items.length}</span>}
+              </p>
+              <button type="button" className="review-dialog-close" onClick={close}>
+                <span aria-hidden="true">×</span> Cerrar
+              </button>
+            </div>
+            <InsightPanel key={openId} me={me} company={company} id={openId} onChanged={onChanged} />
+          </>
+        )}
+      </dialog>
+    </>
+  );
+}
+
+// The engine proposals of an evaluation are prepared on entering its findings. The server stores each proposal
+// once (by its finding id) as «Pendiente de revisión» and never changes, approves or publishes an existing one,
+// so repeating it keeps every human review. It runs once each time the page is opened for an evaluation.
+const UNPREPARED = "No se han podido preparar las observaciones del análisis estadístico. Se muestran las ya guardadas; vuelve a entrar más tarde para intentarlo de nuevo.";
+
 export default function Review({ user, company, campaign, mode = "hallazgos" }: { user: string; company: string; campaign: string; mode?: "hallazgos" | "planes" | "informes" }) {
   const [me, setMe] = useState<Me | null>(null);
   const [items, setItems] = useState<InsightSummary[] | null>(null);
@@ -550,19 +971,32 @@ export default function Review({ user, company, campaign, mode = "hallazgos" }: 
   const [planRows, setPlanRows] = useState<ActionPlan[] | null>(null);
   const [planError, setPlanError] = useState("");
   const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const prepared = useRef(new Set<string>()).current;
   const [version, setVersion] = useState(0);
   const refresh = () => setVersion((v) => v + 1);
-  const { message, busy, run } = useAction(refresh);
+  const { message } = useAction(refresh);
   useEffect(() => {
     let active = true;
-    Promise.all([review.me(user), review.list(user, company, campaign)]).then(
-      ([who, list]) => active && (setMe(who), setItems(list), setError("")),
-      (e: unknown) => active && setError(e instanceof ApiError ? e.message : "Error inesperado."),
-    );
+    const key = `${user}|${company}|${campaign}`;
+    const prepare = mode === "hallazgos" && !prepared.has(key)
+      ? review.import(user, company, campaign).then(
+        () => { prepared.add(key); if (active) setNotice(""); },
+        () => { if (active) setNotice(UNPREPARED); },
+      )
+      : Promise.resolve();
+    prepare
+      .then(() => Promise.all([review.me(user), review.list(user, company, campaign)]))
+      .then(
+        ([who, list]) => active && (setMe(who), setItems(list), setError("")),
+        (e: unknown) => active && setError(mode === "hallazgos"
+          ? `No se han podido cargar las observaciones. ${e instanceof ApiError ? e.message : "Comprueba la conexión y vuelve a intentarlo."}`
+          : e instanceof ApiError ? e.message : "Error inesperado."),
+      );
     return () => {
       active = false;
     };
-  }, [user, company, campaign, version]);
+  }, [user, company, campaign, version, mode]);
   useEffect(() => {
     if (mode !== "planes" || !me || !items) return;
     let active = true;
@@ -573,15 +1007,22 @@ export default function Review({ user, company, campaign, mode = "hallazgos" }: 
     );
     return () => { active = false; };
   }, [mode, me, items, user, company]);
-  if (error) return <p role="alert">{error}</p>;
-  if (!me || !items) return <p role="status">Cargando la revisión…</p>;
+  if (error) return (
+    <div className="workspace-review ws-page">
+      <p role="alert">{error}</p>
+      <button type="button" className="ws-button" onClick={() => { setError(""); refresh(); }}>Reintentar</button>
+    </div>
+  );
+  if (!me || !items) return <p role="status">{mode === "hallazgos" ? "Cargando las observaciones…" : "Cargando la revisión…"}</p>;
   const selectedId = selected ?? (mode === "planes" ? items.find((item) => item.status === "aprobado")?.id ?? null : items[0]?.id ?? null);
   return (
     <div className="workspace-review ws-page">
-      <AnalysisHeader title={mode === "planes" ? "Planes de acción" : mode === "informes" ? "Informes y publicación" : "Revisión de hallazgos"} />
-      {mode === "hallazgos" && <button className="workspace-review-import" disabled={busy} onClick={() => run(() => review.import(user, company, campaign), "Propuestas importadas.")}>Importar propuestas del motor</button>}
+      {mode === "hallazgos"
+        ? <AnalysisHeader title="Observaciones y conclusiones" back={{ href: overviewHref("hallazgos"), label: "Todos los hallazgos" }} />
+        : <AnalysisHeader title={mode === "planes" ? "Planes de acción" : "Informes y publicación"} />}
+      {mode === "hallazgos" && <p className="ws-page-intro">Revisa los resultados y prepara tus conclusiones para la empresa.</p>}
       <Feedback message={message} />
-      {mode === "hallazgos" && (items.length === 0 ? <p role="status">Todavía no hay hallazgos en revisión para esta campaña.</p> : <div className="workspace-review-grid"><div className="workspace-card"><h3>Hallazgos · cola de revisión</h3><div className="workspace-review-list">{items.map((item) => <button key={item.id} type="button" aria-pressed={selectedId === item.id} onClick={() => setSelected(item.id)}><strong>{item.title}</strong><small>{label(item.status)} · {originLabels[item.origin]} · {item.published_version ? `Publicada v${item.published_version}` : "Sin publicar"}</small></button>)}</div></div><div className="workspace-card workspace-review-detail" aria-label="Detalle del hallazgo seleccionado">{selectedId !== null && <InsightPanel key={selectedId} me={me} company={company} id={selectedId} onChanged={refresh} />}</div></div>)}
+      {mode === "hallazgos" && <Observations me={me} company={company} campaign={campaign} items={items} notice={notice} onChanged={refresh} />}
       {mode === "planes" && <><div className="workspace-card table-scroll" tabIndex={0} role="region" aria-label="Seguimiento de intervenciones"><h3>Seguimiento de intervenciones</h3>{planError ? <p role="alert">{planError}</p> : planRows === null ? <p role="status">Cargando planes…</p> : planRows.length === 0 ? <><p role="status">Todavía no hay acciones vinculadas a hallazgos aprobados.</p><p><Link href={`/consultoria/${company}/${campaign}/revision`}>Revisar y aprobar hallazgos <span aria-hidden="true">→</span></Link></p></> : <table><caption>Acciones del plan</caption><thead><tr><th scope="col">Acción</th><th scope="col">Hallazgo</th><th scope="col">Responsable</th><th scope="col">Prioridad</th><th scope="col">Plazo</th><th scope="col">Estado</th></tr></thead><tbody>{planRows.map((action) => <tr key={action.id}><th scope="row"><button type="button" className="link-button" onClick={() => setSelected(action.insight_id)}>{action.title}</button></th><td>{items.find((item) => item.id === action.insight_id)?.title ?? "Hallazgo aprobado"}</td><td>{action.owner}</td><td>{action.priority}</td><td>{new Date(`${action.due_date}T00:00:00`).toLocaleDateString("es-ES")}</td><td>{label(action.status)}</td></tr>)}</tbody></table>}</div><div className="workspace-card workspace-review-detail"><h3>Nueva acción vinculada a hallazgo aprobado</h3>{selectedId !== null ? <InsightPanel key={selectedId} me={me} company={company} id={selectedId} onChanged={() => { setSelected(selectedId); refresh(); }} focusPlan /> : <><p role="status">Las acciones se crean desde un hallazgo aprobado.</p><p><Link href={`/consultoria/${company}/${campaign}/revision`}>Ir a la revisión de hallazgos <span aria-hidden="true">→</span></Link></p></>}</div></>}
       {mode === "informes" && <CampaignReport me={me} company={company} campaign={campaign} />}
     </div>
