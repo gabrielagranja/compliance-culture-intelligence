@@ -735,6 +735,108 @@ button.ws-plot-label[aria-pressed="true"] { color: #24420f; font-weight: 800; bo
   .workspace-sidebar .workspace-search { order: 0; flex: none; margin: 0 0 .5rem; } /* first, as in the keyboard order */
 }
 
+/* ===== Consultant start screen (portfolio journey). The approved Home's language adapted to daily work:
+   navy and green accent from tokens.css, pill buttons, numbered circles with a halo joined by a dotted line.
+   Hierarchy: a compact welcome on the page background, the attention card slightly raised, the companies flat.
+   Text sizes stay at or above .9rem for anything to read or act on. */
+.workspace-sidebar a, .workspace-signout { border-radius: 999px; }
+.workspace-sidebar a[aria-current="page"] { background: #2f5114; }
+.consultant-home { gap: 1.5rem; }
+.consultant-home .ws-button { border-radius: 999px; }
+.consultant-home h3 { margin: 0; color: var(--navy); font: 700 1.3rem/1.25 var(--font); letter-spacing: -.01em; }
+
+/* Welcome: no card and no photo, so the work comes up sooner. */
+.ch-welcome h2 { margin: 0; font: 700 clamp(2rem, 3.2vw, 2.6rem)/1.1 var(--font); letter-spacing: -.025em; color: var(--navy); }
+.ch-welcome-lead { max-width: 46rem; margin: .5rem 0 0; color: var(--secondary); font-size: 1.08rem; line-height: 1.5; }
+/* The three steps on one white band, each with room for its number and what it counts. */
+.ch-steps { counter-reset: step; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2rem; margin: 1.25rem 0 0; padding: 1.25rem 1.5rem 1.35rem; border: 1px solid #e3e8dc; border-radius: 12px; background: #fff; list-style: none; }
+.ch-steps li { counter-increment: step; position: relative; display: grid; align-content: start; gap: .2rem; padding-top: 2.6rem; }
+.ch-steps li::before { content: counter(step); position: absolute; top: 0; left: 0; display: grid; place-items: center; box-sizing: border-box; width: 1.9rem; height: 1.9rem; border: 1.5px solid #4d7d20; border-radius: 50%; background: #fff; box-shadow: 0 0 0 4px #eaf0e2; color: var(--green-text); font-size: .88rem; font-weight: 700; }
+.ch-steps li:not(:last-child)::after { content: ""; position: absolute; top: calc(.95rem - 2px); left: 2.8rem; right: -1.25rem; height: 4px; background: #a9bf92; -webkit-mask: radial-gradient(circle, #000 1.6px, transparent 2px) left center / 7px 4px repeat-x; mask: radial-gradient(circle, #000 1.6px, transparent 2px) left center / 7px 4px repeat-x; }
+.ch-steps strong { color: var(--green-text); font-size: .92rem; font-weight: 700; letter-spacing: .03em; text-transform: uppercase; }
+.ch-step-count { display: flex; align-items: baseline; gap: .4rem; color: var(--navy); font-size: 1.05rem; font-weight: 600; }
+.ch-step-count b { font-size: 2.6rem; font-weight: 700; line-height: 1; letter-spacing: -.03em; }
+.ch-step-states { color: var(--secondary); font-size: .95rem; line-height: 1.45; }
+.ch-steps-note { margin: .7rem 0 0; color: var(--secondary); font-size: .9rem; }
+
+/* Requiere tu atención: the one raised card on the page. Desktop: what asks for action on the left (in balanced
+   columns), what is only informative in a narrower column on the right; phones: one stack. */
+.consultant-home .ch-attention { padding: 1.4rem 1.6rem; border: 1px solid #e3e8dc; box-shadow: 0 10px 28px -14px #10264d40, 0 2px 6px #10264d0f; }
+.ch-attention-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .4rem 1rem; margin-bottom: 1rem; }
+.ch-attention-head .ws-link-button { font-size: .92rem; }
+.ch-attention-body { display: grid; gap: 1rem; }
+.ch-actionable > p { margin: 0; font-size: 1rem; }
+/* Each notice is one row (one link): level, what happens, company and evaluation, reason, and the action on the
+   right, so the card stays low and its width is used. */
+.ch-notices { display: grid; margin: 0; padding: 0; list-style: none; }
+.ch-notices li { position: relative; padding: .85rem 0 .85rem 1.7rem; border-top: 1px solid #eef0ea; }
+.ch-notices li:first-child { padding-top: 0; border-top: 0; }
+/* Status dots in the circular language of the Home (never the character): red for immediate attention, yellow for
+   follow-up, a hollow grey ring for information. The written level next to each dot carries the meaning. */
+.ch-notices li::before { content: ""; position: absolute; top: 1.2rem; left: .15rem; box-sizing: border-box; width: .75rem; height: .75rem; border-radius: 50%; }
+.ch-notices li:first-child::before { top: .35rem; }
+.ch-notices li[data-level="inmediata"]::before { background: #c62f3d; box-shadow: 0 0 0 4px var(--danger-bg); }
+.ch-notices li[data-level="seguimiento"]::before { border: 1.5px solid #a77400; background: #f2b51d; box-shadow: 0 0 0 4px var(--warning-bg); }
+.ch-notices li[data-level="informativo"]::before { border: 2px solid var(--control); background: #fff; box-shadow: 0 0 0 4px var(--neutral-bg); }
+.workspace-card a.ch-notice { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: .5rem 1.5rem; padding: 0; color: inherit; font-weight: 400; text-decoration: none; }
+.ch-notice-main { display: grid; gap: .25rem; }
+.ch-notice-head { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem .6rem; }
+.ch-notice-meta { color: var(--secondary); font-size: .95rem; line-height: 1.45; }
+.ch-level { padding: .1rem .55rem; border-radius: 999px; font-size: .8rem; font-weight: 700; letter-spacing: .01em; }
+[data-level="inmediata"] .ch-level { background: var(--danger-bg); color: var(--danger-text); }
+[data-level="seguimiento"] .ch-level { background: var(--warning-bg); color: var(--warning-text); }
+[data-level="informativo"] .ch-level { background: var(--neutral-bg); color: var(--secondary); }
+.ch-notice strong { color: var(--navy); font-size: 1.05rem; line-height: 1.3; }
+.ch-notice-context { color: var(--navy); }
+.ch-notice-action { color: var(--green-text); font-size: .95rem; font-weight: 700; white-space: nowrap; }
+.workspace-card a.ch-notice:hover strong, .workspace-card a.ch-notice:hover .ch-notice-action { text-decoration: underline; }
+.workspace-card a.ch-notice:focus-visible { outline: 3px solid var(--focus); outline-offset: 4px; border-radius: 4px; }
+.ch-informative { padding-top: 1rem; border-top: 1px solid #e3e8dc; }
+.ch-informative h4 { margin: 0 0 .7rem; color: var(--secondary); font-size: .92rem; font-weight: 700; }
+
+/* Empresas que acompañas: flat, quieter than the attention card. */
+.ch-portfolio-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .4rem 1rem; margin-bottom: .9rem; }
+.ch-portfolio-head a { color: var(--green-text); font-size: .95rem; font-weight: 700; text-decoration: none; }
+.ch-portfolio-head a:hover { text-decoration: underline; }
+.ch-companies { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)); gap: 1rem; margin: 0; padding: 0; list-style: none; }
+.ch-company { display: flex; flex-direction: column; gap: 1rem; padding: 1.2rem 1.35rem; border: 1px solid #e3e8dc; border-radius: 12px; background: #fff; }
+.ch-company h4 { margin: 0; font-size: 1.25rem; }
+.ch-company h4 a { color: var(--navy); font-weight: 700; text-decoration: none; }
+.ch-company h4 a:hover { text-decoration: underline; }
+.ch-evaluations { display: grid; align-content: start; gap: .85rem; margin: 0; padding: 0; list-style: none; }
+.ch-evaluations li { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: .75rem; align-items: start; }
+.ch-evaluations strong { display: block; color: var(--navy); font-size: 1rem; line-height: 1.35; }
+.ch-evaluations div > span { display: block; margin-top: .1rem; color: var(--secondary); font-size: .95rem; line-height: 1.45; }
+.ch-evaluations .ch-step-name { color: var(--green-text); }
+.ch-facts { display: block; margin-top: .2rem; color: var(--navy); font-size: .9rem; }
+.ch-block { display: grid; gap: .5rem; }
+.ch-block-label, .ch-next-label { color: var(--secondary); font-size: .82rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
+/* Where the evaluation stands: three small circles, the current step filled and the earlier ones tinted. */
+.ch-track { display: inline-flex; gap: 4px; padding-top: .35rem; }
+.ch-track i { box-sizing: border-box; width: 12px; height: 12px; border: 1.5px solid #a9bf92; border-radius: 50%; background: #fff; }
+.ch-track[data-step="comprende"] i:nth-child(1), .ch-track[data-step="actua"] i:nth-child(-n+2) { border-color: #8fb06c; background: #d6e5c6; }
+.ch-track[data-step="escucha"] i:nth-child(1), .ch-track[data-step="comprende"] i:nth-child(2), .ch-track[data-step="actua"] i:nth-child(3) { border-color: #4d7d20; background: #4d7d20; box-shadow: 0 0 0 3px #e3ecd8; }
+.ch-company-next { display: grid; gap: .45rem; margin-top: auto; padding-top: .9rem; border-top: 1px solid #eef0ea; }
+.ch-company-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem 1.25rem; margin: 0; }
+.ch-company-actions a.ws-button { display: inline-flex; align-items: center; gap: .4rem; min-height: 44px; padding: .6rem 1.3rem; color: #fff; font-size: .95rem; text-decoration: none; }
+.ch-company-actions a:not(.ws-button) { color: var(--green-text); font-size: .95rem; font-weight: 700; text-decoration: none; }
+.ch-company-actions a:not(.ws-button):hover { text-decoration: underline; }
+
+/* Room on the right for the compact Copilot launcher (fixed, bottom right), so it never covers the right-aligned
+   actions of the start screen; on phones the launcher is hidden. */
+@media (min-width: 641px) { .workspace-content:has(> .consultant-home) { padding-right: max(4.25rem, clamp(1.25rem, 3vw, 3rem)); } }
+/* Phones: the three steps stack, circle beside its count, and the notices stack too. */
+@media (max-width: 640px) {
+  .ch-steps { grid-template-columns: 1fr; gap: 1rem; padding: 1.1rem 1.1rem 1.2rem; }
+  .ch-steps li { padding: 0 0 0 2.9rem; }
+  .ch-steps li::before { top: .05rem; }
+  .ch-steps li:not(:last-child)::after { display: none; }
+  .ch-step-count b { font-size: 2.1rem; }
+  .consultant-home .ch-attention { padding: 1.2rem; }
+  .workspace-card a.ch-notice { grid-template-columns: 1fr; }
+  .ch-company { padding: 1.1rem; }
+}
+
 /* Sidebar chooser (/consultoria/elegir): the existing action list, with room under its hint. */
 .ws-actions > .ws-note { margin: .25rem 0 .9rem; }
 .ws-chooser-change { margin: 1rem 0 0; }

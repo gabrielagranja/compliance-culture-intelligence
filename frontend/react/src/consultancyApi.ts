@@ -330,6 +330,9 @@ export const api = {
     apiSend<{ status: string }>("POST", `/pulse/link/${encodeURIComponent(code)}/responses`, undefined, body),
   portal: (user: string, company: string) =>
     apiGet<PortalContent>(`/companies/${encodeURIComponent(company)}/portal`, user),
+  // The company's whole action plan (consultancy only), open work first.
+  actions: (user: string, company: string) =>
+    apiGet<{ actions: ActionPlan[]; counts: Record<string, number>; overdue: number }>(`/companies/${encodeURIComponent(company)}/actions`, user),
   evolution: (user: string, company: string) =>
     apiGet<EvolutionResult>(`/companies/${encodeURIComponent(company)}/evolution`, user),
   results: (user: string, company: string, campaign: string) =>

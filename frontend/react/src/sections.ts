@@ -7,7 +7,7 @@ export type SectionId = "campanas" | "analisis" | "hallazgos" | "planes" | "info
 type Section = { label: string; needs: "empresa" | "evaluacion"; to: (company: string, campaign?: string) => string };
 
 export const SECTIONS: Record<SectionId, Section> = {
-  campanas: { label: "Campañas Pulse", needs: "empresa", to: (c) => `/consultoria/${c}/campanas` },
+  campanas: { label: "Encuestas", needs: "empresa", to: (c) => `/consultoria/${c}/campanas` },
   analisis: { label: "Análisis", needs: "evaluacion", to: (c, k) => `/consultoria/${c}/${k}` },
   hallazgos: { label: "Hallazgos", needs: "evaluacion", to: (c, k) => `/consultoria/${c}/${k}/revision` },
   planes: { label: "Planes de acción", needs: "evaluacion", to: (c, k) => `/consultoria/${c}/${k}/planes` },
