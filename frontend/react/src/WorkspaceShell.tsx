@@ -196,7 +196,8 @@ export default function WorkspaceShell({ users, user, companies = [], company, c
     return () => window.removeEventListener("scroll", update);
   }, [path]);
   // Analysis, findings, plans and reports are dense: there the chip stays compact so it never covers links or fields.
-  const workArea = /\/\d{4}-\d{2}(?:\/|$)|\/evolucion$/.test(path);
+  // The start screen is a work area too: the launcher starts compact so it covers none of its controls.
+  const workArea = /\/\d{4}-\d{2}(?:\/|$)|\/evolucion$|^\/consultoria\/inicio$/.test(path);
   const content = useRef<HTMLDivElement>(null);
   const phone = usePhone();
   const [menuOpen, setMenuOpen] = useState(false);
@@ -219,7 +220,7 @@ export default function WorkspaceShell({ users, user, companies = [], company, c
   const items = consultant ? [
     { icon: "inicio", label: "Inicio", href: "/consultoria/inicio", match: /^\/consultoria\/inicio$/ },
     { icon: "empresas", label: "Empresas", href: "/consultoria", match: /^\/consultoria(?:\/(?!inicio$|equipo$|configuracion$)[^/]+)?$/ },
-    { icon: "campanas", label: "Campañas Pulse", href: scoped("/campanas"), match: /\/campanas$/ },
+    { icon: "campanas", label: "Encuestas", href: scoped("/campanas"), match: /\/campanas$/ },
     { icon: "analisis", label: "Análisis", href: campaignDestination, match: /\/analisis(?:\/|$)|\/evolucion$|\/\d{4}-\d{2}$/ },
     { icon: "hallazgos", label: "Hallazgos", href: campaign && company ? `${campaignBase}/revision` : campaignDestination, match: /\/revision$/ },
     { icon: "planes", label: "Planes de acción", href: campaign && company ? `${campaignBase}/planes` : campaignDestination, match: /\/planes$/ },

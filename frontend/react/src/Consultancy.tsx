@@ -10,8 +10,8 @@ import Login from "./Login";
 import AnalysisHeader from "./AnalysisHeader";
 import { WorkspaceContext, useWorkspace } from "./workspaceContext";
 import AnalysisWorkspace from "./AnalysisWorkspace";
-import EditorialPhoto from "./EditorialPhoto";
 import { NO_PASSWORD_NOTICE, profileAbilities, profileName } from "./profileName";
+import { companyName, evaluationTitle, journeyOf, LEVELS, loadCompany, priorityNotices, stateCounts, stepCounts, stepDescription, STEPS, type Attention, type CompanyJourney, type Evaluation } from "./portfolioJourney";
 // Recharts is only downloaded when the comparison is opened.
 const Evolution = lazy(() => import("./Evolution"));
 import {
@@ -218,7 +218,7 @@ function CompanySummary({ user }: { user: DemoUser }) {
           <li><Link href={latest ? `${base}/revision` : base}><strong>Hallazgos</strong><span>Revisión y aprobación</span></Link></li>
           <li><Link href={latest ? `${base}/planes` : base}><strong>Planes de acción</strong><span>Seguimiento de intervenciones</span></Link></li>
           <li><Link href={latest ? `${base}/informes` : base}><strong>Informes y publicación</strong><span>Informe ejecutivo y resultados en el portal</span></Link></li>
-          <li><Link href={`/consultoria/${company}/campanas`}><strong>Campañas Pulse</strong><span>Abrir y cerrar campañas</span></Link></li>
+          <li><Link href={`/consultoria/${company}/campanas`}><strong>Encuestas</strong><span>Abrir y cerrar campañas</span></Link></li>
           <li><Link href={`/consultoria/${company}/portal`}><strong>Vista previa del portal</strong><span>Lo que ve la empresa</span></Link></li>
         </ul>
       </nav>
@@ -323,36 +323,109 @@ function Participation({ responses, headcount, percent }: { responses: number; h
   </div>;
 }
 
-// "La cultura se construye": the consultancy's welcome leads to the whole portfolio, never to one company.
+// The consultancy's start screen: where each evaluation stands in Escucha · Comprende · Actúa, what needs
+// attention (by priority, apart from what is only informative) and the next action for each company.
+// Everything comes from the API (portfolioJourney.ts). No photo here: the welcome leaves room for the work.
 function ConsultantHome({ user, companies }: { user: DemoUser; companies: Company[] }) {
   const name = user.label.split(",")[0];
-  // Portfolio-wide figures for the operational strip (no company is chosen for the user).
-  const lists = useLoad(() => Promise.all(companies.map((c) => api.campaigns(user.id, c.id))), [user.id, companies.map((c) => c.id).join()]);
-  const all = lists?.state === "ready" ? lists.data.flat() : [];
-  const open = all.filter((c) => c.status === "abierta").length;
-  const latest = all.filter((c) => c.status === "cerrada").sort((a, b) => b.id.localeCompare(a.id))[0];
-  return <div className="workspace-home">
-    <div className="workspace-hero">
-      <EditorialPhoto slot="consultoria-inicio" />
-      <div className="workspace-hero-copy">
-        <h2>La cultura se construye.</h2>
-        <p>{greeting()}{name.length <= 22 ? `, ${name}` : ""}.</p>
-        <Link className="button button-primary" href="/consultoria">Ver la cartera de empresas <span aria-hidden="true">→</span></Link>
+  const today = new Date().toLocaleDateString("sv-SE"); // YYYY-MM-DD in local time
+  const loaded = useLoad(() => Promise.all(companies.map((c) => loadCompany(user.id, c).then((data) => journeyOf(data, today), () => null))), [user.id, companies.map((c) => c.id).join()]);
+  const journeys = loaded?.state === "ready" ? loaded.data : null;
+  const ready = journeys?.filter((j): j is CompanyJourney => j !== null) ?? [];
+  const counts = stepCounts(ready);
+  const states = stateCounts(ready);
+  const attention = ready.flatMap((j) => j.attention).sort((a, b) => a.order - b.order);
+  const actionable = attention.filter((a) => a.level !== "informativo");
+  const informative = attention.filter((a) => a.level === "informativo");
+  const [showAll, setShowAll] = useState(false);
+  const priority = priorityNotices(attention);
+  const shown = showAll ? actionable : priority;
+  // When part of the portfolio could not be loaded, «nothing pending» cannot be claimed.
+  const unchecked = journeys !== null && journeys.some((j) => j === null || j.incomplete);
+  const notice = (item: Attention) => <li key={item.company + item.title} data-level={item.level}>
+    <Link href={item.href} className="ch-notice">
+      <span className="ch-notice-main">
+        <span className="ch-notice-head"><span className="ch-level">{LEVELS[item.level]}</span><strong>{item.title}</strong></span>
+        <span className="ch-notice-meta"><span className="ch-notice-context">{item.company} · {item.context}</span>{item.reason && <> · {item.reason}</>}</span>
+      </span>
+      <span className="ch-notice-action">{item.action} <span aria-hidden="true">→</span></span>
+    </Link>
+  </li>;
+  return <div className="ws-page consultant-home">
+    <section className="ch-welcome" aria-labelledby="ch-welcome-title">
+      <h2 id="ch-welcome-title">{greeting()}{name.length <= 22 ? `, ${name}` : ""}.</h2>
+      <p className="ch-welcome-lead">Aquí puedes seguir las evaluaciones de tus empresas y ver qué necesita tu atención.</p>
+      <ol className="ch-steps" aria-label="Evaluaciones en cada paso del recorrido" aria-describedby="ch-steps-note">
+        {STEPS.map((step) => <li key={step.id}>
+          <strong>{step.label}</strong>
+          {journeys ? <>
+            <span className="ch-step-count"><b>{counts[step.id]}</b> {counts[step.id] === 1 ? "evaluación" : "evaluaciones"}</span>
+            <span className="ch-step-states">{stepDescription(step.id, states)}</span>
+          </> : <span className="ch-step-states">Cargando…</span>}
+        </li>)}
+      </ol>
+      <p className="ch-steps-note" id="ch-steps-note">Una empresa puede aparecer en más de un paso.</p>
+    </section>
+    <section className="workspace-card ch-attention" aria-labelledby="ch-attention-title">
+      <div className="ch-attention-head">
+        <h3 id="ch-attention-title">Requiere tu atención</h3>
+        {actionable.length > priority.length && <button type="button" className="ws-link-button" aria-expanded={showAll} aria-controls="ch-notices" onClick={() => setShowAll((value) => !value)}>{showAll ? "Ver solo los prioritarios" : `Ver todos (${actionable.length})`}</button>}
       </div>
-    </div>
-    <section className="workspace-overview" aria-labelledby="overview-title">
-      <div className="workspace-overview-intro">
-        <h3 id="overview-title">Visión operativa</h3>
-        <p>Tu cartera de un vistazo.</p>
+      {!journeys ? <p role="status">Cargando…</p> : <div className="ch-attention-body">
+        <div className="ch-actionable">
+          {shown.length ? <ul id="ch-notices" className="ch-notices">{shown.map(notice)}</ul>
+            : <p role="status">{unchecked ? "No se pudo comprobar todo lo pendiente; revisa el resumen de cada empresa." : "Nada requiere tu atención ahora."}</p>}
+          {shown.length > 0 && unchecked && <p className="ws-note">Parte del estado no se pudo comprobar; revisa el resumen de cada empresa.</p>}
+        </div>
+        {informative.length > 0 && <div className="ch-informative">
+          <h4 id="ch-informative-title">Para tu información</h4>
+          <ul className="ch-notices" aria-labelledby="ch-informative-title">{informative.map(notice)}</ul>
+        </div>}
+      </div>}
+    </section>
+    <section className="ch-portfolio" aria-labelledby="ch-portfolio-title">
+      <div className="ch-portfolio-head">
+        <h3 id="ch-portfolio-title">Empresas que acompañas</h3>
+        <Link href="/consultoria">Ver la cartera completa <span aria-hidden="true">→</span></Link>
       </div>
-      <div className="workspace-overview-kpi"><strong>{companies.length}</strong><span>{companies.length === 1 ? "Empresa en cartera" : "Empresas en cartera"}</span></div>
-      <div className="workspace-overview-kpi"><strong>{lists?.state === "ready" ? open : "…"}</strong><span>{open === 1 ? "Campaña abierta" : "Campañas abiertas"}</span></div>
-      <div className="workspace-overview-kpi"><strong>{latest ? latest.label : lists?.state === "ready" ? "—" : "…"}</strong><span>Última encuesta cerrada</span></div>
-      <ul className="workspace-overview-links">
-        <li><Link href="/consultoria">Ver la cartera completa <span aria-hidden="true">→</span></Link></li>
-      </ul>
+      {loaded?.state === "error" ? <p role="alert">{loaded.message}</p> : !journeys ? <p role="status">Cargando la cartera…</p> : <ul className="ch-companies">
+        {companies.map((company, i) => {
+          const j = journeys[i];
+          return <li key={company.id} className="ch-company" aria-labelledby={`ch-company-${company.id}`}>
+            <h4 id={`ch-company-${company.id}`}><Link href={`/consultoria/${company.id}`}>{companyName(company)}</Link></h4>
+            {!j ? <p role="status">No se pudo cargar el estado de esta empresa.</p> : <>
+              {j.evaluations.length ? <>
+                <div className="ch-block">
+                  <span className="ch-block-label">Evaluación actual</span>
+                  <ul className="ch-evaluations">{j.evaluations.slice(0, 1).map(evaluationItem)}</ul>
+                </div>
+                {j.evaluations.length > 1 && <div className="ch-block">
+                  <span className="ch-block-label">Trabajo anterior</span>
+                  <ul className="ch-evaluations">{j.evaluations.slice(1).map(evaluationItem)}</ul>
+                </div>}
+              </> : <p className="ws-note">Todavía no hay ninguna medición.</p>}
+              {j.incomplete && <p className="ws-note">Parte del estado no se pudo cargar; consulta el resumen de la empresa.</p>}
+              <div className="ch-company-next">
+                <span className="ch-next-label" id={`ch-next-${company.id}`}>Siguiente acción</span>
+                <p className="ch-company-actions"><Link className="ws-button" href={j.next.href} aria-describedby={`ch-next-${company.id}`}>{j.next.label} <span aria-hidden="true">→</span></Link>{j.next.href !== `/consultoria/${company.id}` && <Link href={`/consultoria/${company.id}`}>Ver el resumen</Link>}</p>
+              </div>
+            </>}
+          </li>;
+        })}
+      </ul>}
     </section>
   </div>;
+}
+
+function evaluationItem(e: Evaluation) {
+  return <li key={e.campaign.id + e.kind}>
+    <span className="ch-track" data-step={e.step} aria-hidden="true"><i /><i /><i /></span>
+    <div>
+      <strong>{evaluationTitle(e)} · <span className="ch-step-name">{STEPS.find((s) => s.id === e.step)!.label}</span></strong>
+      <span>{e.detail}</span>
+      {e.facts.length > 0 && <span className="ch-facts">{e.facts.join(" · ")}</span>}
+    </div>
+  </li>;
 }
 
 function CampaignsView({ user }: { user: DemoUser }) {
@@ -361,13 +434,13 @@ function CampaignsView({ user }: { user: DemoUser }) {
   const campaigns = useLoad(user.role === "consultor" ? () => api.campaigns(user.id, company) : null, [user.id, company, reload]);
   if (user.role !== "consultor") return <p role="status">Esta identidad no gestiona campañas. Puedes consultar el portal de tu empresa.</p>;
   return <div className="ws-page">
-    <AnalysisHeader title="Campañas Pulse" context="company" />
+    <AnalysisHeader title="Encuestas" context="company" />
     <Status load={campaigns}>{(list: Campaign[]) => <>
       <section className="workspace-card" aria-labelledby="campaigns-title">
-        <h3 id="campaigns-title">Campañas de la empresa</h3>
-        <div className="table-scroll" tabIndex={0} role="region" aria-label="Campañas Pulse">
+        <h3 id="campaigns-title">Encuestas de la empresa</h3>
+        <div className="table-scroll" tabIndex={0} role="region" aria-label="Encuestas">
           <table className="ws-table">
-            <caption className="workspace-sr-only">Campañas de la empresa</caption>
+            <caption className="workspace-sr-only">Encuestas de la empresa</caption>
             <thead><tr><th scope="col">Campaña</th><th scope="col">Estado</th><th scope="col">Análisis</th><th scope="col">Revisión</th><th scope="col">Cuestionario y envío</th></tr></thead>
             <tbody>{[...list].sort((a, b) => b.id.localeCompare(a.id)).map((item) => <tr key={item.id}>
               <th scope="row">{item.label}</th>
@@ -556,7 +629,7 @@ function CampaignDetail({ user, company, companyName, settings, reload, message,
         <h3 id="campaign-title">{settings.label}</h3>
         <span className="ws-status">{campaignStatus[settings.status] ?? settings.status}</span>
       </div>
-      <p><Link href={`/consultoria/${company}/campanas`}><span aria-hidden="true">←</span> Volver a las campañas</Link></p>
+      <p><Link href={`/consultoria/${company}/campanas`}><span aria-hidden="true">←</span> Volver a las encuestas</Link></p>
     </section>
     {message && <p role={message.kind} className={message.kind === "alert" ? "ws-alert" : "ws-success"}>{message.text}</p>}
     <div className="campaign-editor">
