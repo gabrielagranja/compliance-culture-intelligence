@@ -84,6 +84,7 @@ class DemoUserOut(BaseModel):
     id: str
     label: str
     role: str
+    permissions: list[str] = Field(default_factory=list)  # to describe each profile; the server checks every action
 
 
 class CompanyOut(BaseModel):
@@ -301,7 +302,8 @@ def create_app(database: Path, rules: PrivacyRules = PRIVACY_RULES, generator: A
         """Fictitious identities for the demo selector. Not a login."""
         with engine.connect() as conn:
             rows = conn.execute(select(pilot.users).order_by(pilot.users.c.id)).all()
-        return [DemoUserOut(id=r.id, label=r.label, role=r.role) for r in rows]
+        return [DemoUserOut(id=r.id, label=r.label, role=r.role,
+                            permissions=sorted(p for p in (r.permissions or "").split(",") if p)) for r in rows]
 
     @app.get(f"{API_PREFIX}/me", response_model=Me)
     def me(user: User) -> Me:

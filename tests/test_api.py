@@ -63,6 +63,13 @@ def test_identity_is_required_and_declared_as_demo(client):
     assert response.json()["permissions"] == [] and get(client, "/me", "alejandro").json()["permissions"] == ["aprobar", "publicar"]
 
 
+def test_demo_users_describe_the_same_permissions_as_me(client):
+    """The selector lists each profile with the permissions the server will check, and grants nothing by itself."""
+    listed = {u["id"]: u["permissions"] for u in get(client, "/demo-users").json()}
+    assert listed == {user: get(client, "/me", user).json()["permissions"] for user in USERS}
+    assert listed["alejandro"] == ["aprobar", "publicar"] and listed["consultora-e1"] == [] and listed["consultor-e2"] == []
+
+
 @pytest.mark.parametrize("user", USERS)
 def test_company_list_is_limited_to_the_user(client, user):
     assert {c["id"] for c in get(client, "/companies", user).json()} == READABLE[user]

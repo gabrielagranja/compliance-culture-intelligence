@@ -10,7 +10,7 @@ import Login from "./Login";
 import AnalysisHeader from "./AnalysisHeader";
 import { WorkspaceContext, useWorkspace } from "./workspaceContext";
 import AnalysisWorkspace from "./AnalysisWorkspace";
-import { NO_PASSWORD_NOTICE } from "./profileName";
+import { NO_PASSWORD_NOTICE, profileAbilities, profileName } from "./profileName";
 import { companyName, evaluationTitle, journeyOf, LEVELS, loadCompany, priorityNotices, stateCounts, stepCounts, stepDescription, STEPS, type Attention, type CompanyJourney, type Evaluation } from "./portfolioJourney";
 // Recharts is only downloaded when the comparison is opened.
 const Evolution = lazy(() => import("./Evolution"));
@@ -300,7 +300,7 @@ function greeting(now = new Date()) {
 
 function WorkspaceHome({ user }: { user: DemoUser | null }) {
   const companies = useLoad(user ? () => api.companies(user.id) : null, [user?.id]);
-  if (!user) return <div className="workspace-card"><h2>La cultura se construye.</h2><p>Inicia sesión con una identidad de demostración para abrir su cartera.</p></div>;
+  if (!user) return <div className="workspace-card"><h2>La cultura se construye.</h2><p>Selecciona tu perfil para abrir tu cartera.</p></div>;
   return <Status load={companies}>{(list: Company[]) => {
     if (!list.length) return <p role="status">Esta identidad no tiene empresas disponibles.</p>;
     // The client company enters its own portal: only what the consultancy published.
@@ -829,28 +829,31 @@ function CopilotView({ user, companyName }: { user: DemoUser; companyName?: stri
 
 // Equipo and Configuración are two menu entries: each shows its own content.
 function TeamSettingsView({ user, users, section }: { user: DemoUser | null; users: DemoUser[]; section: "equipo" | "configuracion" }) {
-  const me = useLoad(user && section === "equipo" ? () => review.me(user.id) : null, [user?.id, section]);
-  if (section === "equipo") return <div className="ws-page">
+  if (section === "equipo") {
+    const consultants = users.filter((candidate) => candidate.role === "consultor");
+    const approvers = consultants.filter((candidate) => candidate.permissions?.includes("aprobar") && candidate.permissions.includes("publicar")).map(profileName);
+    return <div className="ws-page">
     <AnalysisHeader title="Equipo y permisos" context="none" />
     <section className="workspace-card" aria-labelledby="team-title">
-      <h3 id="team-title">Accesos de la demostración</h3>
-      <div className="table-scroll" tabIndex={0} role="region" aria-label="Identidades de demostración">
+      <h3 id="team-title">Perfiles con acceso</h3>
+      <div className="table-scroll" tabIndex={0} role="region" aria-label="Tabla de perfiles con acceso">
         <table className="ws-table">
-          <caption className="workspace-sr-only">Identidades de consultoría de la demostración</caption>
-          <thead><tr><th scope="col">Identidad</th><th scope="col">Rol</th><th scope="col">Permisos</th><th scope="col">Estado</th></tr></thead>
-          <tbody>{users.filter((candidate) => candidate.role === "consultor").map((candidate) => <tr key={candidate.id}><th scope="row">{candidate.label}</th><td>Consultoría</td><td>{candidate.id === user?.id && me?.state === "ready" ? me.data.permissions.join(" · ") || "Consulta" : "Se comprueban al usar esa identidad"}</td><td>Demo</td></tr>)}</tbody>
+          <caption className="workspace-sr-only">Perfiles de consultoría con acceso y lo que puede hacer cada uno</caption>
+          <thead><tr><th scope="col">Perfil</th><th scope="col">Rol</th><th scope="col">Permisos</th></tr></thead>
+          <tbody>{consultants.map((candidate) => <tr key={candidate.id}><th scope="row">{profileName(candidate)}</th><td>Consultoría</td><td>{profileAbilities(candidate)}</td></tr>)}</tbody>
         </table>
       </div>
-      <p className="ws-note">Solo la identidad con permiso de aprobación aprueba y publica; el servidor lo comprueba en cada acción.</p>
+      <p className="ws-note">{approvers.length ? `Solo ${approvers.join(" y ")} aprueba y publica hallazgos, planes, informes y resultados.` : consultants.every((candidate) => candidate.permissions) ? "Ningún perfil tiene permiso para aprobar y publicar." : "Solo el perfil con permisos de aprobación y publicación aprueba y publica hallazgos, planes, informes y resultados."} El servidor lo comprueba en cada acción.</p>
     </section>
   </div>;
+  }
   return <div className="ws-page">
     <AnalysisHeader title="Configuración" context="none" />
     <div className="workspace-grid ws-grid-tight">
       <section className="workspace-card ws-actions" aria-labelledby="settings-title"><h3 id="settings-title">Configuración</h3><ul>
-        <li><div><strong>Perfil y preferencias</strong><span>La API del piloto no ofrece edición de perfil</span></div></li>
-        <li><div><strong>Conexiones</strong><span>Los datos se consultan mediante la API de demostración</span></div></li>
-        <li><div><strong>Identidad de demo</strong><span>Se cambia en el menú de usuario; no es autenticación de producción</span></div></li>
+        <li><div><strong>Perfil y preferencias</strong><span>La edición del perfil no está disponible en esta versión.</span></div></li>
+        <li><div><strong>Conexiones</strong><span>Los datos se obtienen del servidor de la demostración según el perfil seleccionado, sin contraseña.</span></div></li>
+        <li><div><strong>Cambio de perfil</strong><span>Desde el menú de usuario. Acceso sin contraseña: no utilices datos reales.</span></div></li>
       </ul></section>
       <section className="workspace-card ws-actions" aria-labelledby="governance-title"><h3 id="governance-title">Gobernanza y auditoría</h3><ul>
         <li><div><strong>Historial de decisiones</strong><span>Las aprobaciones se registran en los flujos de hallazgos, planes e informes</span></div></li>
