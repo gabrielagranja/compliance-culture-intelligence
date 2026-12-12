@@ -108,6 +108,13 @@ def test_the_link_shows_the_open_campaign_and_nothing_else(client):
     assert call(client, "GET", "/companies/empresa-1/campaigns/2027-03/results", EMPLOYEE).status_code == 404
 
 
+def test_the_privacy_notice_says_what_is_stored(client):
+    # The area is stored with the answers: the notice says so instead of promising no data about the team.
+    notice = client.get(f"{API_PREFIX}/pulse/link/{link(client)}").json()["notice"]
+    assert "quién responde ni cuándo" in notice and "el área que elijas" in notice
+    assert "ningún dato de tu equipo" not in notice
+
+
 @pytest.mark.parametrize("field", ["email", "name", "employee_id", "ip", "token", "user"])
 def test_identifying_fields_are_rejected_and_nothing_is_stored(client, field):
     reply = post_link(client, link(client), by_link(**{field: "x"}))
