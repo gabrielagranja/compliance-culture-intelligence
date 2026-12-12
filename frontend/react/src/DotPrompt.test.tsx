@@ -32,6 +32,17 @@ test("Dot solo acompaña el inicio del Pulse, no las preguntas", async () => {
   expect(dot()).toBeNull();
 });
 
+test("el inicio del Pulse muestra a Dot una sola vez, en el banner, y la vista previa avisa fuera del contenido", () => {
+  render(<Pulse preview={{ company: "Empresa 1", campaign: "Diciembre de 2026" }} />);
+  const dots = screen.getAllByRole("img", { name: /Dot, el personaje de Ethical Strategists/ });
+  expect(dots).toHaveLength(1);
+  expect(dots[0].closest(".pulse-banner")).toBeTruthy();
+  expect(Number(dots[0].getAttribute("width"))).toBeGreaterThanOrEqual(96);
+  expect(dot()).toBeTruthy(); // the tip stays, as text
+  const notice = screen.getByText(/Vista previa para la consultora: sin envío ni almacenamiento/);
+  expect(notice.closest(".pulse-welcome-frame")).toBeNull();
+});
+
 test.each(["resultados", "fuentes", "asistente"])("Dot no aparece en la vista %s", (view) => {
   location.hash = "#" + view;
   render(<App />);

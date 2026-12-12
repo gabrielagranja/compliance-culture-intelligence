@@ -16,16 +16,16 @@ export default function DotPrompt({
   title,
   children,
 }: {
-  pose: keyof typeof poses;
+  // Without a pose the tip goes without an image: for screens where Dot already appears in a photo.
+  pose?: keyof typeof poses;
   title: string;
   children: ReactNode;
 }) {
   const [open, setOpen] = useState(true);
   if (!open) return null;
-  const { src, alt } = poses[pose];
   return (
-    <aside className="dot-prompt" aria-label="Sugerencia de Dot">
-      <img src={src} alt={alt} width={112} height={112} />
+    <aside className={pose ? "dot-prompt" : "dot-prompt dot-prompt-text"} aria-label="Sugerencia de Dot">
+      {pose && <img src={poses[pose].src} alt={poses[pose].alt} width={112} height={112} />}
       <div>
         <p className="dot-title">{title}</p>
         {children}

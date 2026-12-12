@@ -5,6 +5,7 @@ import PublicIndicators from "./PublicIndicators";
 import Results from "./Results";
 import Consultancy from "./Consultancy";
 import EditorialPhoto from "./EditorialPhoto";
+import dotAcompana from "../../assets/dot/dot-acompana.png";
 import { Router } from "wouter";
 import { useHashLocation } from "wouter/use-hash-location";
 import { useEffect, useRef, useState, type FormEvent } from "react";
@@ -342,8 +343,31 @@ export function Pulse({
         </h2>
         )}
         {step === 0 && (
-          <div className="pulse-welcome immersive-hero">
-            <div className="hero-copy">
+          <div className="pulse-welcome">
+            {/* Outside the frame of what the staff sees: only the consultancy reads this notice. */}
+            {preview && (
+              <div className="pulse-preview-notice" role="note">
+                <span className="pulse-preview-tag" aria-hidden="true">No lo ve la plantilla</span>
+                <p>
+                  Vista previa para la consultora: sin envío ni almacenamiento. Las áreas son de ejemplo; cada persona
+                  verá las de su empresa.
+                </p>
+              </div>
+            )}
+            <div className="pulse-welcome-frame">
+            {/* Banner from the assets approved for the Pulse start (7-12-2026): the office photo and Dot. */}
+            <div className="pulse-banner">
+              <EditorialPhoto slot="pulse" />
+              <img
+                className="pulse-banner-dot"
+                src={dotAcompana}
+                alt="Dot, el personaje de Ethical Strategists, acompañando con una lista"
+                width={275}
+                height={230}
+              />
+            </div>
+            <div className="pulse-welcome-body">
+            <div className="pulse-welcome-intro">
             <h2 ref={heading} tabIndex={-1} className="accent-heading display">Tu voz importa.</h2>
             <p className="landing-lead">
               {questionnaire.questions.length} preguntas para conocer cómo vivimos la cultura de cumplimiento.
@@ -355,16 +379,21 @@ export function Pulse({
             {(live?.data.welcome || preview?.welcome) && (
               <p className="pulse-campaign-welcome">{live?.data.welcome || preview?.welcome}</p>
             )}
-            <p>{introduction}</p>
+            <p className="pulse-welcome-text">{introduction}</p>
             {(live?.data.closes_on || preview?.closes_on) && (
               <p className="fine-print">Puedes responder hasta el {closingDate((live?.data.closes_on || preview?.closes_on)!)}.</p>
             )}
-            {preview ? (
-              <p className="notice" role="note">
-                Vista previa para la consultora: sin envío ni almacenamiento. Las áreas son de ejemplo; cada persona
-                verá las de su empresa.
+            {/* Dot already appears in the banner: the tip goes without a second image of Dot. */}
+            <DotPrompt title="Antes de responder">
+              <p>
+                Piensa en situaciones concretas de tu día a día, no en lo que
+                debería pasar. Si una pregunta no se aplica a tu trabajo, «
+                {questionnaire.dontKnowLabel}» también es una respuesta válida.
               </p>
-            ) : live ? (
+            </DotPrompt>
+            </div>
+            <div className="pulse-welcome-start">
+            {preview ? null : live ? (
               <p className="notice" role="note">
                 Campaña abierta: {live.data.campaign.label} · {live.data.company.name}. {live.data.notice}
               </p>
@@ -392,15 +421,7 @@ export function Pulse({
             <button type="submit" className="button-primary" disabled={sending}>Comenzar cuestionario <span aria-hidden="true">→</span></button>
             <p className="fine-print">Participación voluntaria · Respuestas anónimas y agregadas</p>
             </div>
-            <div className="hero-scene">
-              <EditorialPhoto slot="pulse" />
-              <DotPrompt pose="acompana" title="Antes de responder">
-                <p>
-                  Piensa en situaciones concretas de tu día a día, no en lo que
-                  debería pasar. Si una pregunta no se aplica a tu trabajo, «
-                  {questionnaire.dontKnowLabel}» también es una respuesta válida.
-                </p>
-              </DotPrompt>
+            </div>
             </div>
           </div>
         )}
