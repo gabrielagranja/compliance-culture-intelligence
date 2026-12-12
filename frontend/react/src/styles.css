@@ -1123,11 +1123,16 @@ a.button-primary {
 #root:has(main[data-view="pulse"]) > .skip { z-index: 20; }
 #root > main[data-view="pulse"] form:not(.pulse-landing-form),
 #root > main[data-view="pulse"] section > progress,
-#root > main[data-view="pulse"] section > .eyebrow {
+#root > main[data-view="pulse"] section > .eyebrow,
+#root > main[data-view="pulse"] section > .pulse-steps {
   max-width: 900px; margin-left: auto; margin-right: auto;
 }
 #root > main[data-view="pulse"] form:not(.pulse-landing-form) { padding: clamp(1rem, 4vw, 3rem); }
-#root > main[data-view="pulse"] section > progress { display: block; width: min(90%, 900px); }
+/* Counter, bar and steps share one column, so none touches the edge on a phone. */
+#root > main[data-view="pulse"] section > progress,
+#root > main[data-view="pulse"] section > .eyebrow,
+#root > main[data-view="pulse"] section > .pulse-steps { width: min(90%, 900px); }
+#root > main[data-view="pulse"] section > progress { display: block; }
 #root > main[data-view="pulse"] section > progress[hidden],
 #root > main[data-view="pulse"] section > .eyebrow[hidden] { display: none; }
 /* The anonymous link opens with the banner; the demo notice goes after the survey. */
@@ -1158,17 +1163,12 @@ main.survey-link .pulse-welcome-frame { border-top: 0; border-radius: 0 0 var(--
   display: block; width: 100%; height: clamp(170px, 26cqi, 300px);
   aspect-ratio: auto; object-fit: cover; object-position: 50% 30%;
 }
-/* Company identity (customisation area): logo slot and name, on the banner's corner. */
+/* Company identity (customisation area): the company name on the banner corner; its logo when REQ-29 allows it. */
 .pulse-brand {
   position: absolute; left: clamp(.75rem, 3cqi, 2rem); bottom: clamp(.75rem, 3cqi, 1.5rem);
   display: flex; align-items: center; gap: .75rem; max-width: calc(100% - 1.5rem);
-  padding: .55rem 1rem .55rem .55rem; background: rgba(255, 255, 255, .96);
+  padding: .6rem 1rem; background: rgba(255, 255, 255, .96);
   border-radius: var(--radius); box-shadow: 0 2px 10px rgba(16, 38, 77, .12);
-}
-.pulse-brand-logo {
-  flex: none; display: grid; place-items: center; width: 3rem; height: 3rem;
-  border: 1.5px dashed var(--control); border-radius: 6px;
-  color: var(--secondary); font-size: .7rem; font-weight: 600; letter-spacing: .03em;
 }
 .pulse-brand strong { font-size: clamp(1rem, 2cqi, 1.25rem); color: var(--navy); line-height: 1.25; }
 .pulse-welcome-body {
@@ -1206,7 +1206,6 @@ main.survey-link .pulse-welcome-frame { border-top: 0; border-radius: 0 0 var(--
 @container (max-width: 560px) {
   /* Narrow: the whole photo, so the group keeps its place beside Dot. */
   .pulse-banner .editorial-photo img { height: auto; aspect-ratio: 1672 / 941; }
-  .pulse-brand-logo { width: 2.5rem; height: 2.5rem; }
   .pulse-welcome-frame { border-width: 1px 0; border-radius: 0; }
   .pulse-preview-notice { margin: 0 0 .75rem; }
   .pulse-welcome-body { padding: 1.25rem 1rem 1.5rem; gap: 1.25rem; }
@@ -1307,3 +1306,18 @@ form.pulse-step { max-width: 46rem; margin: 0 auto; padding: 1rem 0 2rem; }
   }
   .pulse-nav-next { flex: 1; }
 }
+/* Each question follows its own width, not the window's: in the consultant's narrow preview the options
+   stack as on a phone instead of cutting their text. */
+.pulse-q { container-type: inline-size; }
+@container (max-width: 560px) {
+  .pulse-q fieldset { grid-template-columns: minmax(0, 1fr); gap: .4rem; }
+  .pulse-q .choice.dont-know { margin: .35rem 0 0; }
+}
+/* Steps of the journey: the area first, then the three parts and the last step. */
+.pulse-steps { display: flex; flex-wrap: wrap; gap: .35rem 1.1rem; margin: .5rem 0 1.25rem; padding: 0; list-style: none; font-size: .9rem; color: var(--secondary); }
+.pulse-steps li { display: inline-flex; align-items: center; gap: .4rem; }
+.pulse-step-mark { display: inline-grid; place-items: center; width: 1.5rem; height: 1.5rem; border: 1.5px solid var(--control); border-radius: 50%; font-size: .8rem; font-weight: 700; }
+.pulse-steps .done { color: var(--green-text); }
+.pulse-steps .done .pulse-step-mark { border-color: var(--green-text); background: var(--green-text); color: var(--white); }
+.pulse-steps .current { color: var(--navy); font-weight: 700; }
+.pulse-steps .current .pulse-step-mark { border-color: var(--green-text); color: var(--green-text); }

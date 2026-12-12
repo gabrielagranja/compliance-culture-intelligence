@@ -147,3 +147,101 @@ test("what the staff reads never speaks of a demo or synthetic data: neither the
   // The practice's page carries no demo notice of its own either.
   expect(document.querySelector("main[data-view='pulse'] > .notice")).toBeNull();
 });
+
+test("progress counts the real total: base, own and optional open questions, with the area as the first step", async () => {
+  server({
+    ...campaign,
+    custom_questions: [
+      { id: "E1", text: "¿Conoces el nuevo protocolo de regalos?", kind: "escala" },
+      { id: "E2", text: "¿Qué formación te gustaría recibir?", kind: "abierta" },
+    ],
+  });
+  const user = userEvent.setup();
+  render(<Pulse link="codigo" />);
+  await screen.findByText("Tu respuesta es anónima.");
+  // The company's identity is its name: no placeholder pretends a logo exists.
+  expect(document.querySelector(".pulse-brand")?.textContent).toBe("Empresa de prueba");
+  await user.selectOptions(screen.getByLabelText("Tu área"), "comercial");
+  await user.click(screen.getByRole("button", { name: /Empezar la encuesta/ }));
+  expect(screen.getByText("0 de 15 preguntas respondidas")).toBeTruthy(); // 12 base + 2 own + 1 open
+  const steps = screen.getByRole("list", { name: "Pasos de la encuesta" });
+  expect(within(steps).getByText("Área").closest("li")!.className).toBe("done");
+  expect(within(steps).getByText("Parte 1").closest("li")!.getAttribute("aria-current")).toBe("step");
+  await user.click(screen.getAllByRole("radio", { name: "No lo sé" })[0]);
+  expect(screen.getByText("1 de 15 preguntas respondidas")).toBeTruthy();
+  for (const radio of screen.getAllByRole("radio", { name: "No lo sé" })) await user.click(radio);
+  await user.click(screen.getByRole("button", { name: "Siguiente" }));
+  for (const radio of screen.getAllByRole("radio", { name: "No lo sé" })) await user.click(radio);
+  await user.click(screen.getByRole("button", { name: "Siguiente" }));
+  for (const radio of screen.getAllByRole("radio", { name: "No lo sé" })) await user.click(radio);
+  await user.click(screen.getByRole("button", { name: "Revisar y enviar" }));
+  expect(screen.getByText("12 de 15 preguntas respondidas")).toBeTruthy();
+  await user.click(within(screen.getByRole("group", { name: "¿Conoces el nuevo protocolo de regalos?" })).getByRole("radio", { name: "Bastante de acuerdo" }));
+  await user.type(screen.getByLabelText(/\(Opcional\)$/, { selector: "#comment" }), "Más ejemplos"); // the open question
+  expect(screen.getByText("14 de 15 preguntas respondidas")).toBeTruthy();
+  expect(within(screen.getByRole("list", { name: "Pasos de la encuesta" })).getByText("Último paso").closest("li")!.getAttribute("aria-current")).toBe("step");
+}, 20000);
+
+// An API whose answers fail as given, in order, and then succeed.
+function failingServer(failures: number[]) {
+  const posts: Record<string, string>[] = [];
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (url: string, init?: RequestInit) => {
+      const json = (body: unknown, status = 200) =>
+        new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
+      if (init?.method === "POST") {
+        posts.push(JSON.parse(String(init.body)));
+        const status = failures.shift();
+        return status ? json({ error: "Field 'area': unknown area" }, status) : json({ status: "recibida" }, 201);
+      }
+      return json(campaign);
+    }),
+  );
+  return posts;
+}
+
+test("a failed submission keeps the answers, explains it plainly and can be retried", async () => {
+  const posts = failingServer([500]);
+  const user = userEvent.setup();
+  render(<Pulse link="codigo" />);
+  await screen.findByText("Tu respuesta es anónima.");
+  await user.selectOptions(screen.getByLabelText("Tu área"), "comercial");
+  await answerAll(user);
+  await user.type(screen.getByLabelText(/\(Opcional\)$/), "Comentario");
+  await user.click(screen.getByText("Enviar respuesta anónima"));
+  const alert = await screen.findByText(/No se ha podido enviar tu respuesta\. Tus respuestas siguen aquí/);
+  expect(document.activeElement).toBe(alert); // heard at once, and the retry is right there
+  expect(screen.queryByText(/Field/)).toBeNull(); // never the server's technical text
+  expect((screen.getByLabelText(/\(Opcional\)$/) as HTMLTextAreaElement).value).toBe("Comentario");
+  await user.click(screen.getByRole("button", { name: "Anterior" }));
+  expect(screen.getAllByRole("radio", { name: "No lo sé", checked: true })).toHaveLength(4); // kept when going back
+  await user.click(screen.getByRole("button", { name: "Revisar y enviar" }));
+  await user.click(screen.getByText("Enviar respuesta anónima"));
+  expect(await screen.findByRole("heading", { name: "Gracias por tu respuesta" })).toBeTruthy();
+  expect(posts).toHaveLength(2);
+  expect(posts[1]).toEqual(posts[0]); // the retry sends the very same answers
+}, 20000);
+
+test("a campaign closed while answering, or an invalid answer, is explained without technical text", async () => {
+  failingServer([404, 422]);
+  const user = userEvent.setup();
+  render(<Pulse link="codigo" />);
+  await screen.findByText("Tu respuesta es anónima.");
+  await user.selectOptions(screen.getByLabelText("Tu área"), "comercial");
+  await answerAll(user);
+  await user.click(screen.getByText("Enviar respuesta anónima"));
+  expect(await screen.findByText("La encuesta se ha cerrado y ya no admite respuestas. Tu respuesta no se ha guardado.")).toBeTruthy();
+  await user.click(screen.getByText("Enviar respuesta anónima"));
+  expect(await screen.findByText(/alguna respuesta no es válida\. Revisa tus respuestas y vuelve a intentarlo/)).toBeTruthy();
+  expect(screen.queryByRole("heading", { name: "Gracias por tu respuesta" })).toBeNull(); // thanks only after a real send
+}, 20000);
+
+test("a link with no open campaign says so and tells the person what to do", async () => {
+  vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ error: "no" }), { status: 404, headers: { "Content-Type": "application/json" } })));
+  render(<Pulse link="caducado" />);
+  expect(await screen.findByRole("heading", { name: "Encuesta no disponible" })).toBeTruthy();
+  expect(screen.getByRole("alert").textContent).toMatch(/no corresponde a ninguna campaña abierta/);
+  expect(screen.getByText(/pide el enlace actualizado a quien te lo envió/)).toBeTruthy();
+  expect(screen.queryByLabelText("Tu área")).toBeNull();
+});
