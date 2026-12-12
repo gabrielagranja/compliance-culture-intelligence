@@ -41,6 +41,7 @@ Registro de los requisitos de Ethical Strategists para el MVP del ciclo de consu
 | REQ-25 | Microsoft Foundry y Azure | Fuera del MVP | ADR 0003 | — |
 | REQ-26 | Preguntas propias de cada empresa en una campaña, fuera de indicadores, evolución y hallazgos | Confirmado (Gabriela, 9-12-2026) | `add-campaign-questionnaire-editing` | Resultados solo de toda la empresa y con el mínimo de publicación; indicadores oficiales sin cambios |
 | REQ-27 | Editar las 12 preguntas oficiales en una campaña | Confirmado (Gabriela, 9-12-2026, con la conformidad de Ethical Strategists que ella comunica; pendiente de acta) | `add-campaign-questionnaire-editing` | Una pregunta modificada y su dimensión quedan fuera de indicadores y evolución; se implementa después de la demostración |
+| REQ-29 | Personalizar la bienvenida de la encuesta con el logo y el nombre de cada empresa | Propuesto por el cliente (Gabriela, 12-12-2026); pendiente de especificar | — | Hoy solo hay un hueco visual con el nombre. Falta decidir dónde se guarda el logo de cada empresa, quién puede cambiarlo, qué formatos y tamaños se aceptan y cómo se revisa antes de publicarlo |
 
 ## Trazabilidad de los hallazgos de la auditoría del 6-12-2026
 
