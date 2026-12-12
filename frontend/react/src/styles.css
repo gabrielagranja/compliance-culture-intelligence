@@ -188,7 +188,7 @@ footer {
 #root > header p,
 .eyebrow,
 .nav-index {
-  font-size: 0.77rem;
+  font-size: .815rem;
   letter-spacing: 0.075em;
   font-weight: 650;
 }
@@ -533,7 +533,7 @@ h2,
   font-variant-numeric: tabular-nums;
 }
 .metrics dd small {
-  font-size: 0.8rem;
+  font-size: .828rem;
 }
 .status-note {
   border-left: 3px solid var(--warning-text);
@@ -617,7 +617,7 @@ h2,
 .question-number,
 .card-label {
   margin: 0;
-  font-size: 0.8rem;
+  font-size: .828rem;
   font-weight: 600;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -668,7 +668,7 @@ h2,
   margin-left: 0.4rem;
   padding: 0.05rem 0.5rem;
   border-radius: 999px;
-  font-size: 0.75rem;
+  font-size: .807rem;
   font-weight: 600;
   background: #eaf3e2;
   color: var(--green-text);
@@ -797,7 +797,7 @@ h2,
   object-fit: cover;
 }
 .editorial-photo figcaption {
-  font-size: 0.75rem;
+  font-size: .807rem;
   color: var(--secondary);
   padding-top: 0.4rem;
 }
@@ -1042,7 +1042,7 @@ a.button-primary {
   }
   #root > header p {
     display: block;
-    font-size: 0.8rem;
+    font-size: .828rem;
   }
 }
 
@@ -1147,7 +1147,7 @@ main.survey-link .pulse-welcome-frame { border-top: 0; border-radius: 0 0 var(--
 .pulse-preview-tag {
   flex: none; padding: .1rem .55rem; border-radius: 999px;
   background: var(--info-text); color: var(--white);
-  font-size: .72rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase;
+  font-size: .793rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase;
 }
 .pulse-welcome-frame {
   background: var(--white); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden;
@@ -1168,7 +1168,7 @@ main.survey-link .pulse-welcome-frame { border-top: 0; border-radius: 0 0 var(--
 .pulse-brand-logo {
   flex: none; display: grid; place-items: center; width: 3rem; height: 3rem;
   border: 1.5px dashed var(--control); border-radius: 6px;
-  color: var(--secondary); font-size: .7rem; font-weight: 600; letter-spacing: .03em;
+  color: var(--secondary); font-size: .785rem; font-weight: 600; letter-spacing: .03em;
 }
 .pulse-brand strong { font-size: clamp(1rem, 2cqi, 1.25rem); color: var(--navy); line-height: 1.25; }
 .pulse-welcome-body {
@@ -1259,7 +1259,7 @@ form.pulse-step { max-width: 46rem; margin: 0 auto; padding: 1rem 0 2rem; }
   background: var(--white); border: 1px solid var(--border); border-radius: var(--radius);
 }
 .pulse-q:has([aria-invalid="true"]) { border-color: var(--danger-text); }
-.pulse-q-number { margin: 0 0 .35rem; font-size: .8rem; font-weight: 600; color: var(--secondary); }
+.pulse-q-number { margin: 0 0 .35rem; font-size: .828rem; font-weight: 600; color: var(--secondary); }
 .pulse-q fieldset { margin: 0; padding: 0; border: 0; }
 .pulse-q legend { padding: 0; margin-bottom: .85rem; font-size: 1.08rem; line-height: 1.45; }
 .pulse-q fieldset {
