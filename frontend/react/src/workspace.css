@@ -718,34 +718,63 @@ button.ws-plot-label[aria-pressed="true"] { color: #24420f; font-weight: 800; bo
 }
 
 /* ===== Consultant start screen (portfolio journey). The approved Home's language adapted to daily work:
-   navy and green accent from tokens.css, pill buttons, numbered circles with a halo joined by a dotted line. */
+   navy and green accent from tokens.css, pill buttons, numbered circles with a halo joined by a dotted line.
+   Hierarchy: a compact welcome on the page background, the attention card slightly raised, the companies flat. */
 .workspace-sidebar a, .workspace-signout { border-radius: 999px; }
 .workspace-sidebar a[aria-current="page"] { background: #2f5114; }
 .consultant-home { gap: 1.25rem; }
 .consultant-home .ws-button { border-radius: 999px; }
-.ch-welcome { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 20rem); overflow: hidden; border-radius: 12px; background: #fff; box-shadow: 0 1px 5px #10264d0d; }
-.ch-welcome-copy { align-self: center; padding: 1.5rem 1.75rem; }
-.ch-motto { margin: 0 0 .35rem; color: var(--green-text); font-size: .85rem; font-weight: 700; }
-.ch-welcome h2 { margin: 0 0 .5rem; font: 700 clamp(1.7rem, 2.6vw, 2.2rem)/1.1 var(--font); letter-spacing: -.02em; color: var(--navy); }
-.ch-welcome-copy > p:last-child { max-width: 38rem; margin: 0; color: var(--secondary); font-size: .95rem; line-height: 1.55; }
-.ch-welcome .editorial-photo { position: relative; min-height: 168px; margin: 0; }
-.ch-welcome .editorial-photo img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 40% 70%; border-radius: 0; }
-.ch-welcome .editorial-photo figcaption { position: absolute; right: .5rem; bottom: .5rem; margin: 0; padding: .1rem .45rem; border-radius: 4px; background: rgba(255,255,255,.92); color: var(--secondary); font-size: .68rem; }
-.ch-steps { counter-reset: step; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.25rem; max-width: 40rem; margin: 1rem 0 0; padding: 0; list-style: none; }
-.ch-steps li { counter-increment: step; position: relative; display: grid; align-content: start; gap: .2rem; padding-top: 2.5rem; color: var(--secondary); font-size: .86rem; line-height: 1.45; }
+
+/* Welcome: no card and no photo, so the work comes up sooner. */
+.ch-welcome { padding: .25rem 0 0; }
+.ch-welcome h2 { margin: 0; font: 700 clamp(1.6rem, 2.4vw, 2rem)/1.15 var(--font); letter-spacing: -.02em; color: var(--navy); }
+.ch-welcome-lead { max-width: 42rem; margin: .35rem 0 0; color: var(--secondary); font-size: .95rem; line-height: 1.5; }
+.ch-steps { counter-reset: step; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.5rem; max-width: 52rem; margin: 1.1rem 0 0; padding: 0; list-style: none; }
+.ch-steps li { counter-increment: step; position: relative; display: grid; align-content: start; gap: .15rem; padding-top: 2.4rem; }
 .ch-steps li::before { content: counter(step); position: absolute; top: 0; left: 0; display: grid; place-items: center; box-sizing: border-box; width: 1.75rem; height: 1.75rem; border: 1.5px solid #4d7d20; border-radius: 50%; background: #fff; box-shadow: 0 0 0 4px #eaf0e2; color: var(--green-text); font-size: .8rem; font-weight: 700; }
-.ch-steps li:not(:last-child)::after { content: ""; position: absolute; top: calc(.875rem - 2px); left: 2.55rem; right: -.75rem; height: 4px; background: #a9bf92; -webkit-mask: radial-gradient(circle, #000 1.6px, transparent 2px) left center / 7px 4px repeat-x; mask: radial-gradient(circle, #000 1.6px, transparent 2px) left center / 7px 4px repeat-x; }
-.ch-steps strong { color: var(--navy); font-size: .95rem; }
-.ch-steps .ch-step-count { color: var(--navy); font-weight: 600; }
-.ch-portfolio-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .4rem 1rem; margin-bottom: 1rem; }
-.ch-portfolio-head h3 { margin: 0; }
-.ch-portfolio-head a { font-size: .85rem; text-decoration: none; }
+.ch-steps li:not(:last-child)::after { content: ""; position: absolute; top: calc(.875rem - 2px); left: 2.55rem; right: -1rem; height: 4px; background: #a9bf92; -webkit-mask: radial-gradient(circle, #000 1.6px, transparent 2px) left center / 7px 4px repeat-x; mask: radial-gradient(circle, #000 1.6px, transparent 2px) left center / 7px 4px repeat-x; }
+.ch-steps strong { color: var(--green-text); font-size: .82rem; font-weight: 700; letter-spacing: .02em; text-transform: uppercase; }
+.ch-step-count { color: var(--navy); font-size: .9rem; font-weight: 600; }
+.ch-step-count b { margin-right: .15rem; font-size: 1.75rem; font-weight: 700; line-height: 1.1; letter-spacing: -.02em; }
+.ch-step-states { color: var(--secondary); font-size: .82rem; line-height: 1.4; }
+.ch-steps-note { margin: .75rem 0 0; color: var(--secondary); font-size: .78rem; }
+
+/* Requiere tu atención: the one raised card on the page. */
+.consultant-home .ch-attention { border: 1px solid #e3e8dc; box-shadow: 0 10px 28px -14px #10264d40, 0 2px 6px #10264d0f; }
+.ch-attention-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .4rem 1rem; margin-bottom: .9rem; }
+.ch-attention-head h3 { margin: 0; }
+.ch-notices { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr)); gap: .9rem 1.5rem; margin: 0; padding: 0; list-style: none; }
+.ch-notices li { position: relative; padding-left: 1.5rem; }
+/* Status dots in the circular language of the Home (never the character): red for immediate attention, yellow for
+   follow-up, a hollow grey ring for information. The written level next to each dot carries the meaning. */
+.ch-notices li::before { content: ""; position: absolute; top: .3rem; left: .15rem; box-sizing: border-box; width: .65rem; height: .65rem; border-radius: 50%; }
+.ch-notices li[data-level="inmediata"]::before { background: #c62f3d; box-shadow: 0 0 0 4px var(--danger-bg); }
+.ch-notices li[data-level="seguimiento"]::before { border: 1.5px solid #a77400; background: #f2b51d; box-shadow: 0 0 0 4px var(--warning-bg); }
+.ch-notices li[data-level="informativo"]::before { border: 2px solid var(--control); background: #fff; box-shadow: 0 0 0 4px var(--neutral-bg); }
+.workspace-card .ch-notices a { display: grid; justify-items: start; gap: .2rem; padding: 0; color: inherit; font-weight: 400; text-decoration: none; }
+.ch-level { padding: .05rem .45rem; border-radius: 999px; font-size: .68rem; font-weight: 700; letter-spacing: .02em; }
+[data-level="inmediata"] .ch-level { background: var(--danger-bg); color: var(--danger-text); }
+[data-level="seguimiento"] .ch-level { background: var(--warning-bg); color: var(--warning-text); }
+[data-level="informativo"] .ch-level { background: var(--neutral-bg); color: var(--secondary); }
+.ch-notices strong { color: var(--navy); font-size: .92rem; }
+.ch-notices a > span:last-child { color: var(--secondary); font-size: .82rem; line-height: 1.45; }
+.workspace-card .ch-notices a:hover strong { color: var(--green-text); text-decoration: underline; }
+.workspace-card .ch-notices a:focus-visible { outline: 3px solid var(--focus); outline-offset: 4px; border-radius: 4px; }
+.ch-informative { margin-top: 1.1rem; padding-top: .9rem; border-top: 1px solid #e8ebe4; }
+.ch-informative h4 { margin: 0 0 .7rem; color: var(--secondary); font-size: .8rem; font-weight: 700; }
+.ch-informative strong { font-weight: 600; }
+
+/* Empresas que acompañas: flat, quieter than the attention card. */
+.ch-portfolio { padding: .25rem 0 0; }
+.ch-portfolio-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .4rem 1rem; margin-bottom: .8rem; }
+.ch-portfolio-head h3 { margin: 0; color: var(--navy); font-size: 1.05rem; }
+.ch-portfolio-head a { color: var(--green-text); font-size: .85rem; font-weight: 700; text-decoration: none; }
 .ch-portfolio-head a:hover { text-decoration: underline; }
 .ch-companies { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)); gap: 1rem; margin: 0; padding: 0; list-style: none; }
-.ch-company { display: grid; grid-template-rows: auto 1fr auto; gap: .8rem; padding: 1.1rem 1.25rem; border: 1px solid #e3e8dc; border-radius: 12px; background: #fbfaf6; }
-.ch-company h4 { margin: 0; font-size: 1.08rem; }
-.workspace-card .ch-company h4 a { color: var(--navy); font-weight: 700; text-decoration: none; }
-.workspace-card .ch-company h4 a:hover { text-decoration: underline; }
+.ch-company { display: grid; grid-template-rows: auto 1fr auto; gap: .8rem; padding: 1.1rem 1.25rem; border: 1px solid #e3e8dc; border-radius: 12px; background: #fff; }
+.ch-company h4 { margin: 0; font-size: 1.05rem; }
+.ch-company h4 a { color: var(--navy); font-weight: 700; text-decoration: none; }
+.ch-company h4 a:hover { text-decoration: underline; }
 .ch-evaluations { display: grid; align-content: start; gap: .75rem; margin: 0; padding: 0; list-style: none; }
 .ch-evaluations li { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: .75rem; align-items: start; }
 .ch-evaluations strong { display: block; color: var(--navy); font-size: .9rem; }
@@ -756,32 +785,22 @@ button.ws-plot-label[aria-pressed="true"] { color: #24420f; font-weight: 800; bo
 .ch-track i { box-sizing: border-box; width: 11px; height: 11px; border: 1.5px solid #a9bf92; border-radius: 50%; background: #fff; }
 .ch-track[data-step="comprende"] i:nth-child(1), .ch-track[data-step="actua"] i:nth-child(-n+2) { border-color: #8fb06c; background: #d6e5c6; }
 .ch-track[data-step="escucha"] i:nth-child(1), .ch-track[data-step="comprende"] i:nth-child(2), .ch-track[data-step="actua"] i:nth-child(3) { border-color: #4d7d20; background: #4d7d20; box-shadow: 0 0 0 3px #e3ecd8; }
+.ch-company-next { display: grid; gap: .35rem; padding-top: .8rem; border-top: 1px solid #eef0ea; }
+.ch-next-label { color: var(--secondary); font-size: .72rem; font-weight: 700; letter-spacing: .03em; text-transform: uppercase; }
 .ch-company-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem 1.1rem; margin: 0; }
-.workspace-card .ch-company-actions a.ws-button { min-height: 40px; padding: .55rem 1.15rem; }
-.workspace-card .ch-company-actions a:not(.ws-button) { font-size: .84rem; text-decoration: none; }
-.workspace-card .ch-company-actions a:not(.ws-button):hover { text-decoration: underline; }
-@media (max-width: 900px) {
-  .ch-welcome { grid-template-columns: 1fr; }
-  .ch-welcome .editorial-photo { display: none; }
-}
-/* Phones: the three steps stay in a row with their counts only, so the portfolio comes up sooner. */
+.ch-company-actions a.ws-button { display: inline-flex; align-items: center; gap: .4rem; min-height: 40px; padding: .55rem 1.15rem; color: #fff; text-decoration: none; }
+.ch-company-actions a:not(.ws-button) { color: var(--green-text); font-size: .84rem; font-weight: 700; text-decoration: none; }
+.ch-company-actions a:not(.ws-button):hover { text-decoration: underline; }
+
+/* Phones: the three steps stack, circle beside its count, so the attention card comes up sooner. */
 @media (max-width: 640px) {
-  .ch-welcome-copy { padding: 1.25rem; }
-  .ch-steps { gap: .6rem; }
-  .ch-steps li { padding-top: 2.4rem; font-size: .8rem; }
-  .ch-steps strong { font-size: .88rem; }
-  .ch-steps li:not(:last-child)::after { left: 2.35rem; right: -.25rem; }
+  .ch-steps { grid-template-columns: 1fr; gap: .7rem; }
+  .ch-steps li { grid-template-columns: auto minmax(0, 1fr); column-gap: .3rem; padding: 0 0 0 2.6rem; min-height: 1.9rem; }
+  .ch-steps li::before { top: .1rem; }
+  .ch-steps li:not(:last-child)::after { display: none; }
+  .ch-steps strong { grid-column: 1 / -1; }
+  .ch-step-count { grid-column: 1 / -1; }
+  .ch-step-states { grid-column: 1 / -1; }
+  .ch-step-count b { font-size: 1.4rem; }
   .ch-company { padding: 1rem; }
 }
-.ch-steps-note { margin: .6rem 0 0; color: var(--secondary); font-size: .8rem; }
-.ch-welcome-copy > p:last-child { font-size: .8rem; }
-.ch-attention-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .4rem 1rem; margin-bottom: .8rem; }
-.ch-attention-head h3 { margin: 0; }
-/* Notices: each with the halo dot used on the Home. */
-.ch-notices { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr)); gap: .9rem 1.5rem; margin: 0; padding: 0; list-style: none; }
-.ch-notices li { position: relative; padding-left: 1.4rem; }
-.ch-notices li::before { content: ""; position: absolute; top: .35rem; left: .15rem; width: .55rem; height: .55rem; border-radius: 50%; background: #4d7d20; box-shadow: 0 0 0 4px #e3ecd8; }
-.workspace-card .ch-notices a { display: grid; gap: .15rem; padding: 0; color: inherit; font-weight: 400; text-decoration: none; }
-.ch-notices strong { color: var(--navy); font-size: .9rem; }
-.ch-notices span { color: var(--secondary); font-size: .82rem; line-height: 1.45; }
-.workspace-card .ch-notices a:hover strong { color: var(--green-text); text-decoration: underline; }

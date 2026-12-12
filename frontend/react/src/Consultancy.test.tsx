@@ -2,7 +2,7 @@
 // Consultancy view loaded from the API (add-consultancy-mvp 1.5), with fixtures instead of the real dataset.
 import React from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import App from "./App";
 import Login from "./Login";
@@ -350,8 +350,9 @@ test("la experiencia de Alejandro separa Inicio de Empresas y mantiene la identi
   await signIn(user, "consultora");
   await user.click(screen.getByRole("link", { name: "Inicio" }));
   expect(await screen.findByRole("heading", { level: 2, name: /^(Buenos días|Buenas tardes|Buenas noches), Consultora de prueba.$/ })).toBeTruthy();
-  const photo = screen.getByRole("img", { name: /Dot, el personaje de Ethical Strategists, sostiene una tablilla/ });
-  expect(photo.closest("figure")?.textContent).toContain("Imagen generada para el piloto · escena ficticia");
+  // No image on the start screen for now (the photo stays in the project for later use).
+  expect(document.querySelector("figure.editorial-photo-consultoria-inicio")).toBeNull();
+  expect(screen.getByText("Aquí puedes seguir las evaluaciones de tus empresas y ver qué necesita tu atención.")).toBeTruthy();
   await user.click(screen.getByRole("link", { name: "Empresas" }));
   expect(await screen.findByRole("heading", { name: "Cartera de empresas" })).toBeTruthy();
   await openCampaign(user);
@@ -572,10 +573,11 @@ test("el inicio del consultor muestra el recorrido, la atención y la cartera so
   await signIn(user, "consultora");
   const journey = await screen.findByRole("list", { name: "Evaluaciones en cada paso del recorrido" });
   expect(within(journey).getAllByRole("listitem").map((li) => li.querySelector("strong")?.textContent)).toEqual(["Escucha", "Comprende", "Actúa"]);
-  expect(await within(journey).findByText("1 evaluación en análisis")).toBeTruthy();
-  expect(within(journey).getByText("0 evaluaciones en medición")).toBeTruthy();
-  expect(within(journey).getByText("0 evaluaciones con plan de acción")).toBeTruthy();
-  expect(screen.getByText("Se cuentan evaluaciones, no empresas: una empresa puede estar en varios pasos.")).toBeTruthy();
+  const [escucha, comprende, actua] = within(journey).getAllByRole("listitem");
+  await waitFor(() => expect(comprende.textContent).toBe("Comprende1 evaluaciónCerrada, en análisis; aún sin plan de acción"));
+  expect(escucha.textContent).toBe("Escucha0 evaluacionesNinguna encuesta abierta ni en borrador");
+  expect(actua.textContent).toBe("Actúa0 evaluacionesNinguna con plan de acción");
+  expect(screen.getByText("Una empresa puede aparecer en más de un paso.")).toBeTruthy();
   const card = screen.getByRole("heading", { level: 4, name: "Empresa de prueba" }).closest("li")!;
   expect(within(card).getByText(/Evaluación de enero de 2026/).textContent).toContain("Comprende");
   // The fixture serves neither findings, nor portal, nor plans: the card says so instead of guessing.

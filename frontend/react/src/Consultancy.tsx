@@ -10,8 +10,7 @@ import Login from "./Login";
 import AnalysisHeader from "./AnalysisHeader";
 import { WorkspaceContext, useWorkspace } from "./workspaceContext";
 import AnalysisWorkspace from "./AnalysisWorkspace";
-import EditorialPhoto from "./EditorialPhoto";
-import { companyName, journeyOf, loadCompany, priorityNotices, STEPS, stepCounts, type CompanyJourney, type Evaluation, type Step as JourneyStep } from "./portfolioJourney";
+import { companyName, journeyOf, LEVELS, loadCompany, priorityNotices, stateCounts, stepCounts, stepDescription, STEPS, type Attention, type CompanyJourney, type Evaluation } from "./portfolioJourney";
 // Recharts is only downloaded when the comparison is opened.
 const Evolution = lazy(() => import("./Evolution"));
 import {
@@ -323,8 +322,9 @@ function Participation({ responses, headcount, percent }: { responses: number; h
   </div>;
 }
 
-// The consultancy's start screen: who it accompanies, where each evaluation stands in Escucha · Comprende · Actúa,
-// what needs attention and the next action available. Everything comes from the API (portfolioJourney.ts).
+// The consultancy's start screen: where each evaluation stands in Escucha · Comprende · Actúa, what needs
+// attention (by priority, apart from what is only informative) and the next action for each company.
+// Everything comes from the API (portfolioJourney.ts). No photo here: the welcome leaves room for the work.
 function ConsultantHome({ user, companies }: { user: DemoUser; companies: Company[] }) {
   const name = user.label.split(",")[0];
   const today = new Date().toLocaleDateString("sv-SE"); // YYYY-MM-DD in local time
@@ -332,39 +332,49 @@ function ConsultantHome({ user, companies }: { user: DemoUser; companies: Compan
   const journeys = loaded?.state === "ready" ? loaded.data : null;
   const ready = journeys?.filter((j): j is CompanyJourney => j !== null) ?? [];
   const counts = stepCounts(ready);
+  const states = stateCounts(ready);
   const attention = ready.flatMap((j) => j.attention).sort((a, b) => a.order - b.order);
+  const actionable = attention.filter((a) => a.level !== "informativo");
+  const informative = attention.filter((a) => a.level === "informativo");
   const [showAll, setShowAll] = useState(false);
   const priority = priorityNotices(attention);
-  const shown = showAll ? attention : priority;
+  const shown = showAll ? actionable : priority;
   // When part of the portfolio could not be loaded, «nothing pending» cannot be claimed.
   const unchecked = journeys !== null && journeys.some((j) => j === null || j.incomplete);
+  const notice = (item: Attention) => <li key={item.company + item.title} data-level={item.level}>
+    <Link href={item.href}><span className="ch-level">{LEVELS[item.level]}</span><strong>{item.title}</strong><span>{item.note}</span></Link>
+  </li>;
   return <div className="ws-page consultant-home">
     <section className="ch-welcome" aria-labelledby="ch-welcome-title">
-      <div className="ch-welcome-copy">
-        <p className="ch-motto">La cultura se construye.</p>
-        <h2 id="ch-welcome-title">{greeting()}{name.length <= 22 ? `, ${name}` : ""}.</h2>
-        <p>Acompañas a {companies.length === 1 ? "1 empresa" : `${companies.length} empresas`}.</p>
-        <ol className="ch-steps" aria-label="Evaluaciones en cada paso del recorrido" aria-describedby="ch-steps-note">
-          {STEPS.map((step) => <li key={step.id}>
-            <strong>{step.label}</strong>
-            <span className="ch-step-count">{journeys ? evaluationsLabel(step.id, counts[step.id]) : "Cargando…"}</span>
-          </li>)}
-        </ol>
-        <p className="ch-steps-note" id="ch-steps-note">Se cuentan evaluaciones, no empresas: una empresa puede estar en varios pasos.</p>
-      </div>
-      <EditorialPhoto slot="consultoria-inicio" />
+      <h2 id="ch-welcome-title">{greeting()}{name.length <= 22 ? `, ${name}` : ""}.</h2>
+      <p className="ch-welcome-lead">Aquí puedes seguir las evaluaciones de tus empresas y ver qué necesita tu atención.</p>
+      <ol className="ch-steps" aria-label="Evaluaciones en cada paso del recorrido" aria-describedby="ch-steps-note">
+        {STEPS.map((step) => <li key={step.id}>
+          <strong>{step.label}</strong>
+          {journeys ? <>
+            <span className="ch-step-count"><b>{counts[step.id]}</b> {counts[step.id] === 1 ? "evaluación" : "evaluaciones"}</span>
+            <span className="ch-step-states">{stepDescription(step.id, states)}</span>
+          </> : <span className="ch-step-states">Cargando…</span>}
+        </li>)}
+      </ol>
+      <p className="ch-steps-note" id="ch-steps-note">Una empresa puede aparecer en más de un paso.</p>
     </section>
     <section className="workspace-card ch-attention" aria-labelledby="ch-attention-title">
       <div className="ch-attention-head">
         <h3 id="ch-attention-title">Requiere tu atención</h3>
-        {attention.length > priority.length && <button type="button" className="ws-link-button" aria-expanded={showAll} aria-controls="ch-notices" onClick={() => setShowAll((value) => !value)}>{showAll ? "Ver solo los prioritarios" : `Ver todos (${attention.length})`}</button>}
+        {actionable.length > priority.length && <button type="button" className="ws-link-button" aria-expanded={showAll} aria-controls="ch-notices" onClick={() => setShowAll((value) => !value)}>{showAll ? "Ver solo los prioritarios" : `Ver todos (${actionable.length})`}</button>}
       </div>
-      {!journeys ? <p role="status">Cargando…</p> : shown.length ? <>
-        <ul id="ch-notices" className="ch-notices">{shown.map((item) => <li key={item.company + item.title}><Link href={item.href}><strong>{item.title}</strong><span>{item.note}</span></Link></li>)}</ul>
-        {unchecked && <p className="ws-note">Parte del estado no se pudo comprobar; revisa el resumen de cada empresa.</p>}
-      </> : <p role="status">{unchecked ? "No se pudo comprobar todo lo pendiente; revisa el resumen de cada empresa." : "Nada requiere tu atención ahora."}</p>}
+      {!journeys ? <p role="status">Cargando…</p> : <>
+        {shown.length ? <ul id="ch-notices" className="ch-notices">{shown.map(notice)}</ul>
+          : <p role="status">{unchecked ? "No se pudo comprobar todo lo pendiente; revisa el resumen de cada empresa." : "Nada requiere tu atención ahora."}</p>}
+        {shown.length > 0 && unchecked && <p className="ws-note">Parte del estado no se pudo comprobar; revisa el resumen de cada empresa.</p>}
+        {informative.length > 0 && <div className="ch-informative">
+          <h4 id="ch-informative-title">Para tu información</h4>
+          <ul className="ch-notices" aria-labelledby="ch-informative-title">{informative.map(notice)}</ul>
+        </div>}
+      </>}
     </section>
-    <section className="workspace-card ch-portfolio" aria-labelledby="ch-portfolio-title">
+    <section className="ch-portfolio" aria-labelledby="ch-portfolio-title">
       <div className="ch-portfolio-head">
         <h3 id="ch-portfolio-title">Empresas que acompañas</h3>
         <Link href="/consultoria">Ver la cartera completa <span aria-hidden="true">→</span></Link>
@@ -380,20 +390,16 @@ function ConsultantHome({ user, companies }: { user: DemoUser; companies: Compan
                 <div><strong>{evaluationTitle(e)} · <span className="ch-step-name">{STEPS.find((s) => s.id === e.step)!.label}</span></strong><span>{e.detail}</span></div>
               </li>)}</ul> : <p className="ws-note">Todavía no hay ninguna medición.</p>}
               {j.incomplete && <p className="ws-note">Parte del estado no se pudo cargar; consulta el resumen de la empresa.</p>}
-              <p className="ch-company-actions"><Link className="ws-button" href={j.next.href}>{j.next.label} <span aria-hidden="true">→</span></Link>{j.next.href !== `/consultoria/${company.id}` && <Link href={`/consultoria/${company.id}`}>Ver el resumen</Link>}</p>
+              <div className="ch-company-next">
+                <span className="ch-next-label" id={`ch-next-${company.id}`}>Siguiente acción</span>
+                <p className="ch-company-actions"><Link className="ws-button" href={j.next.href} aria-describedby={`ch-next-${company.id}`}>{j.next.label} <span aria-hidden="true">→</span></Link>{j.next.href !== `/consultoria/${company.id}` && <Link href={`/consultoria/${company.id}`}>Ver el resumen</Link>}</p>
+              </div>
             </>}
           </li>;
         })}
       </ul>}
     </section>
   </div>;
-}
-
-function evaluationsLabel(step: JourneyStep, n: number) {
-  const count = n === 1 ? "1 evaluación" : `${n} evaluaciones`;
-  if (step === "escucha") return `${count} en medición`;
-  if (step === "comprende") return `${count} en análisis`;
-  return `${count} con plan de acción`;
 }
 
 function evaluationTitle(e: Evaluation) {

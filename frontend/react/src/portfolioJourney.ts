@@ -24,8 +24,15 @@ export type CompanyData = {
   closesOn: string | null;
 };
 
-export type Evaluation = { campaign: Campaign; step: Step; kind: "medicion" | "evaluacion" | "plan"; detail: string };
-export type Attention = { company: string; title: string; note: string; href: string; order: number };
+// `state` says exactly what each step counts: an open or draft measurement; a closed evaluation still without
+// an action plan; a plan with open actions or with all of them closed.
+export type EvaluationState = "abierta" | "borrador" | "analisis" | "plan_en_curso" | "plan_terminado";
+export type Evaluation = { campaign: Campaign; step: Step; kind: "medicion" | "evaluacion" | "plan"; state: EvaluationState; detail: string };
+// inmediata: something is late or stuck and needs acting on now; seguimiento: a task to review or continue;
+// informativo: a state worth knowing that is not a problem by itself (results not yet published).
+export type Level = "inmediata" | "seguimiento" | "informativo";
+export const LEVELS: Record<Level, string> = { inmediata: "Atención inmediata", seguimiento: "Seguimiento", informativo: "Informativo" };
+export type Attention = { company: string; title: string; note: string; href: string; order: number; level: Level };
 export type NextAction = { label: string; href: string };
 export type CompanyJourney = { company: Company; name: string; evaluations: Evaluation[]; attention: Attention[]; next: NextAction; incomplete: boolean };
 
@@ -53,16 +60,16 @@ export function journeyOf(data: CompanyData, today: string): CompanyJourney {
 
   const evaluations: Evaluation[] = [];
   const attention: Attention[] = [];
-  const add = (order: number, title: string, note: string, href: string) => attention.push({ company: name, title, note, href, order });
+  const add = (order: number, level: Level, title: string, note: string, href: string) => attention.push({ company: name, title, note, href, order, level });
 
   if (current) {
     const past = current.status === "abierta" && data.closesOn !== null && data.closesOn < today;
     evaluations.push({
-      campaign: current, step: "escucha", kind: "medicion",
+      campaign: current, step: "escucha", kind: "medicion", state: current.status === "abierta" ? "abierta" : "borrador",
       detail: current.status === "abierta" ? "Abierta: recoge respuestas. Los resultados se calculan al cerrarla." : "En borrador: todavía no la ha recibido nadie.",
     });
-    if (current.status === "borrador") add(4, `Campaña de ${lower(current.label)} en borrador`, `${name} · pendiente de abrir`, `${root}/campanas/${current.id}`);
-    if (past) add(1, "Fecha prevista de cierre superada", `${name} · ${current.label}: ciérrala para analizarla`, `${root}/campanas/${current.id}`);
+    if (current.status === "borrador") add(4, "seguimiento", `Campaña de ${lower(current.label)} en borrador`, `${name} · pendiente de abrir`, `${root}/campanas/${current.id}`);
+    if (past) add(1, "inmediata", "Fecha prevista de cierre superada", `${name} · ${current.label}: ciérrala para analizarla`, `${root}/campanas/${current.id}`);
   }
 
   if (latest) {
@@ -71,28 +78,28 @@ export function journeyOf(data: CompanyData, today: string): CompanyJourney {
     const pending = list ? list.filter((f) => !REVIEWED.includes(f.status)).length : null;
     const unpublished = data.published ? !data.published.includes(latest.id) : null;
     if (latestPlan) {
-      evaluations.push({ campaign: latest, step: "actua", kind: "plan", detail: planDetail(latestPlan.open, latestPlan.all) });
+      evaluations.push({ campaign: latest, step: "actua", kind: "plan", state: latestPlan.open.length ? "plan_en_curso" : "plan_terminado", detail: planDetail(latestPlan.open, latestPlan.all) });
     } else {
       const parts = [
         pending === null ? "Hallazgos no disponibles" : list!.length === 0 ? "Sin hallazgos todavía" : pending > 0 ? plural(pending, "hallazgo por revisar", "hallazgos por revisar") : "Hallazgos revisados",
         unpublished === null ? null : unpublished ? "resultados sin publicar en el portal" : "resultados publicados en el portal",
       ].filter(Boolean);
-      evaluations.push({ campaign: latest, step: "comprende", kind: "evaluacion", detail: `${parts.join("; ")}.` });
+      evaluations.push({ campaign: latest, step: "comprende", kind: "evaluacion", state: "analisis", detail: `${parts.join("; ")}.` });
     }
-    if (pending) add(2, plural(pending, "hallazgo por revisar", "hallazgos por revisar"), `${name} · ${latest.label}`, `${base}/revision`);
-    if (unpublished) add(3, "Resultados sin publicar en el portal", `${name} · ${latest.label}: la empresa todavía no los ve`, `${base}/informes`);
+    if (pending) add(2, "seguimiento", plural(pending, "hallazgo por revisar", "hallazgos por revisar"), `${name} · ${latest.label}`, `${base}/revision`);
+    if (unpublished) add(5, "informativo", "Resultados sin publicar en el portal", `${name} · ${latest.label}: la empresa todavía no los ve`, `${base}/informes`);
   }
 
-  if (earlierPlan) evaluations.push({ campaign: earlierPlan.campaign, step: "actua", kind: "plan", detail: planDetail(earlierPlan.open, earlierPlan.all) });
+  if (earlierPlan) evaluations.push({ campaign: earlierPlan.campaign, step: "actua", kind: "plan", state: "plan_en_curso", detail: planDetail(earlierPlan.open, earlierPlan.all) });
 
   for (const plan of plans) {
     const href = `${root}/${plan.campaign.id}/planes`;
     const overdue = plan.open.filter((a) => a.overdue).length;
     const blocked = plan.open.filter((a) => a.status === "bloqueada").length;
     const cancel = plan.open.filter((a) => a.status === "cancelacion_propuesta").length;
-    if (overdue) add(0, plural(overdue, "acción vencida", "acciones vencidas"), `${name} · plan de ${lower(plan.campaign.label)}`, href);
-    if (blocked) add(1, plural(blocked, "acción bloqueada", "acciones bloqueadas"), `${name} · plan de ${lower(plan.campaign.label)}`, href);
-    if (cancel) add(2, plural(cancel, "cancelación propuesta", "cancelaciones propuestas"), `${name} · plan de ${lower(plan.campaign.label)}: requiere aprobación`, href);
+    if (overdue) add(0, "inmediata", plural(overdue, "acción vencida", "acciones vencidas"), `${name} · plan de ${lower(plan.campaign.label)}`, href);
+    if (blocked) add(1, "inmediata", plural(blocked, "acción bloqueada", "acciones bloqueadas"), `${name} · plan de ${lower(plan.campaign.label)}`, href);
+    if (cancel) add(2, "seguimiento", plural(cancel, "cancelación propuesta", "cancelaciones propuestas"), `${name} · plan de ${lower(plan.campaign.label)}: requiere aprobación`, href);
   }
 
   attention.sort((a, b) => a.order - b.order);
@@ -119,11 +126,35 @@ function nextLabel(item: Attention) {
   return item.title.startsWith("Fecha prevista") ? "Cerrar la campaña" : "Continuar preparando la campaña";
 }
 
-// Portfolio totals for the journey summary: evaluations at each step.
+// Portfolio totals for the journey summary: evaluations at each step, broken down by the states they include.
 export function stepCounts(journeys: CompanyJourney[]) {
   const counts: Record<Step, number> = { escucha: 0, comprende: 0, actua: 0 };
   for (const j of journeys) for (const e of j.evaluations) counts[e.step] += 1;
   return counts;
+}
+
+export function stateCounts(journeys: CompanyJourney[]) {
+  const counts: Record<EvaluationState, number> = { abierta: 0, borrador: 0, analisis: 0, plan_en_curso: 0, plan_terminado: 0 };
+  for (const j of journeys) for (const e of j.evaluations) counts[e.state] += 1;
+  return counts;
+}
+
+// What each step's number includes, in words, from the states counted (never a state that is not there).
+export function stepDescription(step: Step, c: Record<EvaluationState, number>) {
+  if (step === "escucha") {
+    if (!c.abierta && !c.borrador) return "Ninguna encuesta abierta ni en borrador";
+    if (!c.borrador) return c.abierta === 1 ? "Encuesta abierta, recogiendo respuestas" : "Encuestas abiertas, recogiendo respuestas";
+    if (!c.abierta) return c.borrador === 1 ? "Encuesta en borrador, sin abrir" : "Encuestas en borrador, sin abrir";
+    return `${c.abierta} ${c.abierta === 1 ? "abierta" : "abiertas"}, recogiendo respuestas · ${c.borrador} en borrador`;
+  }
+  if (step === "comprende") {
+    if (!c.analisis) return "Ninguna cerrada pendiente de plan";
+    return c.analisis === 1 ? "Cerrada, en análisis; aún sin plan de acción" : "Cerradas, en análisis; aún sin plan de acción";
+  }
+  if (!c.plan_en_curso && !c.plan_terminado) return "Ninguna con plan de acción";
+  if (!c.plan_terminado) return "Con plan de acción en curso";
+  if (!c.plan_en_curso) return c.plan_terminado === 1 ? "Con plan de acción terminado" : "Con planes de acción terminados";
+  return `Con plan de acción: ${c.plan_en_curso} en curso · ${c.plan_terminado} ${c.plan_terminado === 1 ? "terminado" : "terminados"}`;
 }
 
 // Everything one company needs, in parallel; a part that fails is reported as unavailable, never guessed.
@@ -147,10 +178,11 @@ export async function loadCompany(user: string, company: Company): Promise<Compa
   };
 }
 
-// The notices shown before «Ver todos»: the important ones (overdue or blocked actions, a closing date already
-// passed) always, whatever their number; the others fill up to `limit`. `all` is already in priority order.
-export const IMPORTANT = 1;
+// The notices that ask for action, shown before «Ver todos»: those needing immediate attention (overdue or
+// blocked actions, a closing date already passed) always, whatever their number; follow-up ones fill up to
+// `limit`. Informative states are never mixed in: they are listed apart. `all` is already in priority order.
 export function priorityNotices(all: Attention[], limit = 3) {
-  const important = all.filter((a) => a.order <= IMPORTANT);
-  return [...important, ...all.filter((a) => a.order > IMPORTANT).slice(0, Math.max(0, limit - important.length))];
+  const actionable = all.filter((a) => a.level !== "informativo");
+  const important = actionable.filter((a) => a.level === "inmediata");
+  return [...important, ...actionable.filter((a) => a.level === "seguimiento").slice(0, Math.max(0, limit - important.length))];
 }

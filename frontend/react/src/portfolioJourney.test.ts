@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { journeyOf, priorityNotices, stepCounts, type Attention, type CompanyData } from "./portfolioJourney";
+import { journeyOf, priorityNotices, stateCounts, stepCounts, stepDescription, type Attention, type CompanyData, type Level } from "./portfolioJourney";
 import type { ActionPlan, Campaign, InsightSummary } from "./consultancyApi";
 
 const campaign = (id: string, label: string, status: string): Campaign => ({ id, label, questionnaire_version: "pulse-v2", status });
@@ -17,12 +17,17 @@ test("una medición en curso convive con el plan de la evaluación anterior: Esc
   expect(j.evaluations.map((e) => [e.campaign.id, e.step, e.kind])).toEqual([["2026-12", "escucha", "medicion"], ["2026-11", "actua", "plan"]]);
   expect(j.evaluations[1].detail).toBe("Plan de acción en curso: 2 acciones abiertas, 1 vencida.");
   // The overdue action comes first, then the finding still to review; the next action follows the first.
-  expect(j.attention.map((a) => [a.title, a.href])).toEqual([
-    ["1 acción vencida", "/consultoria/e1/2026-11/planes"],
-    ["1 hallazgo por revisar", "/consultoria/e1/2026-11/revision"],
+  expect(j.attention.map((a) => [a.title, a.level, a.href])).toEqual([
+    ["1 acción vencida", "inmediata", "/consultoria/e1/2026-11/planes"],
+    ["1 hallazgo por revisar", "seguimiento", "/consultoria/e1/2026-11/revision"],
   ]);
   expect(j.next).toEqual({ label: "Revisar el plan de acción", href: "/consultoria/e1/2026-11/planes" });
   expect(stepCounts([j])).toEqual({ escucha: 1, comprende: 0, actua: 1 });
+  // Each number says which states it includes.
+  const states = stateCounts([j]);
+  expect(stepDescription("escucha", states)).toBe("Encuesta abierta, recogiendo respuestas");
+  expect(stepDescription("comprende", states)).toBe("Ninguna cerrada pendiente de plan");
+  expect(stepDescription("actua", states)).toBe("Con plan de acción en curso");
 });
 
 test("un plan de una medición anterior sigue visible cuando la última evaluación aún se está comprendiendo", () => {
@@ -35,7 +40,9 @@ test("un plan de una medición anterior sigue visible cuando la última evaluaci
   expect(j.evaluations.map((e) => [e.campaign.id, e.step])).toEqual([["2026-11", "comprende"], ["2026-06", "actua"]]);
   // No findings is said as such, never as «revisados».
   expect(j.evaluations[0].detail).toBe("Sin hallazgos todavía; resultados sin publicar en el portal.");
-  expect(j.attention.map((a) => a.title)).toEqual(["1 acción bloqueada", "Resultados sin publicar en el portal"]);
+  // Unpublished results are a state to know, not a problem: informative, after what asks for action.
+  expect(j.attention.map((a) => [a.title, a.level])).toEqual([["1 acción bloqueada", "inmediata"], ["Resultados sin publicar en el portal", "informativo"]]);
+  expect(j.next.label).toBe("Revisar el plan de acción");
 });
 
 test("lo que no se pudo cargar se declara, y una fecha de cierre superada pide cerrar la campaña", () => {
@@ -48,7 +55,7 @@ test("lo que no se pudo cargar se declara, y una fecha de cierre superada pide c
   }), "2026-12-11");
   expect(j.incomplete).toBe(true);
   expect(j.evaluations[1].detail).toBe("Hallazgos no disponibles.");
-  expect(j.attention.map((a) => a.title)).toEqual(["Fecha prevista de cierre superada"]);
+  expect(j.attention.map((a) => [a.title, a.level])).toEqual([["Fecha prevista de cierre superada", "inmediata"]]);
   expect(j.next).toEqual({ label: "Cerrar la campaña", href: "/consultoria/e1/campanas/2026-12" });
 });
 
@@ -57,12 +64,24 @@ test("sin campañas, la siguiente acción es preparar la primera; un borrador pi
   const draft = journeyOf(base({ campaigns: [campaign("2027-01", "Enero de 2027", "borrador")] }), "2026-12-11");
   expect(draft.evaluations.map((e) => [e.step, e.detail])).toEqual([["escucha", "En borrador: todavía no la ha recibido nadie."]]);
   expect(draft.next.label).toBe("Continuar preparando la campaña");
+  expect(draft.attention.map((a) => a.level)).toEqual(["seguimiento"]);
+  expect(stepDescription("escucha", stateCounts([draft]))).toBe("Encuesta en borrador, sin abrir");
 });
 
-test("los avisos importantes se muestran siempre; los demás completan hasta tres y el resto queda en «Ver todos»", () => {
-  const n = (order: number, title: string): Attention => ({ company: "E", title, note: "", href: "#", order });
-  const all = [n(0, "vencida"), n(1, "bloqueada"), n(1, "cierre superado"), n(1, "otra bloqueada"), n(2, "hallazgos"), n(3, "sin publicar")];
+test("los avisos de atención inmediata se muestran siempre; los de seguimiento completan hasta tres; los informativos nunca se mezclan", () => {
+  const n = (level: Level, title: string): Attention => ({ company: "E", title, note: "", href: "#", order: 0, level });
+  const all = [n("inmediata", "vencida"), n("inmediata", "bloqueada"), n("inmediata", "cierre superado"), n("inmediata", "otra bloqueada"), n("seguimiento", "hallazgos"), n("informativo", "sin publicar")];
   expect(priorityNotices(all).map((a) => a.title)).toEqual(["vencida", "bloqueada", "cierre superado", "otra bloqueada"]);
-  expect(priorityNotices(all.slice(4)).map((a) => a.title)).toEqual(["hallazgos", "sin publicar"]);
-  expect(priorityNotices([n(0, "vencida"), n(2, "a"), n(3, "b"), n(4, "c")]).map((a) => a.title)).toEqual(["vencida", "a", "b"]);
+  expect(priorityNotices(all.slice(4)).map((a) => a.title)).toEqual(["hallazgos"]);
+  expect(priorityNotices([n("inmediata", "vencida"), n("seguimiento", "a"), n("seguimiento", "b"), n("seguimiento", "c")]).map((a) => a.title)).toEqual(["vencida", "a", "b"]);
+});
+
+test("cada recuento describe solo los estados que incluye", () => {
+  const zero = { abierta: 0, borrador: 0, analisis: 0, plan_en_curso: 0, plan_terminado: 0 };
+  expect(stepDescription("escucha", zero)).toBe("Ninguna encuesta abierta ni en borrador");
+  expect(stepDescription("escucha", { ...zero, abierta: 1, borrador: 2 })).toBe("1 abierta, recogiendo respuestas · 2 en borrador");
+  expect(stepDescription("comprende", { ...zero, analisis: 2 })).toBe("Cerradas, en análisis; aún sin plan de acción");
+  expect(stepDescription("actua", zero)).toBe("Ninguna con plan de acción");
+  expect(stepDescription("actua", { ...zero, plan_terminado: 1 })).toBe("Con plan de acción terminado");
+  expect(stepDescription("actua", { ...zero, plan_en_curso: 2, plan_terminado: 1 })).toBe("Con plan de acción: 2 en curso · 1 terminado");
 });
