@@ -180,7 +180,7 @@ test("la consultora añade preguntas propias: se ven en la vista previa al escri
   await user.selectOptions(screen.getByLabelText("Tipo de la pregunta 2"), "abierta");
   // The preview walks the staff journey: the own questions appear after the official twelve.
   const preview = screen.getByRole("region", { name: "Cuestionario en vista previa" });
-  await user.selectOptions(within(preview).getByLabelText("Área ficticia"), within(preview).getAllByRole("option")[1].getAttribute("value") ?? "");
+  await user.selectOptions(within(preview).getByLabelText("Tu área"), within(preview).getAllByRole("option")[1].getAttribute("value") ?? "");
   await user.click(within(preview).getByRole("button", { name: /Comenzar cuestionario/ }));
   for (let block = 0; block < 3; block++) {
     for (const radio of within(preview).getAllByRole("radio", { name: "No lo sé" })) await user.click(radio);

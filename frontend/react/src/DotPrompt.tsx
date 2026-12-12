@@ -14,24 +14,28 @@ const poses = {
 export default function DotPrompt({
   pose,
   title,
+  dismissible = true,
   children,
 }: {
   // Without a pose the tip goes without an image: for screens where Dot already appears in a photo.
   pose?: keyof typeof poses;
   title: string;
+  dismissible?: boolean;
   children: ReactNode;
 }) {
   const [open, setOpen] = useState(true);
   if (!open) return null;
   return (
-    <aside className={pose ? "dot-prompt" : "dot-prompt dot-prompt-text"} aria-label="Sugerencia de Dot">
+    <aside className={pose ? "dot-prompt" : "dot-prompt dot-prompt-text"} aria-label={pose ? "Sugerencia de Dot" : "Sugerencia"}>
       {pose && <img src={poses[pose].src} alt={poses[pose].alt} width={112} height={112} />}
       <div>
         <p className="dot-title">{title}</p>
         {children}
-        <button type="button" className="text-button" onClick={() => setOpen(false)}>
-          Ocultar sugerencia
-        </button>
+        {dismissible && (
+          <button type="button" className="text-button" onClick={() => setOpen(false)}>
+            Ocultar sugerencia
+          </button>
+        )}
       </div>
     </aside>
   );

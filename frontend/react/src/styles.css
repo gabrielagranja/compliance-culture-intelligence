@@ -1130,6 +1130,11 @@ a.button-primary {
 #root > main[data-view="pulse"] section > progress { display: block; width: min(90%, 900px); }
 #root > main[data-view="pulse"] section > progress[hidden],
 #root > main[data-view="pulse"] section > .eyebrow[hidden] { display: none; }
+/* The anonymous link opens with the banner; the demo notice goes after the survey. */
+main.survey-link { padding-top: 0; }
+main.survey-link .pulse-welcome { padding-top: 0; }
+main.survey-link .pulse-welcome-frame { border-top: 0; border-radius: 0 0 var(--radius) var(--radius); }
+main.survey-link > .notice { margin: 1.5rem auto 0; max-width: 1180px; }
 /* Pulse welcome: Dot's banner on top, then the text and the start on a clean background. Sized by
    its own width (container queries), so the consultancy's narrow preview reads like a phone. */
 .pulse-welcome { container-type: inline-size; max-width: 1180px; margin: 0 auto; padding: clamp(12px, 2.5vw, 32px) clamp(12px, 3vw, 40px) 0; }
@@ -1154,15 +1159,19 @@ a.button-primary {
   display: block; width: 100%; height: clamp(170px, 26cqi, 300px);
   aspect-ratio: auto; object-fit: cover; object-position: 50% 30%;
 }
-.pulse-banner figcaption {
-  position: absolute; right: .5rem; bottom: .5rem; margin: 0; padding: .1rem .5rem;
-  background: rgba(255, 255, 255, .92); border-radius: 4px; color: var(--secondary); font-size: .7rem;
+/* Company identity (customisation area): logo slot and name, on the banner's corner. */
+.pulse-brand {
+  position: absolute; left: clamp(.75rem, 3cqi, 2rem); bottom: clamp(.75rem, 3cqi, 1.5rem);
+  display: flex; align-items: center; gap: .75rem; max-width: calc(100% - 1.5rem);
+  padding: .55rem 1rem .55rem .55rem; background: rgba(255, 255, 255, .96);
+  border-radius: var(--radius); box-shadow: 0 2px 10px rgba(16, 38, 77, .12);
 }
-/* Dot stands on the clear wall of the photo; its cream background blends with it. At least 96 px. */
-.pulse-banner-dot {
-  position: absolute; left: clamp(.75rem, 5cqi, 3.5rem); bottom: 12%;
-  width: auto; height: clamp(96px, 62%, 190px); mix-blend-mode: multiply;
+.pulse-brand-logo {
+  flex: none; display: grid; place-items: center; width: 3rem; height: 3rem;
+  border: 1.5px dashed var(--control); border-radius: 6px;
+  color: var(--secondary); font-size: .7rem; font-weight: 600; letter-spacing: .03em;
 }
+.pulse-brand strong { font-size: clamp(1rem, 2cqi, 1.25rem); color: var(--navy); line-height: 1.25; }
 .pulse-welcome-body {
   display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
   gap: clamp(1.5rem, 4cqi, 3.5rem); align-items: start;
@@ -1173,7 +1182,7 @@ a.button-primary {
 .pulse-welcome .dashboard-meta { margin: 0 0 1rem; font-size: 1rem; }
 .pulse-welcome-text, .pulse-welcome .pulse-campaign-welcome { font-size: 1.05rem; line-height: 1.65; max-width: 38rem; }
 .pulse-welcome .dot-prompt-text {
-  display: block; margin: 1.25rem 0 0; padding: .9rem 1rem; max-width: 38rem;
+  display: block; margin: 0 0 1.25rem; padding: .9rem 1rem; max-width: 38rem;
   background: var(--ivory); border: 0; border-left: 4px solid var(--green); border-radius: 0 var(--radius) var(--radius) 0;
 }
 .pulse-welcome .dot-prompt-text p { font-size: .95rem; line-height: 1.55; }
@@ -1188,18 +1197,16 @@ a.button-primary {
   border: 1px solid var(--control); border-radius: 6px; background: var(--white); color: var(--navy);
 }
 .pulse-welcome .pulse-welcome-start .button-primary {
-  width: 100%; justify-content: center; margin: 1rem 0 .6rem;
+  width: 100%; justify-content: center; margin: 1rem 0 0;
   background: var(--green-text); font-size: 1.15rem; padding: .9rem 1.2rem;
 }
-.pulse-welcome-start .fine-print { margin: 0; font-size: .85rem; }
 @container (max-width: 720px) {
   .pulse-welcome-body { grid-template-columns: minmax(0, 1fr); }
 }
 @container (max-width: 560px) {
   /* Narrow: the whole photo, so the group keeps its place beside Dot. */
   .pulse-banner .editorial-photo img { height: auto; aspect-ratio: 1672 / 941; }
-  .pulse-banner figcaption { position: static; padding: .3rem .75rem 0; background: none; }
-  .pulse-banner-dot { left: .5rem; bottom: calc(1.6rem + 6%); height: 96px; }
+  .pulse-brand-logo { width: 2.5rem; height: 2.5rem; }
   .pulse-welcome-frame { border-width: 1px 0; border-radius: 0; }
   .pulse-preview-notice { margin: 0 0 .75rem; }
   .pulse-welcome-body { padding: 1.25rem 1rem 1.5rem; gap: 1.25rem; }

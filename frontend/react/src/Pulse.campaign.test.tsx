@@ -77,7 +77,7 @@ test("the public Pulse is a practice: with a campaign open it asks nothing, send
   expect(screen.getByText(/usa el enlace o el código QR de tu campaña/)).toBeTruthy();
   expect(screen.getByText("Práctica sin envío")).toBeTruthy();
   expect(screen.queryByText(/Campaña abierta/)).toBeNull();
-  const area = screen.getByLabelText("Área ficticia") as HTMLSelectElement;
+  const area = screen.getByLabelText("Tu área") as HTMLSelectElement;
   await user.selectOptions(area, area.options[1].value);
   await answerAll(user);
   await user.click(screen.getByText("Finalizar la prueba"));
@@ -93,7 +93,7 @@ test("showing the practice again never starts looking for a campaign", async () 
   rerender(<Pulse visible={false} />);
   rerender(<Pulse visible />);
   await new Promise((resolve) => setTimeout(resolve, 50));
-  expect(screen.getByLabelText("Área ficticia")).toBeTruthy();
+  expect(screen.getByLabelText("Tu área")).toBeTruthy();
   expect(screen.queryByText(/Campaña abierta/)).toBeNull();
   expect(requests).toHaveLength(0);
 });

@@ -40,7 +40,7 @@ test("el enlace de salto lleva el foco al contenido principal", async () => {
 test("al volver a un bloque del Pulse se conservan las respuestas", async () => {
   const user = userEvent.setup();
   render(<Pulse />);
-  await user.selectOptions(screen.getByLabelText("Área ficticia"), "operaciones");
+  await user.selectOptions(screen.getByLabelText("Tu área"), "operaciones");
   await user.click(screen.getByRole("button", { name: /Comenzar cuestionario/ }));
   const first = screen.getAllByRole("radio", { name: "No lo sé" });
   for (const radio of first) await user.click(radio);
@@ -50,5 +50,5 @@ test("al volver a un bloque del Pulse se conservan las respuestas", async () => 
   expect(screen.getByText("Bloque 1 de 3")).toBeTruthy();
   expect(screen.getAllByRole("radio", { name: "No lo sé" }).every((r) => (r as HTMLInputElement).checked)).toBe(true);
   await user.click(screen.getByRole("button", { name: "Volver" }));
-  expect((screen.getByLabelText("Área ficticia") as HTMLSelectElement).value).toBe("operaciones");
+  expect((screen.getByLabelText("Tu área") as HTMLSelectElement).value).toBe("operaciones");
 });

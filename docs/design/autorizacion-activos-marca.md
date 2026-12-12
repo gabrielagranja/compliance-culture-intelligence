@@ -44,4 +44,6 @@
 
 **Procedencia de las fotografías.** Son imágenes fotorrealistas generadas con ChatGPT para el MVP. Muestran escenas ficticias: no son empleados ni instalaciones reales, y no contienen logotipo, Dot, texto ni componentes de interfaz. **No tienen licencia de stock** y no se presentan como fotografía real; el pie de cada imagen dice «Imagen generada para el piloto · escena ficticia». Ubicación según el README de los activos: `cartera.webp` en la bienvenida de consultoría, `analisis.webp` como banda de resultados y del portal, y `pulse.webp` en el inicio del Pulse. Ese README y las imágenes llegaron adjuntos en la sesión del 7-12-2026; la carpeta `blueprint/human-culture-assets/` no estaba en el disco, y `blueprint/` sigue excluida de Git. Las huellas SHA-256 completas están en `frontend/assets/manifest.json`.
 
+**Nota del 12-12-2026 (Gabriela):** el banner superior de la bienvenida del Pulse usa `photos/pulse.webp` sin pie de foto y, por ahora, sin Dot. El resto de las fotografías conserva su pie.
+
 **Pendiente:** autorización para cualquier uso fuera del piloto (presentación pública, repositorio público), y el arte final del logotipo y de Dot.

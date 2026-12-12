@@ -11,7 +11,7 @@ test("corregir respuestas elimina errores y finalizar borra el borrador", async 
   await user.click(screen.getByRole("button", { name: /Comenzar cuestionario/ }));
   expect(screen.getByRole("alert")).toBeTruthy();
   await user.selectOptions(
-    screen.getByLabelText("Área ficticia"),
+    screen.getByLabelText("Tu área"),
     "operaciones",
   );
   expect(screen.queryByRole("alert")).toBeNull();
@@ -32,7 +32,7 @@ test("corregir respuestas elimina errores y finalizar borra el borrador", async 
   expect(screen.queryByText(/se ha enviado de forma anónima/)).toBeNull();
   await user.click(screen.getByText("Volver a probar"));
   expect(
-    (screen.getByLabelText("Área ficticia") as HTMLSelectElement).value,
+    (screen.getByLabelText("Tu área") as HTMLSelectElement).value,
   ).toBe("");
 }, 15_000); // It answers the whole questionnaire key by key: several seconds when the suite runs in parallel.
 
@@ -40,7 +40,7 @@ import shared from "../../../shared/pulse/questionnaire-v2.json";
 test("muestra las preguntas y opciones de la definición compartida v2", async () => {
   const user = userEvent.setup();
   render(<Pulse />);
-  await user.selectOptions(screen.getByLabelText("Área ficticia"), "comercial");
+  await user.selectOptions(screen.getByLabelText("Tu área"), "comercial");
   await user.click(screen.getByRole("button", { name: /Comenzar cuestionario/ }));
   const legends = [...document.querySelectorAll("legend")].map((l) => l.textContent);
   expect(legends).toEqual(shared.questions.slice(0, 4).map((q) => q.text));

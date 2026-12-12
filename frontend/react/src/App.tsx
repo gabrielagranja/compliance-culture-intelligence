@@ -5,7 +5,6 @@ import PublicIndicators from "./PublicIndicators";
 import Results from "./Results";
 import Consultancy from "./Consultancy";
 import EditorialPhoto from "./EditorialPhoto";
-import dotAcompana from "../../assets/dot/dot-acompana.png";
 import { Router } from "wouter";
 import { useHashLocation } from "wouter/use-hash-location";
 import { useEffect, useRef, useState, type FormEvent } from "react";
@@ -81,11 +80,12 @@ function SurveyLink({ code }: { code: string }) {
         <p>Pulse</p>
       </header>
       <main id="content" tabIndex={-1} data-view="encuesta" className="survey-link">
-        <p className="notice">Demostración · Utiliza únicamente datos ficticios.</p>
         <h1 className="workspace-sr-only">Encuesta Pulse</h1>
         <section aria-label="Encuesta">
           <Pulse link={code} />
         </section>
+        {/* After the survey, so that the banner opens the page. */}
+        <p className="notice">Demostración · Utiliza únicamente datos ficticios.</p>
       </main>
     </>
   );
@@ -239,7 +239,9 @@ export function Pulse({
   // The company's own questions, after the official twelve: scale ones are required like those.
   const own = custom?.custom_questions ?? [];
   const missingOwn = own.filter((q) => q.kind === "escala" && !valid(ownAnswers[q.id]));
-  const companyName = live ? live.data.company.name : preview ? preview.company : "tu empresa";
+  // The staff sees the company as the workspace names it, without the demo's "(ficticia)".
+  const liveCompany = live ? live.data.company.name.replace(/ \(ficticia.*\)$/, "") : "";
+  const companyName = live ? liveCompany : preview ? preview.company : "tu empresa";
   const heading = useRef<HTMLHeadingElement>(null),
     error = useRef<HTMLDivElement>(null);
   const questions = questionnaire.questions.slice((step - 1) * 4, step * 4);
@@ -247,7 +249,7 @@ export function Pulse({
   const invalidArea = !areaOptions.some((a) => a.id === area);
   const errorText = attempted
     ? step === 0 && invalidArea
-      ? "Selecciona un área ficticia."
+      ? "Selecciona tu área."
       : step >= 1 && step <= 3 && missing.length
         ? `Faltan ${missing.length} respuestas. Selecciona una opción o «No lo sé».`
         : step === 4 && missingOwn.length
@@ -355,16 +357,15 @@ export function Pulse({
               </div>
             )}
             <div className="pulse-welcome-frame">
-            {/* Banner from the assets approved for the Pulse start (7-12-2026): the office photo and Dot. */}
+            {/* Top banner: the photo approved for the Pulse start, without Dot for now (Gabriela, 12-12-2026). */}
             <div className="pulse-banner">
-              <EditorialPhoto slot="pulse" />
-              <img
-                className="pulse-banner-dot"
-                src={dotAcompana}
-                alt="Dot, el personaje de Ethical Strategists, acompañando con una lista"
-                width={275}
-                height={230}
-              />
+              <EditorialPhoto slot="pulse" caption={false} />
+              {/* Customisation area requested by the client: the company's logo and name. The logo slot is
+                  a placeholder until logos can be uploaded. */}
+              <div className="pulse-brand">
+                <span className="pulse-brand-logo" aria-hidden="true">Logo</span>
+                <strong>{live ? liveCompany : preview ? preview.company : "Empresa de demostración"}</strong>
+              </div>
             </div>
             <div className="pulse-welcome-body">
             <div className="pulse-welcome-intro">
@@ -372,10 +373,14 @@ export function Pulse({
             <p className="landing-lead">
               {questionnaire.questions.length} preguntas para conocer cómo vivimos la cultura de cumplimiento.
             </p>
-            <p className="dashboard-meta">
-              <strong>{live ? live.data.company.name : preview ? preview.company : "Empresa de demostración"}</strong>
-              <span>{live ? `Campaña de ${live.data.campaign.label.toLowerCase()}` : preview ? `Campaña de ${preview.campaign.toLowerCase()}` : "Práctica sin envío"}</span>
-            </p>
+            {/* At the top, before starting: a short tip in text, always visible. */}
+            <DotPrompt title="Antes de empezar" dismissible={false}>
+              <p>
+                Piensa en situaciones reales de tu día a día: tu experiencia es lo que cuenta. Si alguna pregunta
+                no encaja con tu trabajo, puedes elegir «{questionnaire.dontKnowLabel}».
+              </p>
+            </DotPrompt>
+            {!live && !preview && <p className="dashboard-meta"><span>Práctica sin envío</span></p>}
             {(live?.data.welcome || preview?.welcome) && (
               <p className="pulse-campaign-welcome">{live?.data.welcome || preview?.welcome}</p>
             )}
@@ -383,19 +388,11 @@ export function Pulse({
             {(live?.data.closes_on || preview?.closes_on) && (
               <p className="fine-print">Puedes responder hasta el {closingDate((live?.data.closes_on || preview?.closes_on)!)}.</p>
             )}
-            {/* Dot already appears in the banner: the tip goes without a second image of Dot. */}
-            <DotPrompt title="Antes de responder">
-              <p>
-                Piensa en situaciones concretas de tu día a día, no en lo que
-                debería pasar. Si una pregunta no se aplica a tu trabajo, «
-                {questionnaire.dontKnowLabel}» también es una respuesta válida.
-              </p>
-            </DotPrompt>
             </div>
             <div className="pulse-welcome-start">
             {preview ? null : live ? (
               <p className="notice" role="note">
-                Campaña abierta: {live.data.campaign.label} · {live.data.company.name}. {live.data.notice}
+                Campaña abierta: {live.data.campaign.label} · {liveCompany}. {live.data.notice}
               </p>
             ) : (
               <p className="notice" role="note">
@@ -404,7 +401,7 @@ export function Pulse({
                 introduzcas nombres ni información real.
               </p>
             )}
-            <label htmlFor={`${ids}area`}>{live ? "Tu área" : "Área ficticia"}</label>
+            <label htmlFor={`${ids}area`}>Tu área</label>
             <select
               id={`${ids}area`}
               value={area}
@@ -419,7 +416,6 @@ export function Pulse({
               ))}
             </select>
             <button type="submit" className="button-primary" disabled={sending}>Comenzar cuestionario <span aria-hidden="true">→</span></button>
-            <p className="fine-print">Participación voluntaria · Respuestas anónimas y agregadas</p>
             </div>
             </div>
             </div>
