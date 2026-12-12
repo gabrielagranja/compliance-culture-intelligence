@@ -824,7 +824,7 @@ button.ws-plot-label[aria-pressed="true"] { color: #24420f; font-weight: 800; bo
 
 /* Room on the right for the compact Copilot launcher (fixed, bottom right), so it never covers the right-aligned
    actions of the start screen; on phones the launcher is hidden. */
-@media (min-width: 641px) { .workspace-content:has(> .consultant-home) { padding-right: max(4.25rem, clamp(1.25rem, 3vw, 3rem)); } }
+@media (min-width: 641px) { .workspace-content:has(> .consultant-home), .workspace-content:has(.ws-overview) { padding-right: max(4.25rem, clamp(1.25rem, 3vw, 3rem)); } }
 /* Phones: the three steps stack, circle beside its count, and the notices stack too. */
 @media (max-width: 640px) {
   .ch-steps { grid-template-columns: 1fr; gap: 1rem; padding: 1.1rem 1.1rem 1.2rem; }
@@ -837,6 +837,17 @@ button.ws-plot-label[aria-pressed="true"] { color: #24420f; font-weight: 800; bo
   .ch-company { padding: 1.1rem; }
 }
 
-/* Sidebar chooser (/consultoria/elegir): the existing action list, with room under its hint. */
-.ws-actions > .ws-note { margin: .25rem 0 .9rem; }
-.ws-chooser-change { margin: 1rem 0 0; }
+/* Section overviews (/consultoria/cartera/<section>): the existing table; the company filter under the intro,
+   and what needs acting on now marked as on the start screen (the state also says it in words). */
+.ws-overview-filter { align-items: center; margin: .25rem 0 1rem; }
+.ws-overview td:nth-last-child(2) { color: var(--secondary); }
+.ws-overview td:last-child { white-space: nowrap; }
+.ws-overview tr[data-tone="alerta"] .ws-status { background: var(--danger-bg); color: var(--danger-text); }
+/* Phones: each row stacks (company and evaluation, state, detail, action) so the action is never off screen. */
+@media (max-width: 640px) {
+  .ws-overview, .ws-overview tbody { display: block; }
+  .ws-overview thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .ws-overview tr { display: flex; flex-wrap: wrap; align-items: baseline; gap: .35rem .6rem; padding: .85rem 0; border-bottom: 1px solid #e6e8e1; }
+  .workspace-card .ws-overview th, .workspace-card .ws-overview td { display: block; padding: 0; border: 0; font-size: .9rem; }
+  .ws-overview td:nth-last-child(2), .ws-overview td:last-child { flex-basis: 100%; white-space: normal; }
+}

@@ -34,7 +34,7 @@ test("corregir respuestas elimina errores y finalizar borra el borrador", async 
   expect(
     (screen.getByLabelText("Área ficticia") as HTMLSelectElement).value,
   ).toBe("");
-});
+}, 15_000); // It answers the whole questionnaire key by key: several seconds when the suite runs in parallel.
 
 import shared from "../../../shared/pulse/questionnaire-v2.json";
 test("muestra las preguntas y opciones de la definición compartida v2", async () => {

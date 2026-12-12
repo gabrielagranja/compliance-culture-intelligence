@@ -2,7 +2,7 @@ import { Link, useLocation } from "wouter";
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import type { Campaign, Company, DemoUser } from "./consultancyApi";
 import { NO_PASSWORD_NOTICE, profileName } from "./profileName";
-import { inChooser, sectionHref, type SectionId } from "./sections";
+import { inOverview, sectionHref, type SectionId } from "./sections";
 import logo from "../../assets/logos/wordmark-positive.png";
 import CopilotPanel from "./CopilotPanel";
 import dot from "../../assets/dot/dot-acompana.png";
@@ -197,8 +197,8 @@ export default function WorkspaceShell({ users, user, companies = [], company, c
     return () => window.removeEventListener("scroll", update);
   }, [path]);
   // Analysis, findings, plans and reports are dense: there the chip stays compact so it never covers links or fields.
-  // The start screen is a work area too: the launcher starts compact so it covers none of its controls.
-  const workArea = /\/\d{4}-\d{2}(?:\/|$)|\/evolucion$|^\/consultoria\/inicio$/.test(path);
+  // The start screen and the section overviews are work areas too: the launcher starts compact so it covers none of their controls.
+  const workArea = /\/\d{4}-\d{2}(?:\/|$)|\/evolucion$|^\/consultoria\/inicio$|^\/consultoria\/cartera\//.test(path);
   const content = useRef<HTMLDivElement>(null);
   const phone = usePhone();
   const [menuOpen, setMenuOpen] = useState(false);
@@ -216,16 +216,16 @@ export default function WorkspaceShell({ users, user, companies = [], company, c
   const companyBase = company ? `/consultoria/${company.id}` : "/consultoria";
   const scoped = (suffix: string) => (company ? `${companyBase}${suffix}` : "/consultoria");
   // The consultancy's sections keep the company and the evaluation the route already gives (the company is also
-  // implicit for a portfolio of one); what is missing is asked for in the chooser, never picked silently.
+  // implicit for a portfolio of one); without them, each opens its overview of the portfolio (or of that company).
   const segments = path.split("/");
   const routeCampaign = company && campaign && segments[2] === company.id && segments[3] === campaign.id ? campaign.id : undefined;
   const section = (id: SectionId, label: string, icon: string, match: RegExp) => ({
-    icon, label, href: sectionHref(id, company?.id, routeCampaign), match: { test: (p: string) => match.test(p) || inChooser(p, id) },
+    icon, label, href: sectionHref(id, company?.id, routeCampaign), match: { test: (p: string) => match.test(p) || inOverview(p, id) },
   });
   const consultant = user?.role === "consultor";
   const items = consultant ? [
     { icon: "inicio", label: "Inicio", href: "/consultoria/inicio", match: /^\/consultoria\/inicio$/ },
-    { icon: "empresas", label: "Empresas", href: "/consultoria", match: /^\/consultoria(?:\/(?!inicio$|equipo$|configuracion$|elegir$)[^/]+)?$/ },
+    { icon: "empresas", label: "Empresas", href: "/consultoria", match: /^\/consultoria(?:\/(?!inicio$|equipo$|configuracion$|cartera$)[^/]+)?$/ },
     section("campanas", "Encuestas", "campanas", /\/campanas$/),
     section("analisis", "Análisis", "analisis", /\/analisis(?:\/|$)|\/evolucion$|\/\d{4}-\d{2}$/),
     section("hallazgos", "Hallazgos", "hallazgos", /\/revision$/),
