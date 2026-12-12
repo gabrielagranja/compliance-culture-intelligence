@@ -657,8 +657,9 @@ test("en un teléfono la navegación se pliega en «Menú» con las mismas opcio
   expect(toggle.getAttribute("aria-expanded")).toBe("false");
 });
 
-// The sidebar never picks a company or an evaluation silently: what the route does not give is asked for.
-test("desde Inicio, Hallazgos pide la evaluación y lleva después a Hallazgos; la empresa única se conserva", async () => {
+// Without the evaluation they work on, the sidebar sections open their overview of the portfolio, never a
+// company or evaluation picked silently; each row names its company and evaluation and leads to its page.
+test("desde Inicio, Hallazgos abre la visión de la cartera; la empresa única se conserva", async () => {
   location.hash = "#/consultoria/inicio";
   const user = userEvent.setup();
   render(<App />);
@@ -666,14 +667,15 @@ test("desde Inicio, Hallazgos pide la evaluación y lleva después a Hallazgos; 
   const nav = await screen.findByRole("navigation", { name: "Navegación de consultoría" });
   // A portfolio of one: the company is the context, so company sections open directly.
   expect(within(nav).getByRole("link", { name: "Encuestas" }).getAttribute("href")).toBe("#/consultoria/empresa-fixture/campanas");
-  expect(within(nav).getByRole("link", { name: "Hallazgos" }).getAttribute("href")).toBe("#/consultoria/elegir/hallazgos/empresa-fixture");
+  expect(within(nav).getByRole("link", { name: "Hallazgos" }).getAttribute("href")).toBe("#/consultoria/cartera/hallazgos/empresa-fixture");
   await user.click(within(nav).getByRole("link", { name: "Hallazgos" }));
-  const choice = await screen.findByRole("navigation", { name: "Elige la evaluación de Empresa de prueba" });
+  expect(await screen.findByRole("heading", { level: 3, name: "Hallazgos de Empresa de prueba" })).toBeTruthy();
   expect(within(nav).getByRole("link", { name: "Hallazgos" }).getAttribute("aria-current")).toBe("page");
-  expect(within(choice).queryByRole("link", { name: "Cambiar de empresa" })).toBeNull();
-  const latest = within(choice).getByRole("link", { name: /Evaluación de enero de 2026/ });
-  expect(latest.textContent).toContain("la más reciente");
-  expect(latest.getAttribute("href")).toBe("#/consultoria/empresa-fixture/2026-01/revision");
+  expect(screen.queryByRole("combobox", { name: "Empresa" })).toBeNull(); // nothing to change in a portfolio of one
+  const open = await screen.findByRole("link", { name: /Revisar los hallazgos · Empresa de prueba, enero de 2026/ }, { timeout: 4000 });
+  expect(open.getAttribute("href")).toBe("#/consultoria/empresa-fixture/2026-01/revision");
+  // The findings could not be loaded (the fixture serves none): said so, nothing assumed.
+  expect(within(open.closest("tr")!).getByText("No disponible")).toBeTruthy();
 });
 
 test("con una evaluación en la ruta, el menú la conserva", async () => {
@@ -684,39 +686,68 @@ test("con una evaluación en la ruta, el menú la conserva", async () => {
   const nav = await screen.findByRole("navigation", { name: "Navegación de consultoría" });
   expect(within(nav).getByRole("link", { name: "Planes de acción" }).getAttribute("href")).toBe("#/consultoria/empresa-fixture/2026-01/planes");
   expect(within(nav).getByRole("link", { name: "Informes" }).getAttribute("href")).toBe("#/consultoria/empresa-fixture/2026-01/informes");
+  // And the page leads back to its section across the portfolio.
+  expect(screen.getByRole("link", { name: "Análisis: toda la cartera" }).getAttribute("href")).toBe("#/consultoria/cartera/analisis");
 });
 
-test("sin empresa elegida se pide la empresa; sin evaluaciones cerradas o sin empresas se dice claramente", async () => {
+test("la visión de la cartera lista todas sus empresas, se filtra por una y no carga ninguna ajena", async () => {
   const saved = { ...routes };
   routes["/api/v1/companies"] = (u) => [200, u === "consultora" ? [{ id: "empresa-fixture", name: "Empresa de prueba", origin: "pulse_simulated" }, { id: "empresa-b", name: "Empresa B (ficticia)", origin: "pulse_simulated" }] : []];
   routes["/api/v1/companies/empresa-b/campaigns"] = (u) => (u === "consultora" ? [200, [{ id: "2027-01", label: "Enero de 2027", questionnaire_version: "pulse-v2", status: "abierta" }]] : [404, {}]);
   try {
-    location.hash = "#/consultoria/elegir/informes";
+    location.hash = "#/consultoria/inicio";
     const user = userEvent.setup();
     render(<App />);
     await signIn(user, "consultora");
-    const companies = await screen.findByRole("navigation", { name: "Elige la empresa" });
-    expect(within(companies).getAllByRole("link").map((a) => a.querySelector("strong")?.textContent)).toEqual(["Empresa de prueba", "Empresa B"]);
-    await user.click(within(companies).getByRole("link", { name: /Empresa B/ }));
-    expect(location.hash).toBe("#/consultoria/elegir/informes/empresa-b");
-    expect(await screen.findByRole("heading", { level: 3, name: "Empresa B todavía no tiene evaluaciones cerradas" })).toBeTruthy();
-    expect(screen.getByRole("link", { name: /Ver las campañas de Empresa B/ }).getAttribute("href")).toBe("#/consultoria/empresa-b/campanas");
-    await user.click(screen.getByRole("link", { name: "Cambiar de empresa" }));
-    expect(await screen.findByRole("navigation", { name: "Elige la empresa" })).toBeTruthy();
-    // Company sections go straight to the section once the company is chosen.
-    cleanup();
-    location.hash = "#/consultoria/elegir/portal";
-    render(<App />);
-    await user.click(within(await screen.findByRole("navigation", { name: "Elige la empresa" })).getByRole("link", { name: /Empresa de prueba/ }));
-    expect(location.hash).toBe("#/consultoria/empresa-fixture/portal");
+    const nav = await screen.findByRole("navigation", { name: "Navegación de consultoría" });
+    expect(within(nav).getByRole("link", { name: "Informes" }).getAttribute("href")).toBe("#/consultoria/cartera/informes");
+    await user.click(within(nav).getByRole("link", { name: "Informes" }));
+    expect(await screen.findByRole("heading", { level: 3, name: "Informes de tu cartera" })).toBeTruthy();
+    const table = await screen.findByRole("table", { name: "Informes de tu cartera" }, { timeout: 4000 });
+    expect(within(table).getAllByRole("rowheader").map((h) => h.textContent)).toEqual(["Empresa de prueba", "Empresa B"]);
+    expect(within(table).getByRole("link", { name: /Ver informes y publicación · Empresa de prueba, enero de 2026/ }).getAttribute("href")).toBe("#/consultoria/empresa-fixture/2026-01/informes");
+    // A company without closed evaluations: a clear state and the next action available.
+    expect(within(table).getByText("Sin evaluaciones cerradas")).toBeTruthy();
+    expect(within(table).getByText("La encuesta de enero de 2027 está abierta; se analiza al cerrarla.")).toBeTruthy();
+    expect(within(table).getByRole("link", { name: /Ver las encuestas de Empresa B/ }).getAttribute("href")).toBe("#/consultoria/empresa-b/campanas");
+    // Filtered by one company, which the sidebar then keeps; and back to every company.
+    await user.selectOptions(screen.getByRole("combobox", { name: "Empresa" }), "empresa-b");
+    expect(location.hash).toBe("#/consultoria/cartera/informes/empresa-b");
+    expect(await screen.findByRole("heading", { level: 3, name: "Informes de Empresa B" })).toBeTruthy();
+    await waitFor(() => expect(within(nav).getByRole("link", { name: "Encuestas" }).getAttribute("href")).toBe("#/consultoria/empresa-b/campanas"));
+    expect(within(nav).getByRole("link", { name: "Hallazgos" }).getAttribute("href")).toBe("#/consultoria/cartera/hallazgos/empresa-b");
+    await user.click(screen.getByRole("link", { name: "Ver todas las empresas" }));
+    expect(location.hash).toBe("#/consultoria/cartera/informes");
+    // Portal: one row per company, each opening that company's portal.
+    await user.click(within(nav).getByRole("link", { name: "Portal del cliente" }));
+    expect(await screen.findByRole("link", { name: /Ver el portal de Empresa B/ }, { timeout: 4000 })).toBeTruthy();
+    expect(screen.getByRole("link", { name: /Ver el portal de Empresa de prueba/ }).getAttribute("href")).toBe("#/consultoria/empresa-fixture/portal");
+    // A company outside the portfolio is never loaded: the overview says so and lists the portfolio.
+    calls.length = 0;
+    location.hash = "#/consultoria/cartera/analisis/empresa-ajena";
+    expect(await screen.findByText("Esa empresa no está en tu cartera: se muestran todas las de tu cartera.")).toBeTruthy();
+    await screen.findByRole("table", { name: "Análisis de tu cartera" }, { timeout: 4000 });
+    expect(calls.some((c) => c.url.includes("empresa-ajena"))).toBe(false);
     // An empty portfolio.
     cleanup();
     routes["/api/v1/companies"] = () => [200, []];
-    location.hash = "#/consultoria/elegir/analisis";
+    location.hash = "#/consultoria/cartera/planes";
     render(<App />);
-    expect(await screen.findByText("No tienes empresas en tu cartera, así que no hay nada que abrir en Análisis.")).toBeTruthy();
+    expect(await screen.findByRole("heading", { level: 3, name: "Tu cartera no tiene empresas" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: /Volver al inicio/ }).getAttribute("href")).toBe("#/consultoria/inicio");
   } finally {
     Object.assign(routes, saved);
     delete routes["/api/v1/companies/empresa-b/campaigns"];
   }
+});
+
+test("un perfil de empresa cliente no abre la visión de la cartera ni ve otras empresas", async () => {
+  location.hash = "#/consultoria/cartera/portal";
+  const user = userEvent.setup();
+  render(<App />);
+  await signIn(user, "corporativo-otra");
+  await waitFor(() => expect(calls.some((c) => c.url === "/api/v1/companies" && c.user === "corporativo-otra")).toBe(true));
+  await waitFor(() => expect(location.hash.startsWith("#/consultoria/cartera")).toBe(false));
+  expect(screen.queryByRole("heading", { level: 3, name: /de tu cartera/ })).toBeNull();
+  expect(calls.filter((c) => c.user === "corporativo-otra").every((c) => !c.url.includes("empresa-fixture"))).toBe(true);
 });

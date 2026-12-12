@@ -2,6 +2,7 @@ import { Link, useLocation } from "wouter";
 import { api } from "./consultancyApi";
 import { firstName } from "./WorkspaceShell";
 import { isCampaignId, useWorkspace } from "./workspaceContext";
+import { overviewHref, SECTIONS, sectionOf } from "./sections";
 
 export type AnalysisTab = "resumen" | "bloques" | "preguntas" | "areas" | "evolucion";
 
@@ -32,6 +33,8 @@ export default function AnalysisHeader({ title, tab, context = "campaign" }: { t
     const rest = segments.slice(3);
     navigate(isCampaignId(rest[0]) ? `/consultoria/${company.id}/${[id, ...rest.slice(1)].join("/")}` : `/consultoria/${company.id}/${id}`);
   };
+  // A consultant on one company's page of a section can go back to that section across the whole portfolio.
+  const section = user?.role === "consultor" ? sectionOf(path) : undefined;
   const base = company && campaign ? `/consultoria/${company.id}/${campaign.id}` : undefined;
   const tabs: { key: AnalysisTab; label: string; href?: string }[] = [
     { key: "resumen", label: "Resumen", href: base },
@@ -47,6 +50,7 @@ export default function AnalysisHeader({ title, tab, context = "campaign" }: { t
         <button type="button" className="ws-back" onClick={() => history.back()}>← Regresar</button>
         <span aria-hidden="true"> · </span>
         <Link href="/consultoria/inicio">Espacio de trabajo / {user ? firstName(user) : "demostración"}</Link>
+        {section && <><span aria-hidden="true"> · </span><Link href={overviewHref(section)}>{SECTIONS[section].label}: toda la cartera</Link></>}
       </p>
       {context !== "none" && <div className="ws-context" role="group" aria-label={context === "company" ? "Empresa" : "Contexto del análisis"}>
         {companies.length > 0 && company && (

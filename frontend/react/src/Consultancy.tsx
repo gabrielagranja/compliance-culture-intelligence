@@ -10,7 +10,8 @@ import Login from "./Login";
 import AnalysisHeader from "./AnalysisHeader";
 import { WorkspaceContext, useWorkspace } from "./workspaceContext";
 import AnalysisWorkspace from "./AnalysisWorkspace";
-import { CHOOSER, isSection, SECTIONS, sectionHref } from "./sections";
+import { isSection, OVERVIEW, overviewHref, routeCompany, SECTIONS, type SectionId } from "./sections";
+import { ITEM_COLUMN, loadSection, sectionRows, unavailableRow, type Row } from "./portfolioSections";
 import { NO_PASSWORD_NOTICE, profileAbilities, profileName } from "./profileName";
 import { companyName, evaluationTitle, journeyOf, LEVELS, loadCompany, priorityNotices, stateCounts, stepCounts, stepDescription, STEPS, type Attention, type CompanyJourney, type Evaluation } from "./portfolioJourney";
 // Recharts is only downloaded when the comparison is opened.
@@ -429,53 +430,75 @@ function evaluationItem(e: Evaluation) {
   </li>;
 }
 
-// A sidebar section that needs a company or an evaluation the route does not give (from Inicio, for example):
-// choose it here and go on to the section asked for. Only the companies and campaigns the API serves to this
-// profile are offered; with none, it says so.
-function SectionChooser({ user }: { user: DemoUser }) {
-  const { section = "", company: companyId } = useParams<{ section: string; company?: string }>();
-  const companies = useLoad(() => api.companies(user.id), [user.id]);
-  if (!isSection(section)) return <Redirect to="/consultoria/inicio" replace />;
-  const s = SECTIONS[section];
+// What each section's portfolio overview lists, in one line under its title.
+const OVERVIEW_INTRO: Record<SectionId, string> = {
+  campanas: "Las encuestas de cada empresa: en preparación, abiertas y cerradas.",
+  analisis: "Las evaluaciones cerradas de cada empresa, listas para analizar.",
+  hallazgos: "Los hallazgos de cada evaluación y los que quedan por revisar.",
+  planes: "El plan de acción de cada evaluación y cómo avanza.",
+  informes: "El informe de cada evaluación y si sus resultados se ven en el portal.",
+  portal: "Lo que cada empresa ve en su portal. Elige el portal que quieres consultar.",
+  copilot: "El Copilot de cada empresa responde sobre lo que se le ha publicado.",
+};
+
+// A sidebar section opened without the company or evaluation it works on (from Inicio, for example): the work of
+// every company in the portfolio, or of the one already chosen, each row naming its company and evaluation and
+// leading to its own page. Only the companies the API serves to this profile are listed or loaded.
+function SectionOverview({ user }: { user: DemoUser }) {
+  const { section = "", company } = useParams<{ section: string; company?: string }>();
+  const companies = useLoad(user.role === "consultor" ? () => api.companies(user.id) : null, [user.id]);
+  // The portfolio is the consultancy's: a client profile goes back to its own start (its portal).
+  if (!isSection(section) || user.role !== "consultor") return <Redirect to="/consultoria/inicio" replace />;
   return <div className="ws-page">
-    <AnalysisHeader title={s.label} context="none" />
-    <Status load={companies}>{(list: Company[]) => {
-      const company = companyId ? list.find((c) => c.id === companyId) : undefined;
-      if (!list.length) return <section className="workspace-card"><p role="status">No tienes empresas en tu cartera, así que no hay nada que abrir en {s.label}.</p></section>;
-      // A portfolio of one: that company is the context, as everywhere else in the workspace.
-      if (!company && list.length === 1) return <Redirect to={sectionHref(section, list[0].id)} replace />;
-      if (company && s.needs === "empresa") return <Redirect to={s.to(company.id)} replace />;
-      if (!company) return <nav className="workspace-card ws-actions" aria-labelledby="chooser-title">
-        <h3 id="chooser-title">Elige la empresa</h3>
-        <p className="ws-note">{companyId ? "Esa empresa no está en tu cartera. " : ""}Para abrir {s.label}, elige primero la empresa.</p>
-        <ul>{list.map((c) => <li key={c.id}><Link href={sectionHref(section, c.id)}><strong>{c.name.replace(/ \(ficticia.*\)$/, "")}</strong><span>{s.needs === "evaluacion" ? "Después eliges la evaluación" : `Abrir ${s.label}`}</span></Link></li>)}</ul>
-      </nav>;
-      return <EvaluationChoice user={user} company={company} section={section} several={list.length > 1} />;
-    }}</Status>
+    <AnalysisHeader title={SECTIONS[section].label} context="none" />
+    <Status load={companies}>{(list: Company[]) => <OverviewBody user={user} section={section} list={list} companyId={company} />}</Status>
   </div>;
 }
 
-function EvaluationChoice({ user, company, section, several }: { user: DemoUser; company: Company; section: keyof typeof SECTIONS; several: boolean }) {
+function OverviewBody({ user, section, list, companyId }: { user: DemoUser; section: SectionId; list: Company[]; companyId?: string }) {
+  const [, navigate] = useLocation();
   const s = SECTIONS[section];
-  const campaigns = useLoad(() => api.campaigns(user.id, company.id), [user.id, company.id]);
-  const name = company.name.replace(/ \(ficticia.*\)$/, "");
-  const change = several && <p className="ws-chooser-change"><Link className="ws-back" href={`${CHOOSER}/${section}`}>Cambiar de empresa</Link></p>;
-  return <Status load={campaigns}>{(list: Campaign[]) => {
-    // Analysis, findings, plans and reports exist only for closed campaigns; the most recent first.
-    const closed = list.filter((c) => c.status === "cerrada").sort((a, b) => b.id.localeCompare(a.id));
-    if (!closed.length) return <section className="workspace-card" aria-labelledby="chooser-title">
-      <h3 id="chooser-title">{name} todavía no tiene evaluaciones cerradas</h3>
-      <p role="status">{s.label} se abre sobre una evaluación cerrada. Los resultados se calculan al cerrar una campaña.</p>
-      <p><Link href={`/consultoria/${company.id}/campanas`}>Ver las campañas de {name} <span aria-hidden="true">→</span></Link></p>
-      {change}
-    </section>;
-    return <nav className="workspace-card ws-actions" aria-labelledby="chooser-title">
-      <h3 id="chooser-title">Elige la evaluación de {name}</h3>
-      <p className="ws-note">Para abrir {s.label}, elige la evaluación.</p>
-      <ul>{closed.map((c, i) => <li key={c.id}><Link href={s.to(company.id, c.id)}><strong>Evaluación de {c.label.toLowerCase()}</strong><span>{i === 0 ? "Cerrada · la más reciente" : "Cerrada"}</span></Link></li>)}</ul>
-      {change}
-    </nav>;
-  }}</Status>;
+  const chosen = companyId ? list.find((c) => c.id === companyId) : undefined;
+  const shown = chosen ? [chosen] : list;
+  const loaded = useLoad(
+    shown.length ? () => Promise.all(shown.map((c) => loadSection(user.id, c, section).then((data) => sectionRows(section, data), () => [unavailableRow(c)]))) : null,
+    [user.id, section, shown.map((c) => c.id).join()],
+  );
+  if (!list.length) return <section className="workspace-card" aria-labelledby="overview-title">
+    <h3 id="overview-title">Tu cartera no tiene empresas</h3>
+    <p role="status">No hay nada que mostrar en {s.label}. Cuando se te asigne una empresa, su trabajo aparecerá aquí.</p>
+    <p><Link href="/consultoria/inicio">Volver al inicio <span aria-hidden="true">→</span></Link></p>
+  </section>;
+  const itemColumn = ITEM_COLUMN[section];
+  const title = chosen ? `${s.label} de ${companyName(chosen)}` : `${s.label} de tu cartera`;
+  return <section className="workspace-card" aria-labelledby="overview-title">
+    <h3 id="overview-title">{title}</h3>
+    <p className="ws-note">{OVERVIEW_INTRO[section]}</p>
+    {list.length > 1 && <div className="ws-context ws-overview-filter" role="group" aria-label="Empresas mostradas">
+      <span className="ws-chip ws-chip-select">
+        <label htmlFor="ws-overview-company" className="workspace-sr-only">Empresa</label>
+        <select id="ws-overview-company" value={chosen?.id ?? ""} onChange={(e) => navigate(overviewHref(section, e.target.value || undefined))}>
+          <option value="">Todas las empresas</option>
+          {list.map((c) => <option key={c.id} value={c.id}>{companyName(c)}</option>)}
+        </select>
+      </span>
+      {chosen && <Link className="ws-back" href={overviewHref(section)}>Ver todas las empresas</Link>}
+    </div>}
+    {companyId && !chosen && <p role="status">Esa empresa no está en tu cartera: se muestran todas las de tu cartera.</p>}
+    <Status load={loaded}>{(groups: Row[][]) => <div className="table-scroll" tabIndex={0} role="region" aria-label={title}>
+      <table className="ws-table ws-overview">
+        <caption className="workspace-sr-only">{title}</caption>
+        <thead><tr><th scope="col">Empresa</th>{itemColumn && <th scope="col">{itemColumn}</th>}<th scope="col">Estado</th><th scope="col">Detalle</th><th scope="col">Acción</th></tr></thead>
+        <tbody>{groups.flat().map((r) => <tr key={r.key} data-tone={r.tone}>
+          <th scope="row">{r.company}</th>
+          {itemColumn && <td>{r.item ?? "—"}</td>}
+          <td><span className="ws-status">{r.state}</span></td>
+          <td>{r.detail}</td>
+          <td><Link href={r.href}>{r.action} <span className="workspace-sr-only">· {r.company}{r.item ? `, ${r.item.toLowerCase()}` : ""}</span> <span aria-hidden="true">→</span></Link></td>
+        </tr>)}</tbody>
+      </table>
+    </div>}</Status>
+  </section>;
 }
 
 function CampaignsView({ user }: { user: DemoUser }) {
@@ -957,8 +980,8 @@ export default function Consultancy() {
   // A remembered id that no longer names a selectable identity simply shows the access screen.
   const selected = users?.state === "ready" ? (users.data.find((u) => u.id === user) ?? null) : null;
   const companies = useLoad(selected ? () => api.companies(selected.id) : null, [selected?.id]);
-  // The company comes from the route; it is implicit only for an identity with a single company (the client's own).
-  const company = companies?.state === "ready" ? companies.data.find((item) => item.id === path.split("/")[2]) ?? (companies.data.length === 1 ? companies.data[0] : undefined) : undefined;
+  // The company comes from the route (also the filter of a section overview); it is implicit only for an identity with a single company (the client's own).
+  const company = companies?.state === "ready" ? companies.data.find((item) => item.id === routeCompany(path)) ?? (companies.data.length === 1 ? companies.data[0] : undefined) : undefined;
   const campaigns = useLoad(selected?.role === "consultor" && company ? () => api.campaigns(selected.id, company.id) : null, [selected?.id, company?.id]);
   const campaign = campaigns?.state === "ready" ? campaigns.data.find((item) => item.id === path.split("/")[3]) ?? campaigns.data.filter((item) => item.status === "cerrada").at(-1) : undefined;
   if (path === "/consultoria/sesion-cerrada") return <SessionClosed />;
@@ -970,7 +993,7 @@ export default function Consultancy() {
           <Route path="/consultoria/inicio"><WorkspaceHome user={selected} /></Route>
           <Route path="/consultoria/equipo"><TeamSettingsView user={selected} users={list} section="equipo" /></Route>
           <Route path="/consultoria/configuracion"><TeamSettingsView user={selected} users={list} section="configuracion" /></Route>
-          {selected?.role === "consultor" && <Route path={`${CHOOSER}/:section/:company?`}><SectionChooser user={selected} /></Route>}
+          {selected && <Route path={`${OVERVIEW}/:section/:company?`}><SectionOverview user={selected} /></Route>}
           {/* Links shared before preparing and previewing became one page still open it. */}
           {selected && <Route path="/consultoria/:company/campanas/:campaign/vista-previa"><CampaignPage user={selected} /></Route>}
           {selected && <Route path="/consultoria/:company/campanas/:campaign"><CampaignPage user={selected} /></Route>}
