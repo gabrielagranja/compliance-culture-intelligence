@@ -253,6 +253,14 @@ export function Pulse({
   const questions = questionnaire.questions.slice((step - 1) * 4, step * 4);
   const missing = questions.filter((q) => !valid(answers[q.id]));
   const invalidArea = !areaOptions.some((a) => a.id === area);
+  // Progress over the real total of this campaign: the base questions, the company's own ones and the
+  // optional open question. An open answer counts once something is written.
+  const totalQuestions = questionnaire.questions.length + own.length + 1;
+  const answeredQuestions =
+    questionnaire.questions.filter((q) => valid(answers[q.id])).length +
+    own.filter((q) => (ownAnswers[q.id] ?? "").trim()).length +
+    (comment.trim() ? 1 : 0);
+  const progressText = `${answeredQuestions} de ${totalQuestions} preguntas respondidas`;
   const errorText = attempted
     ? step === 0 && invalidArea
       ? "Elige tu área."
@@ -284,6 +292,11 @@ export function Pulse({
   useEffect(() => {
     if (errorText) error.current?.focus();
   }, [attempted]);
+  // A failed submission takes the focus, so it is heard and the person can retry from there.
+  const sendAlert = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (sendError) sendAlert.current?.focus();
+  }, [sendError]);
   async function submit(e: FormEvent) {
     e.preventDefault();
     setAttempted(true);
@@ -311,7 +324,14 @@ export function Pulse({
             ...Object.fromEntries(own.map((q) => [q.id, ownAnswers[q.id] ?? ""]).filter(([, value]) => value.trim())),
           });
         } catch (err) {
-          setSendError(err instanceof ApiError ? err.message : "No se ha podido enviar la respuesta.");
+          // Nothing was stored: the answers stay on screen so the person can try again.
+          setSendError(
+            err instanceof ApiError && err.status === 404
+              ? "La encuesta se ha cerrado y ya no admite respuestas. Tu respuesta no se ha guardado."
+              : err instanceof ApiError && err.status === 422
+                ? "No se ha podido enviar: alguna respuesta no es válida. Revisa tus respuestas y vuelve a intentarlo."
+                : "No se ha podido enviar tu respuesta. Tus respuestas siguen aquí: comprueba la conexión y vuelve a intentarlo.",
+          );
           return;
         } finally {
           setSending(false);
@@ -331,6 +351,7 @@ export function Pulse({
       <div className="pulse-link-error">
         <h2 className="accent-heading">Encuesta no disponible</h2>
         <p role="alert">{linkError}</p>
+        <p>Si crees que es un error, pide el enlace actualizado a quien te lo envió.</p>
       </div>
     );
   return (
@@ -346,19 +367,34 @@ export function Pulse({
         </div>
       )}
       <p className="eyebrow pulse-progress-label" hidden={step === 0}>
-        {step === 5
-          ? sent || preview ? "Respuesta enviada" : "Prueba completada"
-          : Object.keys(answers).length + " de 12 preguntas respondidas"}
+        {step === 5 ? (sent || preview ? "Respuesta enviada" : "Prueba completada") : progressText}
       </p>
       <progress
         className="pulse-progress"
         hidden={step === 0}
-        max={12}
-        value={step === 5 ? 12 : Object.keys(answers).length}
+        max={totalQuestions}
+        value={step === 5 ? totalQuestions : answeredQuestions}
         aria-label="Preguntas respondidas"
+        aria-valuetext={step === 5 ? undefined : progressText}
       />
+      {/* The journey's steps: the area comes first, then the three parts and the last step. */}
+      {step >= 1 && step <= 4 && (
+        <ol className="pulse-steps" aria-label="Pasos de la encuesta">
+          {["Área", "Parte 1", "Parte 2", "Parte 3", "Último paso"].map((label, i) => (
+            <li
+              key={label}
+              className={i < step ? "done" : i === step ? "current" : undefined}
+              aria-current={i === step ? "step" : undefined}
+            >
+              <span className="pulse-step-mark" aria-hidden="true">{i < step ? "✓" : i + 1}</span>
+              {label}
+              {i < step && <span className="workspace-sr-only"> (hecho)</span>}
+            </li>
+          ))}
+        </ol>
+      )}
       <form onSubmit={submit} noValidate className={step === 0 ? "pulse-landing-form" : "pulse-step"}>
-        {sendError && <div role="alert">{sendError}</div>}
+        {sendError && <div ref={sendAlert} role="alert" tabIndex={-1}>{sendError}</div>}
         {errorText && (
           <div ref={error} role="alert" tabIndex={-1}>
             {errorText}
@@ -387,10 +423,9 @@ export function Pulse({
             {/* Top banner: the photo approved for the Pulse start, without Dot for now (Gabriela, 12-12-2026). */}
             <div className="pulse-banner">
               <EditorialPhoto slot="pulse" caption={false} />
-              {/* Customisation area requested by the client: the company's logo and name. The logo slot is
-                  a placeholder until logos can be uploaded. */}
+              {/* Customisation area requested by the client: the company's name, and its logo once one can be
+                  uploaded and is authorised (REQ-29). No placeholder pretends a logo exists. */}
               <div className="pulse-brand">
-                <span className="pulse-brand-logo" aria-hidden="true">Logo</span>
                 <strong>{live ? liveCompany : preview ? preview.company : "Tu empresa"}</strong>
               </div>
             </div>
