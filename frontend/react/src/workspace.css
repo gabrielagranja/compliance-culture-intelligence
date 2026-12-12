@@ -715,6 +715,25 @@ button.ws-plot-label[aria-pressed="true"] { color: #24420f; font-weight: 800; bo
   .campaign-url { flex-direction: column; }
 }
 
+/* ===== Phones: navigation and search folded into a «Menú» panel (WorkspaceShell). Wider screens keep the sidebar. ===== */
+.workspace-sidebar[hidden] { display: none; }
+/* On the navy navigation the focus outline is white, so it stays visible (WCAG 2.4.7). */
+.workspace-sidebar :focus-visible { outline-color: #fff; }
+.workspace-menu-toggle { display: inline-flex; flex: none; align-items: center; gap: .4rem; min-height: 40px; padding: .35rem .85rem; border: 1px solid var(--border); border-radius: 999px; background: #fff; color: var(--navy); font: 700 .82rem var(--font); cursor: pointer; }
+.workspace-menu-toggle[aria-expanded="true"] { border-color: #14284b; background: #14284b; color: #fff; }
+.workspace-menu-product { margin: .15rem .3rem .55rem; color: #d6e5c6; font-size: .85rem; font-weight: 700; }
+@media (max-width: 640px) {
+  .workspace-topbar { flex-wrap: nowrap; gap: .4rem; padding: .5rem .75rem; }
+  .workspace-topbar .workspace-product { display: none; }
+  .workspace-topbar .workspace-tools { margin-left: auto; gap: .1rem; }
+  .workspace-topbar .workspace-user { margin-left: 0; padding-left: .15rem; border-left: 0; }
+  /* The name stays as the button's accessible name; the row only has room for the icon. */
+  .workspace-topbar .workspace-user-button > span:not(.workspace-caret) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .workspace-sidebar { flex-direction: column; overflow: visible; gap: .15rem; padding: .6rem .75rem .85rem; }
+  .workspace-sidebar a, .workspace-signout { flex: none; width: 100%; min-height: 44px; font-size: .9rem; white-space: normal; }
+  .workspace-sidebar .workspace-search { order: 0; flex: none; margin: 0 0 .5rem; } /* first, as in the keyboard order */
+}
+
 /* ===== Consultant start screen (portfolio journey). The approved Home's language adapted to daily work:
    navy and green accent from tokens.css, pill buttons, numbered circles with a halo joined by a dotted line.
    Hierarchy: a compact welcome on the page background, the attention card slightly raised, the companies flat.

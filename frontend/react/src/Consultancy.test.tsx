@@ -619,3 +619,40 @@ test("el inicio del consultor muestra el recorrido, la atención y la cartera so
   expect(screen.getByText("No se pudo comprobar todo lo pendiente; revisa el resumen de cada empresa.")).toBeTruthy();
   expect(screen.queryByText("Nada requiere tu atención ahora.")).toBeNull();
 });
+
+// Phones fold the navigation into «Menú»: matchMedia answers as a 390 px screen.
+function asPhone() {
+  vi.stubGlobal("matchMedia", (query: string) => ({ matches: query === "(max-width: 640px)", media: query, addEventListener: () => {}, removeEventListener: () => {} }));
+}
+
+test("en un teléfono la navegación se pliega en «Menú» con las mismas opciones, y se cierra con Escape o al elegir destino", async () => {
+  location.hash = "#/consultoria/inicio";
+  const user = userEvent.setup();
+  render(<App />);
+  await signIn(user, "consultora");
+  const desktop = within(await screen.findByRole("navigation", { name: "Navegación de consultoría" })).getAllByRole("link").map((a) => a.textContent);
+  expect(screen.queryByRole("button", { name: "Menú" })).toBeNull(); // wide screens keep the sidebar
+  cleanup();
+  asPhone();
+  render(<App />);
+  const toggle = await screen.findByRole("button", { name: "Menú" });
+  const nav = document.getElementById("workspace-nav")!;
+  expect(toggle.getAttribute("aria-controls")).toBe("workspace-nav");
+  expect(toggle.getAttribute("aria-expanded")).toBe("false");
+  expect(nav.hidden).toBe(true);
+  expect(screen.queryByRole("search")).toBeNull(); // the search lives in the menu
+  await user.click(toggle);
+  expect(toggle.getAttribute("aria-expanded")).toBe("true");
+  expect(nav.hidden).toBe(false);
+  expect(within(nav).getAllByRole("link").map((a) => a.textContent)).toEqual(desktop);
+  expect(within(nav).getByRole("search")).toBeTruthy();
+  expect(within(nav).getByRole("button", { name: "Cerrar sesión" })).toBeTruthy();
+  await user.keyboard("{Escape}");
+  expect(nav.hidden).toBe(true);
+  expect(document.activeElement).toBe(toggle);
+  await user.click(toggle);
+  await user.click(within(nav).getByRole("link", { name: "Equipo" }));
+  expect(location.hash).toBe("#/consultoria/equipo");
+  expect(nav.hidden).toBe(true);
+  expect(toggle.getAttribute("aria-expanded")).toBe("false");
+});
