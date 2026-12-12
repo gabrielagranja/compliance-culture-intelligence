@@ -2,6 +2,7 @@ import { Link, useLocation } from "wouter";
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import type { Campaign, Company, DemoUser } from "./consultancyApi";
 import { NO_PASSWORD_NOTICE, profileName } from "./profileName";
+import { inChooser, sectionHref, type SectionId } from "./sections";
 import logo from "../../assets/logos/wordmark-positive.png";
 import CopilotPanel from "./CopilotPanel";
 import dot from "../../assets/dot/dot-acompana.png";
@@ -211,22 +212,27 @@ export default function WorkspaceShell({ users, user, companies = [], company, c
     return () => document.removeEventListener("keydown", close);
   }, [menuOpen]);
   const signOut = () => { onUserChange(""); navigate("/consultoria/sesion-cerrada"); };
-  // Without a chosen company (the consultancy's home and portfolio), company sections lead to the portfolio to pick one.
+  // The client company's own sections (its single company is implicit).
   const companyBase = company ? `/consultoria/${company.id}` : "/consultoria";
   const scoped = (suffix: string) => (company ? `${companyBase}${suffix}` : "/consultoria");
-  const campaignBase = campaign && company ? `${companyBase}/${campaign.id}` : companyBase;
-  const campaignDestination = campaign && company ? campaignBase : scoped("/campanas");
+  // The consultancy's sections keep the company and the evaluation the route already gives (the company is also
+  // implicit for a portfolio of one); what is missing is asked for in the chooser, never picked silently.
+  const segments = path.split("/");
+  const routeCampaign = company && campaign && segments[2] === company.id && segments[3] === campaign.id ? campaign.id : undefined;
+  const section = (id: SectionId, label: string, icon: string, match: RegExp) => ({
+    icon, label, href: sectionHref(id, company?.id, routeCampaign), match: { test: (p: string) => match.test(p) || inChooser(p, id) },
+  });
   const consultant = user?.role === "consultor";
   const items = consultant ? [
     { icon: "inicio", label: "Inicio", href: "/consultoria/inicio", match: /^\/consultoria\/inicio$/ },
-    { icon: "empresas", label: "Empresas", href: "/consultoria", match: /^\/consultoria(?:\/(?!inicio$|equipo$|configuracion$)[^/]+)?$/ },
-    { icon: "campanas", label: "Encuestas", href: scoped("/campanas"), match: /\/campanas$/ },
-    { icon: "analisis", label: "Análisis", href: campaignDestination, match: /\/analisis(?:\/|$)|\/evolucion$|\/\d{4}-\d{2}$/ },
-    { icon: "hallazgos", label: "Hallazgos", href: campaign && company ? `${campaignBase}/revision` : campaignDestination, match: /\/revision$/ },
-    { icon: "planes", label: "Planes de acción", href: campaign && company ? `${campaignBase}/planes` : campaignDestination, match: /\/planes$/ },
-    { icon: "informes", label: "Informes", href: campaign && company ? `${campaignBase}/informes` : campaignDestination, match: /\/informes$/ },
-    { icon: "portal", label: "Portal del cliente", href: scoped("/portal"), match: /\/portal$/ },
-    { icon: "copilot", label: "Copilot IA", href: scoped("/copilot"), match: /\/copilot$/ },
+    { icon: "empresas", label: "Empresas", href: "/consultoria", match: /^\/consultoria(?:\/(?!inicio$|equipo$|configuracion$|elegir$)[^/]+)?$/ },
+    section("campanas", "Encuestas", "campanas", /\/campanas$/),
+    section("analisis", "Análisis", "analisis", /\/analisis(?:\/|$)|\/evolucion$|\/\d{4}-\d{2}$/),
+    section("hallazgos", "Hallazgos", "hallazgos", /\/revision$/),
+    section("planes", "Planes de acción", "planes", /\/planes$/),
+    section("informes", "Informes", "informes", /\/informes$/),
+    section("portal", "Portal del cliente", "portal", /\/portal$/),
+    section("copilot", "Copilot IA", "copilot", /\/copilot$/),
     { icon: "equipo", label: "Equipo", href: "/consultoria/equipo", match: /\/equipo$/ },
     { icon: "configuracion", label: "Configuración", href: "/consultoria/configuracion", match: /\/configuracion$/ },
   ] : [

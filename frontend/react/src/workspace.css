@@ -836,3 +836,7 @@ button.ws-plot-label[aria-pressed="true"] { color: #24420f; font-weight: 800; bo
   .workspace-card a.ch-notice { grid-template-columns: 1fr; }
   .ch-company { padding: 1.1rem; }
 }
+
+/* Sidebar chooser (/consultoria/elegir): the existing action list, with room under its hint. */
+.ws-actions > .ws-note { margin: .25rem 0 .9rem; }
+.ws-chooser-change { margin: 1rem 0 0; }
