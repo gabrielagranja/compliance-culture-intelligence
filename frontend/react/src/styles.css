@@ -483,6 +483,9 @@ h2,
 }
 .table-scroll {
   overflow-x: auto;
+  /* Contain absolutely positioned descendants (the visually hidden labels in cells) so they are clipped
+     with the table instead of widening the whole page on a phone. */
+  position: relative;
 }
 .public-indicators table {
   width: 100%;
