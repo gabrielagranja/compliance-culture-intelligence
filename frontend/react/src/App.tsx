@@ -68,6 +68,9 @@ export default function App() {
     </Router>
   );
 }
+// "Te falta 1 pregunta" / "Te faltan 3 preguntas".
+const pending = (n: number) => (n === 1 ? "Te falta 1 pregunta" : `Te faltan ${n} preguntas`);
+
 // The campaign's anonymous link: only the Pulse of that campaign, with no navigation and no identity.
 function SurveyLink({ code }: { code: string }) {
   useEffect(() => {
@@ -249,13 +252,18 @@ export function Pulse({
   const invalidArea = !areaOptions.some((a) => a.id === area);
   const errorText = attempted
     ? step === 0 && invalidArea
-      ? "Selecciona tu área."
+      ? "Elige tu área."
       : step >= 1 && step <= 3 && missing.length
-        ? `Faltan ${missing.length} respuestas. Selecciona una opción o «No lo sé».`
+        ? `${pending(missing.length)}. Si no lo tienes claro, elige «${questionnaire.dontKnowLabel}».`
         : step === 4 && missingOwn.length
-          ? `${missingOwn.length === 1 ? "Falta 1 respuesta" : `Faltan ${missingOwn.length} respuestas`} en las preguntas de ${companyName}. Selecciona una opción o «No lo sé».`
+          ? `${pending(missingOwn.length)} de ${companyName}. Si no lo tienes claro, elige «${questionnaire.dontKnowLabel}».`
           : ""
     : "";
+  // Takes the person to the first unanswered question of the step, from the error message.
+  function goToMissing() {
+    const first = step === 4 ? missingOwn[0] : missing[0];
+    if (first) document.querySelector<HTMLInputElement>(`#${ids}q-${first.id} input`)?.focus();
+  }
   function go(next: number) {
     setAttempted(false);
     setStep(next);
@@ -317,31 +325,40 @@ export function Pulse({
     );
   return (
     <>
-      <p className="eyebrow" hidden={step === 0}>
+      <p className="eyebrow pulse-progress-label" hidden={step === 0}>
         {step === 5
           ? sent ? "Respuesta enviada" : "Prueba completada"
           : Object.keys(answers).length + " de 12 preguntas respondidas"}
       </p>
       <progress
+        className="pulse-progress"
         hidden={step === 0}
         max={12}
         value={step === 5 ? 12 : Object.keys(answers).length}
         aria-label="Preguntas respondidas"
       />
-      <form onSubmit={submit} noValidate className={step === 0 ? "pulse-landing-form" : undefined}>
+      <form onSubmit={submit} noValidate className={step === 0 ? "pulse-landing-form" : "pulse-step"}>
         {sendError && <div role="alert">{sendError}</div>}
         {errorText && (
           <div ref={error} role="alert" tabIndex={-1}>
             {errorText}
+            {step >= 1 && step <= 4 && (
+              <>
+                {" "}
+                <button type="button" className="text-button" onClick={goToMissing}>
+                  Ir a la primera pendiente
+                </button>
+              </>
+            )}
           </div>
         )}
         {step !== 0 && (
         <h2 ref={heading} tabIndex={-1} >
           {step === 4
-              ? "Revisa tu recorrido"
+              ? "Último paso"
               : step === 5
                 ? sent ? "Gracias por tu respuesta" : "Gracias por probar el Pulse"
-                : `Bloque ${step} de 3`}
+                : `Parte ${step} de 3`}
         </h2>
         )}
         {step === 0 && (
@@ -371,7 +388,8 @@ export function Pulse({
             <div className="pulse-welcome-intro">
             <h2 ref={heading} tabIndex={-1} className="accent-heading display">Tu voz importa.</h2>
             <p className="landing-lead">
-              {questionnaire.questions.length} preguntas para conocer cómo vivimos la cultura de cumplimiento.
+              {questionnaire.questions.length} preguntas sobre cómo vivimos la cultura de cumplimiento en el día a día
+              {own.length > 0 ? `, y ${own.length} más de ${companyName}.` : "."}
             </p>
             {/* At the top, before starting: a short tip in text, always visible. */}
             <DotPrompt title="Antes de empezar" dismissible={false}>
@@ -392,7 +410,7 @@ export function Pulse({
             <div className="pulse-welcome-start">
             {preview ? null : live ? (
               <p className="notice" role="note">
-                Campaña abierta: {live.data.campaign.label} · {liveCompany}. {live.data.notice}
+                <strong>Tu respuesta es anónima.</strong> {live.data.notice}
               </p>
             ) : (
               <p className="notice" role="note">
@@ -402,20 +420,22 @@ export function Pulse({
               </p>
             )}
             <label htmlFor={`${ids}area`}>Tu área</label>
+            <p className="pulse-area-help" id={`${ids}area-help`}>Solo sirve para comparar resultados entre áreas.</p>
             <select
               id={`${ids}area`}
+              aria-describedby={`${ids}area-help`}
               value={area}
               aria-invalid={attempted && invalidArea}
               onChange={(e) => setArea(e.target.value)}
             >
-              <option value="">Selecciona un área</option>
+              <option value="">Elige tu área</option>
               {areaOptions.map((a) => (
                 <option key={a.id} value={a.id}>
                   {a.label}
                 </option>
               ))}
             </select>
-            <button type="submit" className="button-primary" disabled={sending}>Comenzar cuestionario <span aria-hidden="true">→</span></button>
+            <button type="submit" className="button-primary" disabled={sending}>Empezar la encuesta <span aria-hidden="true">→</span></button>
             </div>
             </div>
             </div>
@@ -423,14 +443,17 @@ export function Pulse({
         )}
         {step >= 1 && step <= 3 && (
           <>
-            <p>
-              Las opciones van de menos a más. No hay respuestas buenas ni
-              malas; «{questionnaire.dontKnowLabel}» también es una respuesta
-              válida.
+            <p className="pulse-step-intro">
+              Elige la opción que mejor describa tu experiencia. Las opciones van de menos a más; si no lo tienes
+              claro, elige «{questionnaire.dontKnowLabel}».
             </p>
-            {questions.map((q) => (
+            {questions.map((q, i) => (
+              <div className="pulse-q" key={q.id}>
+              <p className="pulse-q-number" aria-hidden="true">
+                Pregunta {(step - 1) * 4 + i + 1} de {questionnaire.questions.length}
+              </p>
               <fieldset
-                key={q.id}
+                id={`${ids}q-${q.id}`}
                 aria-invalid={attempted && !valid(answers[q.id])}
               >
                 <legend>{q.text}</legend>
@@ -454,20 +477,24 @@ export function Pulse({
                   ),
                 )}
               </fieldset>
+              </div>
             ))}
           </>
         )}
         {step === 4 && (
           <>
-            <p>
-              Has respondido las doce preguntas. Puedes volver para revisarlas.
+            <p className="pulse-step-intro">
+              Has respondido las {questionnaire.questions.length} preguntas.{" "}
+              {own.length > 0
+                ? `Antes de enviar, responde las preguntas de ${companyName} y, si quieres, añade un comentario.`
+                : "Antes de enviar, puedes añadir un comentario."}
             </p>
             {own.length > 0 && (
               <section className="pulse-own" aria-labelledby={`${ids}own-title`}>
                 <h3 id={`${ids}own-title`}>Preguntas de {companyName}</h3>
                 {own.map((q) =>
                   q.kind === "escala" ? (
-                    <fieldset key={q.id} aria-invalid={attempted && !valid(ownAnswers[q.id])}>
+                    <fieldset key={q.id} id={`${ids}q-${q.id}`} aria-invalid={attempted && !valid(ownAnswers[q.id])}>
                       <legend>{q.text}</legend>
                       {[...agreementOptions.map((label, i) => [String(i + 1), label]), [DONT_KNOW, questionnaire.dontKnowLabel]].map(([value, label]) => (
                         <label className={value === DONT_KNOW ? "choice dont-know" : "choice"} key={value}>
@@ -509,38 +536,42 @@ export function Pulse({
             />
             <p id={`${ids}comment-help`}>
               {questionnaire.openQuestion.notice} Máximo{" "}
-              {questionnaire.openQuestion.max_length} caracteres. Usa un ejemplo
-              inventado y evita detalles identificativos.
+              {questionnaire.openQuestion.max_length} caracteres.{" "}
+              {live || preview
+                ? "Evita nombres o detalles que permitan identificar a alguien."
+                : "Usa un ejemplo inventado y evita detalles identificativos."}
             </p>
           </>
         )}
         {step === 5 ? (
-          <>
+          <div className="pulse-thanks">
+            <span className="pulse-thanks-icon" aria-hidden="true">✓</span>
             {(sent || preview) && thanks && <p className="pulse-campaign-welcome">{thanks}</p>}
             <p>
               {sent
-                ? "Tu respuesta se ha enviado de forma anónima. No se ha guardado tu identidad."
+                ? "Tu respuesta se ha enviado de forma anónima. No se ha guardado tu identidad. Ya puedes cerrar esta página."
                 : preview
                   ? "Vista previa: no se ha enviado ninguna respuesta."
                   : "Era una prueba local: las respuestas se han borrado y no se ha enviado información."}
             </p>
-            <button type="button" onClick={() => go(0)}>
-              {sent ? "Volver al inicio" : "Volver a probar"}
-            </button>
-          </>
-        ) : step !== 0 ? (
-          <div className="actions">
-            {step > 0 && (
-              <button type="button" onClick={() => go(step - 1)}>
-                Volver
+            {/* After a real answer there is nothing to go back to: no invitation to answer twice. */}
+            {!sent && (
+              <button type="button" className="pulse-nav-back" onClick={() => go(0)}>
+                Volver a probar
               </button>
             )}
-            <button type="submit" disabled={sending} >
-              {step === 4 ? (
-                live ? (sending ? "Enviando…" : "Enviar respuesta anónima") : "Finalizar la prueba"
-              ) : (
-                "Continuar"
-              )}
+          </div>
+        ) : step !== 0 ? (
+          <div className="actions pulse-nav">
+            {step > 0 && (
+              <button type="button" className="pulse-nav-back" onClick={() => go(step - 1)}>
+                Anterior
+              </button>
+            )}
+            <button type="submit" className="pulse-nav-next" disabled={sending}>
+              {step === 4
+                ? live ? (sending ? "Enviando…" : "Enviar respuesta anónima") : "Finalizar la prueba"
+                : step === 3 ? "Revisar y enviar" : "Siguiente"}
             </button>
           </div>
         ) : null}

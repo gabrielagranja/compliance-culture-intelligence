@@ -8,21 +8,21 @@ afterEach(cleanup);
 test("corregir respuestas elimina errores y finalizar borra el borrador", async () => {
   const user = userEvent.setup();
   render(<Pulse />);
-  await user.click(screen.getByRole("button", { name: /Comenzar cuestionario/ }));
+  await user.click(screen.getByRole("button", { name: /Empezar la encuesta/ }));
   expect(screen.getByRole("alert")).toBeTruthy();
   await user.selectOptions(
     screen.getByLabelText("Tu área"),
     "operaciones",
   );
   expect(screen.queryByRole("alert")).toBeNull();
-  await user.click(screen.getByRole("button", { name: /Comenzar cuestionario/ }));
+  await user.click(screen.getByRole("button", { name: /Empezar la encuesta/ }));
   for (let block = 0; block < 3; block++) {
-    await user.click(screen.getByText("Continuar"));
+    await user.click(screen.getByRole("button", { name: /^(Siguiente|Revisar y enviar)$/ }));
     expect(screen.getByRole("alert")).toBeTruthy();
     for (const radio of screen.getAllByRole("radio", { name: "No lo sé" }))
       await user.click(radio);
     expect(screen.queryByRole("alert")).toBeNull();
-    await user.click(screen.getByText("Continuar"));
+    await user.click(screen.getByRole("button", { name: /^(Siguiente|Revisar y enviar)$/ }));
   }
   await user.type(screen.getByRole("textbox"), "<script>alert(1)</script>");
   expect(document.querySelector("script")).toBeNull();
@@ -41,7 +41,7 @@ test("muestra las preguntas y opciones de la definición compartida v2", async (
   const user = userEvent.setup();
   render(<Pulse />);
   await user.selectOptions(screen.getByLabelText("Tu área"), "comercial");
-  await user.click(screen.getByRole("button", { name: /Comenzar cuestionario/ }));
+  await user.click(screen.getByRole("button", { name: /Empezar la encuesta/ }));
   const legends = [...document.querySelectorAll("legend")].map((l) => l.textContent);
   expect(legends).toEqual(shared.questions.slice(0, 4).map((q) => q.text));
   for (const label of [...shared.questions[0].options!, shared.dont_know_label])

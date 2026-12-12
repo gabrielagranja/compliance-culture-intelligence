@@ -30,8 +30,8 @@ test("el inicio del Pulse abre con el banner, sin Dot ni pie de foto, y la suger
   expect(within(tip).getByText(/tu experiencia es lo que cuenta/)).toBeTruthy();
   expect(within(tip).queryByText("Ocultar sugerencia")).toBeNull();
   await user.selectOptions(screen.getByLabelText("Tu área"), "operaciones");
-  await user.click(screen.getByRole("button", { name: /Comenzar cuestionario/ }));
-  expect(screen.getByText("Bloque 1 de 3")).toBeTruthy();
+  await user.click(screen.getByRole("button", { name: /Empezar la encuesta/ }));
+  expect(screen.getByText("Parte 1 de 3")).toBeTruthy();
   expect(screen.queryByRole("complementary", { name: "Sugerencia" })).toBeNull();
 });
 

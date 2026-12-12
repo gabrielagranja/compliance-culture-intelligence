@@ -42,10 +42,10 @@ function server(open: Record<string, unknown> = campaign) {
 }
 
 async function answerAll(user: ReturnType<typeof userEvent.setup>) {
-  await user.click(screen.getByRole("button", { name: /Comenzar cuestionario/ }));
+  await user.click(screen.getByRole("button", { name: /Empezar la encuesta/ }));
   for (let block = 0; block < 3; block++) {
     for (const radio of screen.getAllByRole("radio", { name: "No lo sé" })) await user.click(radio);
-    await user.click(screen.getByText("Continuar"));
+    await user.click(screen.getByRole("button", { name: /^(Siguiente|Revisar y enviar)$/ }));
   }
 }
 
@@ -53,13 +53,16 @@ test("the campaign link answers its campaign anonymously with only the area, the
   const requests = server();
   const user = userEvent.setup();
   render(<Pulse link="codigo" />);
-  expect(await screen.findByText(/Campaña abierta: Marzo de 2027 · Empresa de prueba/)).toBeTruthy();
+  expect(await screen.findByText("Tu respuesta es anónima.")).toBeTruthy();
+  expect(document.querySelector(".pulse-brand")?.textContent).toContain("Empresa de prueba");
   expect(screen.queryByText(/Modo práctica/)).toBeNull();
   await user.selectOptions(screen.getByLabelText("Tu área"), "comercial");
   await answerAll(user);
   await user.click(screen.getByText("Enviar respuesta anónima"));
   expect(await screen.findByText(/Tu respuesta se ha enviado de forma anónima/)).toBeTruthy();
   expect(screen.getByRole("heading", { name: "Gracias por tu respuesta" })).toBeTruthy();
+  expect(screen.getByText(/Ya puedes cerrar esta página/)).toBeTruthy();
+  expect(screen.queryByRole("button", { name: /Volver/ })).toBeNull(); // no invitation to answer twice
   const posts = requests.filter((r) => r.method === "POST");
   expect(posts.map((r) => r.url)).toEqual(["/api/v1/pulse/link/codigo/responses"]);
   expect(Object.keys(posts[0].headers)).not.toContain("X-Demo-User"); // no identity travels with the answer
@@ -76,7 +79,7 @@ test("the public Pulse is a practice: with a campaign open it asks nothing, send
   expect(screen.getByText(/No se envía ni se registra ninguna respuesta en ninguna campaña/)).toBeTruthy();
   expect(screen.getByText(/usa el enlace o el código QR de tu campaña/)).toBeTruthy();
   expect(screen.getByText("Práctica sin envío")).toBeTruthy();
-  expect(screen.queryByText(/Campaña abierta/)).toBeNull();
+  expect(screen.queryByText("Tu respuesta es anónima.")).toBeNull();
   const area = screen.getByLabelText("Tu área") as HTMLSelectElement;
   await user.selectOptions(area, area.options[1].value);
   await answerAll(user);
@@ -94,7 +97,7 @@ test("showing the practice again never starts looking for a campaign", async () 
   rerender(<Pulse visible />);
   await new Promise((resolve) => setTimeout(resolve, 50));
   expect(screen.getByLabelText("Tu área")).toBeTruthy();
-  expect(screen.queryByText(/Campaña abierta/)).toBeNull();
+  expect(screen.queryByText("Tu respuesta es anónima.")).toBeNull();
   expect(requests).toHaveLength(0);
 });
 
@@ -109,12 +112,12 @@ test("the company's own questions follow the official twelve; scale ones are req
   const posts = () => requests.filter((r) => r.method === "POST");
   const user = userEvent.setup();
   render(<Pulse link="codigo" />);
-  await screen.findByText(/Campaña abierta: Marzo de 2027/);
+  await screen.findByText("Tu respuesta es anónima.");
   await user.selectOptions(screen.getByLabelText("Tu área"), "comercial");
   await answerAll(user);
   expect(screen.getByRole("heading", { name: "Preguntas de Empresa de prueba" })).toBeTruthy();
   await user.click(screen.getByText("Enviar respuesta anónima"));
-  expect((await screen.findByRole("alert")).textContent).toContain("Falta 1 respuesta en las preguntas de Empresa de prueba");
+  expect((await screen.findByRole("alert")).textContent).toContain("Te falta 1 pregunta de Empresa de prueba");
   expect(posts()).toHaveLength(0);
   const own = screen.getByRole("group", { name: "¿Conoces el nuevo protocolo de regalos?" });
   await user.click(within(own).getByRole("radio", { name: "Bastante de acuerdo" }));

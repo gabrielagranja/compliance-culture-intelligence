@@ -41,14 +41,27 @@ test("al volver a un bloque del Pulse se conservan las respuestas", async () => 
   const user = userEvent.setup();
   render(<Pulse />);
   await user.selectOptions(screen.getByLabelText("Tu área"), "operaciones");
-  await user.click(screen.getByRole("button", { name: /Comenzar cuestionario/ }));
+  await user.click(screen.getByRole("button", { name: /Empezar la encuesta/ }));
   const first = screen.getAllByRole("radio", { name: "No lo sé" });
   for (const radio of first) await user.click(radio);
-  await user.click(screen.getByText("Continuar"));
-  expect(screen.getByText("Bloque 2 de 3")).toBeTruthy();
-  await user.click(screen.getByRole("button", { name: "Volver" }));
-  expect(screen.getByText("Bloque 1 de 3")).toBeTruthy();
+  await user.click(screen.getByRole("button", { name: "Siguiente" }));
+  expect(screen.getByText("Parte 2 de 3")).toBeTruthy();
+  await user.click(screen.getByRole("button", { name: "Anterior" }));
+  expect(screen.getByText("Parte 1 de 3")).toBeTruthy();
   expect(screen.getAllByRole("radio", { name: "No lo sé" }).every((r) => (r as HTMLInputElement).checked)).toBe(true);
-  await user.click(screen.getByRole("button", { name: "Volver" }));
+  await user.click(screen.getByRole("button", { name: "Anterior" }));
   expect((screen.getByLabelText("Tu área") as HTMLSelectElement).value).toBe("operaciones");
+});
+
+test("si faltan respuestas, el aviso lleva a la primera pregunta pendiente", async () => {
+  const user = userEvent.setup();
+  render(<Pulse />);
+  await user.selectOptions(screen.getByLabelText("Tu área"), "operaciones");
+  await user.click(screen.getByRole("button", { name: /Empezar la encuesta/ }));
+  await user.click(screen.getAllByRole("radio", { name: "No lo sé" })[0]);
+  await user.click(screen.getByRole("button", { name: "Siguiente" }));
+  expect(screen.getByRole("alert").textContent).toContain("Te faltan 3 preguntas");
+  await user.click(screen.getByRole("button", { name: "Ir a la primera pendiente" }));
+  const second = screen.getAllByRole("group")[1];
+  expect(second.contains(document.activeElement)).toBe(true);
 });
