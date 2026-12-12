@@ -32,6 +32,7 @@ const paths: Record<string, string> = {
   configuracion: "M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM19.4 13.5l1.6 1.2-2 3.4-1.9-.7a7 7 0 0 1-2 1.2L14.8 21h-4l-.3-2.4a7 7 0 0 1-2-1.2l-2 .7-2-3.4 1.6-1.2a7 7 0 0 1 0-3L4.6 9.3l2-3.4 1.9.7a7 7 0 0 1 2-1.2L10.8 3h4l.3 2.4a7 7 0 0 1 2 1.2l1.9-.7 2 3.4-1.6 1.2a7 7 0 0 1 0 3Z",
   pulse: "M4 4h16v12H8l-4 4zM8 9h8M8 12h5",
   salir: "M10 4H5v16h5M15 8l4 4-4 4M19 12H9",
+  menu: "M4 7h16M4 12h16M4 17h16",
   buscar: "M10.5 17a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13ZM15.5 15.5 21 21",
   usuario: "M12 12a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9ZM4 21c0-4.5 3.5-7 8-7s8 2.5 8 7",
   ayuda: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18ZM9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6M12 17h.01",
@@ -51,6 +52,22 @@ export const firstName = (user: DemoUser) => {
   const head = profileName(user).split(",")[0].replace(/ · Ethical Strategists$/, "");
   return head.length <= 22 ? head : user.role === "consultor" ? "Consultoría" : user.role === "corporativo" ? "Empresa" : "Persona empleada";
 };
+
+// Phones (≤640 px) fold the navigation and the search into a «Menú» panel; wider screens keep the sidebar.
+const PHONE = "(max-width: 640px)";
+function usePhone() {
+  const query = () => typeof window.matchMedia === "function" && window.matchMedia(PHONE).matches;
+  const [phone, setPhone] = useState(query);
+  useEffect(() => {
+    if (typeof window.matchMedia !== "function") return;
+    const list = window.matchMedia(PHONE);
+    const update = () => setPhone(list.matches);
+    update();
+    list.addEventListener("change", update);
+    return () => list.removeEventListener("change", update);
+  }, []);
+  return phone;
+}
 
 function Search({ user, companies }: { user: DemoUser; companies: Company[] }) {
   const [, navigate] = useLocation();
@@ -181,7 +198,17 @@ export default function WorkspaceShell({ users, user, companies = [], company, c
   // Analysis, findings, plans and reports are dense: there the chip stays compact so it never covers links or fields.
   const workArea = /\/\d{4}-\d{2}(?:\/|$)|\/evolucion$/.test(path);
   const content = useRef<HTMLDivElement>(null);
-  useEffect(() => { content.current?.focus({ preventScroll: true }); setCopilotOpen(false); }, [path]);
+  const phone = usePhone();
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuButton = useRef<HTMLButtonElement>(null);
+  useEffect(() => { content.current?.focus({ preventScroll: true }); setCopilotOpen(false); setMenuOpen(false); }, [path]);
+  // Escape closes the menu and returns to its button.
+  useEffect(() => {
+    if (!menuOpen) return;
+    const close = (event: KeyboardEvent) => { if (event.key === "Escape") { setMenuOpen(false); menuButton.current?.focus(); } };
+    document.addEventListener("keydown", close);
+    return () => document.removeEventListener("keydown", close);
+  }, [menuOpen]);
   const signOut = () => { onUserChange(""); navigate("/consultoria/sesion-cerrada"); };
   // Without a chosen company (the consultancy's home and portfolio), company sections lead to the portfolio to pick one.
   const companyBase = company ? `/consultoria/${company.id}` : "/consultoria";
@@ -213,11 +240,15 @@ export default function WorkspaceShell({ users, user, companies = [], company, c
           <img src={logo} alt="Ethical Strategists" />
         </Link>
         <span className="workspace-product">Compliance Culture Intelligence</span>
-        {user && <Search user={user} companies={companies} />}
+        {user && !phone && <Search user={user} companies={companies} />}
         {user && <div className="workspace-tools"><Help />{user.role === "consultor" && <Notices company={company} campaigns={campaigns} />}</div>}
         {user && <UserMenu users={users} user={user} onUserChange={onUserChange} onSignOut={signOut} />}
+        {phone && <button ref={menuButton} type="button" className="workspace-menu-toggle" aria-expanded={menuOpen} aria-controls="workspace-nav" onClick={() => setMenuOpen((value) => !value)}><Icon name="menu" /> Menú</button>}
       </header>
-      <nav className="workspace-sidebar" aria-label={consultant ? "Navegación de consultoría" : "Navegación del portal"}>
+      {/* The same links for every size, by role: the menu only folds them on phones. Choosing one closes it. */}
+      <nav id="workspace-nav" className="workspace-sidebar" aria-label={consultant ? "Navegación de consultoría" : "Navegación del portal"} hidden={phone && !menuOpen} onClick={(event) => { if ((event.target as HTMLElement).closest("a")) setMenuOpen(false); }}>
+        {phone && <p className="workspace-menu-product">Compliance Culture Intelligence</p>}
+        {phone && user && <Search user={user} companies={companies} />}
         {items.map((item) => (
           <Link key={item.label} href={item.href} aria-current={item.match.test(path) ? "page" : undefined}>
             <Icon name={item.icon} /> {item.label}
