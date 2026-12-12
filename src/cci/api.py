@@ -38,7 +38,7 @@ from cci.portal import PortalStore
 from cci.campaign_report import ReportStore
 from cci.assistant import Assistant, AssistantError
 from cci.copilot import Copilot
-from cci.pulse_campaign import CLOSED, DRAFT, OPEN, TEXTS, PulseCampaigns
+from cci.pulse_campaign import CLOSED, DRAFT, OPEN, PRIVACY_NOTICE, TEXTS, PulseCampaigns
 from cci.privacy import PRIVACY_RULES, PrivacyRules
 from cci.segmentation import align_across_campaigns, crossing
 from cci.pulse import aggregate, load_questionnaire
@@ -751,10 +751,7 @@ def create_app(database: Path, rules: PrivacyRules = PRIVACY_RULES, generator: A
             "custom_questions": pulse_campaigns.custom_questions(campaign.company_id, campaign.id),
             "questionnaire_version": campaign.questionnaire_version,
             "areas": [{"id": a.id, "label": a.label} for a in pulse_campaigns.areas(campaign.company_id, campaign.id)],
-            # What is stored is the company, campaign, area, answers and comment: never who or when.
-            "notice": "No pedimos tu nombre y no guardamos quién responde ni cuándo. Junto a tus respuestas solo "
-                      "se guarda el área que elijas, para comparar resultados. Los resultados se muestran "
-                      "agregados y protegidos.",
+            "notice": PRIVACY_NOTICE,
         }
 
     @app.post(f"{API_PREFIX}/pulse/link/{{code}}/responses", status_code=201)

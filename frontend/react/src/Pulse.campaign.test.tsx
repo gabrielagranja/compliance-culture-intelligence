@@ -5,11 +5,12 @@ import React from "react";
 import { afterEach, expect, test, vi } from "vitest";
 import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { Pulse } from "./App";
+import App, { Pulse } from "./App";
 
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+  location.hash = "";
 });
 
 const campaign = {
@@ -130,3 +131,19 @@ test("the company's own questions follow the official twelve; scale ones are req
   expect(posts()[0].body!.E2).toBe("Casos prácticos");
   expect(Object.keys(posts()[0].body!).filter((k) => !/^(P\d{2}|E\d)$/.test(k)).sort()).toEqual(["area", "campaign"]);
 }, 20000);
+
+test("what the staff reads never speaks of a demo or synthetic data: neither the link nor the practice", async () => {
+  server();
+  const words = /\bdemo\b|demostración|sintétic/i;
+  location.hash = "#/encuesta/codigo";
+  render(<App />);
+  expect(await screen.findByText("Tu respuesta es anónima.")).toBeTruthy();
+  expect(document.body.textContent).not.toMatch(words);
+  cleanup();
+  location.hash = "#/pulse";
+  render(<App />);
+  const practice = (await screen.findByText(/Modo práctica\./)).closest("form")!;
+  expect(practice.textContent).not.toMatch(words);
+  // The practice's page carries no demo notice of its own either.
+  expect(document.querySelector("main[data-view='pulse'] > .notice")).toBeNull();
+});

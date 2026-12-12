@@ -143,7 +143,7 @@ test("Alejandro aprueba, y desde la recomendación aprobada se crea un plan de a
   expect(await screen.findByRole("button", { name: "Aprobar revisión 1 de «Taller con mandos»" })).toBeTruthy();
   const state = screen.getByLabelText("Estado de «Taller con mandos»");
   expect(within(state).getByRole("option", { name: "Cancelada" })).toBeTruthy();  // only the approver cancels
-});
+}, 15000);  // many typed steps: the default 5 s is exceeded when the whole suite runs in parallel
 
 test("una propuesta del motor sin recomendaciones se edita, se aprueba y permite crear la acción", async () => {
   const engineProposal = freshInsight();

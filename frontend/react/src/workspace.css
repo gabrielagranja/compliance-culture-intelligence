@@ -159,14 +159,6 @@
 .workspace-question-bar { display: flex; height: 18px; border-radius: 3px; overflow: hidden; background: var(--neutral-bg); }
 .workspace-question-bar span:first-child { background: #b66b59; }
 .workspace-question-bar span:last-child { background: #476d27; }
-.workspace-card .campaign-control form { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; gap: .4rem 1rem; align-items: end; }
-.workspace-card .campaign-control form label { display: block; margin: 0; font-size: .75rem; }
-.workspace-card .campaign-control form label:first-child { grid-column: 1; grid-row: 1; }
-.workspace-card .campaign-control form input:nth-child(2) { grid-column: 1; grid-row: 2; }
-.workspace-card .campaign-control form label:nth-child(3) { grid-column: 2; grid-row: 1; }
-.workspace-card .campaign-control form input:nth-child(4) { grid-column: 2; grid-row: 2; }
-.workspace-card .campaign-control form button { grid-column: 3; grid-row: 2; align-self: end; background: var(--green-text); }
-.workspace-card .campaign-control form input { width: 100%; max-width: none; min-height: 44px; margin: 0; }
 .workspace-review-import { justify-self: start; min-height: 36px; padding: .5rem .85rem; background: var(--green-text); font-size: .78rem; }
 .workspace-review-grid, .workspace-copilot-grid { display: grid; grid-template-columns: minmax(0, .95fr) minmax(0, 1.05fr); gap: 1rem; align-items: start; }
 .workspace-review-list { display: grid; }
@@ -300,7 +292,6 @@
   .workspace-question-row > :nth-child(n+3) { grid-column: 2; }
   .workspace-question-breakdown > div { grid-template-columns: 1fr 4rem; }
   .workspace-question-breakdown meter { grid-column: 1 / -1; grid-row: 2; }
-  .workspace-card .campaign-control form { display: flex; flex-direction: column; align-items: stretch; }
   .workspace-footer { flex-wrap: wrap; }
 }
 
@@ -691,6 +682,50 @@ button.ws-plot-label[aria-pressed="true"] { color: #24420f; font-weight: 800; bo
 .campaign-steps li.current button { border-color: #2f5114; box-shadow: inset 0 0 0 1px #2f5114; background: #f6f9f2; }
 .campaign-steps li.current::before { background: #2f5114; color: #fff; }
 /* The company's own questions: their editor, their summary and their protected results. */
+/* Personaliza: the survey's configuration in numbered blocks (Datos, Mensajes, Preguntas base, Pregunta abierta y
+   preguntas propias), each saying when it has changes not saved; the save bar stays in view while scrolling. */
+.campaign-form { display: grid; gap: 1rem; }
+/* «Crear encuesta»: the primary action of Encuestas; its panel holds the existing creation form. */
+.ws-card-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: .8rem; }
+.ws-card-head h3 { margin: 0; }
+.ws-create { display: grid; gap: .8rem; justify-items: start; margin: 0 0 1rem; }
+.ws-card-head .ws-create { justify-items: end; margin: 0; }
+.ws-create-row { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .9rem; }
+.ws-card-head .ws-create-row { justify-content: flex-end; }
+/* Rule dialog (Crear encuesta with a survey in progress): centred over a dimmed page. */
+.ws-dialog-backdrop { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; padding: 1rem; background: #10264d73; }
+.ws-dialog { width: min(30rem, 100%); padding: 1.4rem 1.5rem; border-radius: 12px; background: #fff; box-shadow: 0 18px 40px -12px #10264d66; }
+.ws-dialog h3 { margin: 0 0 .5rem; color: var(--navy); font-size: 1.1rem; }
+.ws-dialog p { margin: 0 0 1.1rem; color: var(--navy); font-size: .92rem; line-height: 1.5; }
+.ws-dialog-actions { display: flex; flex-wrap: wrap; gap: .6rem; }
+.ws-dialog a.ws-button { display: inline-flex; align-items: center; color: #fff; text-decoration: none; }
+.ws-create-choose { margin-top: .2rem; }
+.ws-create-choose label { font-size: .8rem; font-weight: 600; color: var(--navy); }
+.ws-create-choose select { min-height: 40px; max-width: 18rem; }
+.ws-row-actions { display: flex; flex-wrap: wrap; gap: .3rem .9rem; align-items: baseline; }
+.ws-row-actions .ws-secondary-link { color: var(--secondary); font-weight: 600; }
+.campaign-block { display: grid; gap: .35rem; padding: 1rem 1.1rem; border: 1px solid var(--border); border-radius: 8px; }
+.campaign-block h4 { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin: 0 0 .2rem; color: var(--navy); font-size: .95rem; }
+.campaign-block-n { display: inline-grid; place-items: center; width: 1.6rem; height: 1.6rem; border-radius: 50%; background: #2f5114; color: #fff; font-size: .8rem; }
+.campaign-pending { padding: .1rem .5rem; border-radius: 999px; background: var(--warning-bg); color: var(--warning-text); font-size: .74rem; font-weight: 700; }
+.campaign-block > .ws-note:first-of-type { margin-top: 0; }
+.campaign-block .campaign-own { margin: .5rem 0 0; }
+.campaign-field-read { display: flex; gap: .5rem; align-items: baseline; margin: 0 0 .3rem; }
+.campaign-field-read span { color: var(--secondary); font-size: .8rem; font-weight: 600; }
+.campaign-base summary { cursor: pointer; color: var(--green-text); font-weight: 700; font-size: .85rem; }
+.campaign-base summary:focus-visible { outline: 3px solid var(--focus, #2859a1); outline-offset: 2px; }
+.campaign-base-list { display: grid; gap: .6rem; margin: .7rem 0 0; padding-left: 1.2rem; }
+.campaign-base-list strong { color: var(--navy); font-size: .85rem; }
+.campaign-base-list ul { margin: .2rem 0 0; padding-left: 1rem; font-size: .84rem; line-height: 1.45; }
+.campaign-base-id { color: var(--secondary); font-size: .74rem; font-weight: 700; }
+.campaign-savebar { position: sticky; bottom: 0; z-index: 2; margin: 0 -1.1rem -1.1rem; padding: .8rem 1.1rem; border-top: 1px solid var(--border); background: #fff; }
+.campaign-savebar .campaign-actions { margin-top: .5rem; }
+.campaign-save-state { margin: 0; font-size: .85rem; color: var(--navy); }
+.campaign-pending-text { color: var(--warning-text); font-weight: 600; }
+.campaign-readonly { margin: 0 0 1rem; padding: .7rem .9rem; border-radius: 8px; background: var(--neutral-bg); color: var(--navy); font-size: .88rem; }
+.campaign-steps-read { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.campaign-editor-main > nav { display: block; max-width: none; margin: 0; padding: 0; }
+.campaign-editor-main > section > .campaign-block + .campaign-block { margin-top: 1rem; }
 .campaign-own { display: grid; gap: .5rem; margin: 1rem 0; padding: .9rem 1rem; border: 1px solid var(--border); border-radius: 8px; }
 .campaign-own legend { padding: 0 .3rem; font-weight: 700; color: var(--navy); }
 .campaign-own-item { display: grid; gap: .3rem; padding: .7rem 0; border-top: 1px solid var(--border); }
@@ -852,4 +887,44 @@ button.ws-plot-label[aria-pressed="true"] { color: #24420f; font-weight: 800; bo
   .ws-overview tr { display: flex; flex-wrap: wrap; align-items: baseline; gap: .35rem .6rem; padding: .85rem 0; border-bottom: 1px solid #e6e8e1; }
   .workspace-card .ws-overview th, .workspace-card .ws-overview td { display: block; padding: 0; border: 0; font-size: .9rem; }
   .ws-overview td:nth-last-child(2), .ws-overview td:last-child { flex-basis: 100%; white-space: normal; }
+}
+
+/* Personalise in three phases (welcome, survey, closing): round numbered markers in the brand green, the one
+   being edited filled; a phase with changes not saved carries its badge. */
+.campaign-phase-nav { display: block; max-width: none; margin: .75rem 0 1rem; padding: 0; }
+.campaign-phases { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .5rem; margin: 0; padding: 0; list-style: none; }
+.campaign-phases button {
+  display: flex; align-items: flex-start; gap: .55rem; width: 100%; height: 100%; padding: .6rem .65rem;
+  border: 1px solid var(--border); border-radius: 12px; background: #fff; font: inherit; color: var(--navy); text-align: left; cursor: pointer;
+}
+.campaign-phases button:hover { border-color: #2f5114; }
+.campaign-phases button:focus-visible { outline: 3px solid #2f5114; outline-offset: 2px; }
+.campaign-phase-n {
+  flex: none; display: grid; place-items: center; width: 1.75rem; height: 1.75rem; border-radius: 50%;
+  border: 2px solid #2f5114; color: #2f5114; font-weight: 700; font-size: .85rem; background: #fff;
+}
+.campaign-phase-text { display: grid; line-height: 1.25; min-width: 0; }
+.campaign-phase-text strong { font-size: .88rem; }
+.campaign-phase-text span { font-size: .74rem; color: var(--secondary); }
+.campaign-phases li.current button { border-color: #2f5114; box-shadow: inset 0 0 0 1px #2f5114; background: #f6f9f2; }
+.campaign-phases li.current .campaign-phase-n { background: #2f5114; color: #fff; }
+.campaign-phases .campaign-pending { justify-self: start; margin-top: .3rem; font-size: .68rem; }
+.campaign-form > .campaign-block + .campaign-block,
+.campaign-form > .campaign-journey + .campaign-block { margin-top: 1rem; }
+.campaign-fixed-text { margin: .25rem 0 0; padding: .7rem .9rem; border-left: 4px solid var(--green); border-radius: 0 8px 8px 0; background: var(--ivory); color: var(--navy); font-size: .9rem; line-height: 1.55; }
+.campaign-saved-text::before { content: "✓ "; color: #2f5114; font-weight: 700; }
+/* The staff's journey with this configuration, screen by screen. */
+.campaign-journey { padding: 1rem 1.1rem; border-radius: 8px; background: #f6f9f2; border: 1px solid #d5e2c8; }
+.campaign-journey h4 { margin: 0 0 .2rem; color: var(--navy); font-size: .95rem; }
+.campaign-journey-total { margin: 0 0 .75rem; color: #2f5114; font-weight: 700; font-size: .85rem; }
+.campaign-journey ol { display: grid; gap: .45rem; margin: 0; padding: 0; list-style: none; position: relative; }
+.campaign-journey li { display: flex; align-items: center; gap: .6rem; font-size: .84rem; color: var(--navy); }
+.campaign-journey li > span:last-child > span { color: var(--secondary); }
+.campaign-journey-n {
+  flex: none; display: grid; place-items: center; width: 1.5rem; height: 1.5rem; border-radius: 50%;
+  background: #2f5114; color: #fff; font-size: .72rem; font-weight: 700;
+}
+.campaign-block .campaign-journey { margin: .25rem 0 .5rem; }
+@media (max-width: 760px) {
+  .campaign-phases { grid-template-columns: 1fr; }
 }

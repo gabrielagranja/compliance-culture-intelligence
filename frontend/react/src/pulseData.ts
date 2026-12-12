@@ -104,3 +104,7 @@ export type AggregatedResults = {
 };
 
 export const aggregated = aggregatedJson as unknown as AggregatedResults;
+
+// What the staff reads after sending, with the consultancy's thanks above it. Fixed: never personalised.
+export const SENT_TEXT =
+  "Tu respuesta se ha enviado de forma anónima. No se ha guardado tu identidad. Ya puedes cerrar esta página.";

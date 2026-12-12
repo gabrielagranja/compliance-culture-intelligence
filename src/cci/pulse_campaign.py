@@ -48,6 +48,10 @@ TEXTS = {"introduction": 600, "open_question": 200, "thanks": 300}
 # The company's own questions: never part of the indicators, the evolution or the findings.
 CUSTOM_MAX, CUSTOM_TEXT, CUSTOM_OPEN_MAX = 5, (3, 200), 600
 CUSTOM_KINDS = ("escala", "abierta")
+# The privacy notice the staff reads before answering. Fixed: the consultant sees it, never edits it.
+# What is stored is the company, campaign, area, answers and comment: never who or when.
+PRIVACY_NOTICE = ("No pedimos tu nombre y no guardamos quién responde ni cuándo. Junto a tus respuestas solo se guarda "
+                  "el área que elijas, para comparar resultados. Los resultados se muestran agregados y protegidos.")
 
 # Kept apart from the pilot schema: created on start, so an existing database gains it without
 # any change to its tables.
@@ -155,6 +159,7 @@ class PulseCampaigns:
             "link_code": extra.link_code if extra and row.status == OPEN else None,
             **{name: getattr(extra, name) if extra else None for name in TEXTS},
             "custom_questions": json.loads(extra.custom_questions) if extra and extra.custom_questions else [],
+            "privacy_notice": PRIVACY_NOTICE,
         }
 
     @staticmethod
