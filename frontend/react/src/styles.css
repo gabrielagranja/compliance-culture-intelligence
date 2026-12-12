@@ -1134,7 +1134,6 @@ a.button-primary {
 main.survey-link { padding-top: 0; }
 main.survey-link .pulse-welcome { padding-top: 0; }
 main.survey-link .pulse-welcome-frame { border-top: 0; border-radius: 0 0 var(--radius) var(--radius); }
-main.survey-link > .notice { margin: 1.5rem auto 0; max-width: 1180px; }
 /* Pulse welcome: Dot's banner on top, then the text and the start on a clean background. Sized by
    its own width (container queries), so the consultancy's narrow preview reads like a phone. */
 .pulse-welcome { container-type: inline-size; max-width: 1180px; margin: 0 auto; padding: clamp(12px, 2.5vw, 32px) clamp(12px, 3vw, 40px) 0; }

@@ -888,3 +888,43 @@ button.ws-plot-label[aria-pressed="true"] { color: #24420f; font-weight: 800; bo
   .workspace-card .ws-overview th, .workspace-card .ws-overview td { display: block; padding: 0; border: 0; font-size: .9rem; }
   .ws-overview td:nth-last-child(2), .ws-overview td:last-child { flex-basis: 100%; white-space: normal; }
 }
+
+/* Personalise in three phases (welcome, survey, closing): round numbered markers in the brand green, the one
+   being edited filled; a phase with changes not saved carries its badge. */
+.campaign-phase-nav { display: block; max-width: none; margin: .75rem 0 1rem; padding: 0; }
+.campaign-phases { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .5rem; margin: 0; padding: 0; list-style: none; }
+.campaign-phases button {
+  display: flex; align-items: flex-start; gap: .55rem; width: 100%; height: 100%; padding: .6rem .65rem;
+  border: 1px solid var(--border); border-radius: 12px; background: #fff; font: inherit; color: var(--navy); text-align: left; cursor: pointer;
+}
+.campaign-phases button:hover { border-color: #2f5114; }
+.campaign-phases button:focus-visible { outline: 3px solid #2f5114; outline-offset: 2px; }
+.campaign-phase-n {
+  flex: none; display: grid; place-items: center; width: 1.75rem; height: 1.75rem; border-radius: 50%;
+  border: 2px solid #2f5114; color: #2f5114; font-weight: 700; font-size: .85rem; background: #fff;
+}
+.campaign-phase-text { display: grid; line-height: 1.25; min-width: 0; }
+.campaign-phase-text strong { font-size: .88rem; }
+.campaign-phase-text span { font-size: .74rem; color: var(--secondary); }
+.campaign-phases li.current button { border-color: #2f5114; box-shadow: inset 0 0 0 1px #2f5114; background: #f6f9f2; }
+.campaign-phases li.current .campaign-phase-n { background: #2f5114; color: #fff; }
+.campaign-phases .campaign-pending { justify-self: start; margin-top: .3rem; font-size: .68rem; }
+.campaign-form > .campaign-block + .campaign-block,
+.campaign-form > .campaign-journey + .campaign-block { margin-top: 1rem; }
+.campaign-fixed-text { margin: .25rem 0 0; padding: .7rem .9rem; border-left: 4px solid var(--green); border-radius: 0 8px 8px 0; background: var(--ivory); color: var(--navy); font-size: .9rem; line-height: 1.55; }
+.campaign-saved-text::before { content: "✓ "; color: #2f5114; font-weight: 700; }
+/* The staff's journey with this configuration, screen by screen. */
+.campaign-journey { padding: 1rem 1.1rem; border-radius: 8px; background: #f6f9f2; border: 1px solid #d5e2c8; }
+.campaign-journey h4 { margin: 0 0 .2rem; color: var(--navy); font-size: .95rem; }
+.campaign-journey-total { margin: 0 0 .75rem; color: #2f5114; font-weight: 700; font-size: .85rem; }
+.campaign-journey ol { display: grid; gap: .45rem; margin: 0; padding: 0; list-style: none; position: relative; }
+.campaign-journey li { display: flex; align-items: center; gap: .6rem; font-size: .84rem; color: var(--navy); }
+.campaign-journey li > span:last-child > span { color: var(--secondary); }
+.campaign-journey-n {
+  flex: none; display: grid; place-items: center; width: 1.5rem; height: 1.5rem; border-radius: 50%;
+  background: #2f5114; color: #fff; font-size: .72rem; font-weight: 700;
+}
+.campaign-block .campaign-journey { margin: .25rem 0 .5rem; }
+@media (max-width: 760px) {
+  .campaign-phases { grid-template-columns: 1fr; }
+}

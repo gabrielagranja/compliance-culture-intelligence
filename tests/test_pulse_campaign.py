@@ -113,6 +113,9 @@ def test_the_privacy_notice_says_what_is_stored(client):
     notice = client.get(f"{API_PREFIX}/pulse/link/{link(client)}").json()["notice"]
     assert "quién responde ni cuándo" in notice and "el área que elijas" in notice
     assert "ningún dato de tu equipo" not in notice
+    # The consultant's preview shows the very same notice, to read only.
+    settings = call(client, "GET", "/companies/empresa-1/campaigns/2027-03/settings", CONSULTANT).json()
+    assert settings["privacy_notice"] == notice
 
 
 @pytest.mark.parametrize("field", ["email", "name", "employee_id", "ip", "token", "user"])

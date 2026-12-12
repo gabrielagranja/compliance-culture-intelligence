@@ -19,6 +19,8 @@ export type CampaignSettings = {
   closes_on: string | null;
   link_code: string | null;
   custom_questions: CustomQuestion[];
+  // The privacy notice the staff reads: fixed by the platform, shown to the consultant to read only.
+  privacy_notice?: string;
 } & CampaignTexts;
 // Texts the consultancy may rewrite; null keeps the official one. The twelve questions are never here.
 export type CampaignTexts = { introduction: string | null; open_question: string | null; thanks: string | null };

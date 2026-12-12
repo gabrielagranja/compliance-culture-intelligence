@@ -8,7 +8,7 @@ import EditorialPhoto from "./EditorialPhoto";
 import { Router } from "wouter";
 import { useHashLocation } from "wouter/use-hash-location";
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { answerValues, areas, DONT_KNOW, questionnaire } from "./pulseData";
+import { answerValues, areas, DONT_KNOW, questionnaire, SENT_TEXT } from "./pulseData";
 import { api, ApiError, type CustomQuestion, type PulseCampaign } from "./consultancyApi";
 
 // The scale of the company's own questions; strength, as in the official ones, is options 3 and 4.
@@ -87,8 +87,7 @@ function SurveyLink({ code }: { code: string }) {
         <section aria-label="Encuesta">
           <Pulse link={code} />
         </section>
-        {/* After the survey, so that the banner opens the page. */}
-        <p className="notice">Demostración · Utiliza únicamente datos ficticios.</p>
+
       </main>
     </>
   );
@@ -136,7 +135,8 @@ function Shell() {
         ))}
       </nav>}
       <main id="content" tabIndex={-1} data-view={view}>
-        {view !== "consultoria" && <p className="notice">
+        {/* The Pulse is for the staff: it carries no demo notice; its practice explains itself. */}
+        {view !== "consultoria" && view !== "pulse" && <p className="notice">
           Demostración · Cuestionario en revisión · Utiliza únicamente datos
           ficticios.
         </p>}
@@ -194,9 +194,12 @@ export function Pulse({
 }: {
   visible?: boolean;
   link?: string;
-  preview?: { company: string; campaign: string; welcome?: string; closes_on?: string | null; custom_questions?: CustomQuestion[] } & Partial<Record<"introduction" | "open_question" | "thanks", string | null>>;
+  // notice: the privacy notice the staff reads; start: where the consultant's preview opens (welcome,
+  // first part or closing screen). Neither exists outside the preview.
+  preview?: { company: string; campaign: string; welcome?: string; closes_on?: string | null; custom_questions?: CustomQuestion[];
+    notice?: string; start?: 0 | 1 | 5 } & Partial<Record<"introduction" | "open_question" | "thanks", string | null>>;
 }) {
-  const [step, setStep] = useState(0),
+  const [step, setStep] = useState<number>(preview?.start ?? 0),
     [area, setArea] = useState(""),
     [answers, setAnswers] = useState<Record<string, string>>({}),
     [comment, setComment] = useState(""),
@@ -268,7 +271,14 @@ export function Pulse({
     setAttempted(false);
     setStep(next);
   }
+  // The preview sits next to the editor: it never takes the focus when it appears, only when the consultant
+  // moves through it.
+  const shownOnce = useRef(false);
   useEffect(() => {
+    if (!shownOnce.current) {
+      shownOnce.current = true;
+      if (preview) return;
+    }
     heading.current?.focus();
   }, [step]);
   useEffect(() => {
@@ -325,9 +335,19 @@ export function Pulse({
     );
   return (
     <>
+      {/* Outside the frame of what the staff sees, on every screen: only the consultancy reads this notice. */}
+      {preview && (
+        <div className="pulse-preview-notice" role="note">
+          <span className="pulse-preview-tag" aria-hidden="true">No lo ve la plantilla</span>
+          <p>
+            Vista previa para la consultora: sin envío ni almacenamiento. Las áreas son de ejemplo; cada persona
+            verá las de su empresa.
+          </p>
+        </div>
+      )}
       <p className="eyebrow pulse-progress-label" hidden={step === 0}>
         {step === 5
-          ? sent ? "Respuesta enviada" : "Prueba completada"
+          ? sent || preview ? "Respuesta enviada" : "Prueba completada"
           : Object.keys(answers).length + " de 12 preguntas respondidas"}
       </p>
       <progress
@@ -357,22 +377,12 @@ export function Pulse({
           {step === 4
               ? "Último paso"
               : step === 5
-                ? sent ? "Gracias por tu respuesta" : "Gracias por probar el Pulse"
+                ? sent || preview ? "Gracias por tu respuesta" : "Gracias por probar el Pulse"
                 : `Parte ${step} de 3`}
         </h2>
         )}
         {step === 0 && (
           <div className="pulse-welcome">
-            {/* Outside the frame of what the staff sees: only the consultancy reads this notice. */}
-            {preview && (
-              <div className="pulse-preview-notice" role="note">
-                <span className="pulse-preview-tag" aria-hidden="true">No lo ve la plantilla</span>
-                <p>
-                  Vista previa para la consultora: sin envío ni almacenamiento. Las áreas son de ejemplo; cada persona
-                  verá las de su empresa.
-                </p>
-              </div>
-            )}
             <div className="pulse-welcome-frame">
             {/* Top banner: the photo approved for the Pulse start, without Dot for now (Gabriela, 12-12-2026). */}
             <div className="pulse-banner">
@@ -381,7 +391,7 @@ export function Pulse({
                   a placeholder until logos can be uploaded. */}
               <div className="pulse-brand">
                 <span className="pulse-brand-logo" aria-hidden="true">Logo</span>
-                <strong>{live ? liveCompany : preview ? preview.company : "Empresa de demostración"}</strong>
+                <strong>{live ? liveCompany : preview ? preview.company : "Tu empresa"}</strong>
               </div>
             </div>
             <div className="pulse-welcome-body">
@@ -408,7 +418,13 @@ export function Pulse({
             )}
             </div>
             <div className="pulse-welcome-start">
-            {preview ? null : live ? (
+            {preview ? (
+              preview.notice && (
+                <p className="notice" role="note">
+                  <strong>Tu respuesta es anónima.</strong> {preview.notice}
+                </p>
+              )
+            ) : live ? (
               <p className="notice" role="note">
                 <strong>Tu respuesta es anónima.</strong> {live.data.notice}
               </p>
@@ -548,11 +564,10 @@ export function Pulse({
             <span className="pulse-thanks-icon" aria-hidden="true">✓</span>
             {(sent || preview) && thanks && <p className="pulse-campaign-welcome">{thanks}</p>}
             <p>
-              {sent
-                ? "Tu respuesta se ha enviado de forma anónima. No se ha guardado tu identidad. Ya puedes cerrar esta página."
-                : preview
-                  ? "Vista previa: no se ha enviado ninguna respuesta."
-                  : "Era una prueba local: las respuestas se han borrado y no se ha enviado información."}
+              {/* The preview shows the very text the staff reads; its notice above says nothing was sent. */}
+              {sent || preview
+                ? SENT_TEXT
+                : "Era una prueba local: las respuestas se han borrado y no se ha enviado información."}
             </p>
             {/* After a real answer there is nothing to go back to: no invitation to answer twice. */}
             {!sent && (
