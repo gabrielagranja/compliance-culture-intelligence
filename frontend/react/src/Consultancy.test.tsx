@@ -180,11 +180,11 @@ test("la consultora añade preguntas propias: se ven en la vista previa al escri
   await user.selectOptions(screen.getByLabelText("Tipo de la pregunta 2"), "abierta");
   // The preview walks the staff journey: the own questions appear after the official twelve.
   const preview = screen.getByRole("region", { name: "Cuestionario en vista previa" });
-  await user.selectOptions(within(preview).getByLabelText("Área ficticia"), within(preview).getAllByRole("option")[1].getAttribute("value") ?? "");
-  await user.click(within(preview).getByRole("button", { name: /Comenzar cuestionario/ }));
+  await user.selectOptions(within(preview).getByLabelText("Tu área"), within(preview).getAllByRole("option")[1].getAttribute("value") ?? "");
+  await user.click(within(preview).getByRole("button", { name: /Empezar la encuesta/ }));
   for (let block = 0; block < 3; block++) {
     for (const radio of within(preview).getAllByRole("radio", { name: "No lo sé" })) await user.click(radio);
-    await user.click(within(preview).getByText("Continuar"));
+    await user.click(within(preview).getByRole("button", { name: /^(Siguiente|Revisar y enviar)$/ }));
   }
   expect(within(preview).getByRole("group", { name: "¿Conoces el protocolo de regalos?" })).toBeTruthy();
   expect(within(preview).getByLabelText("¿Qué formación quieres? (Opcional)")).toBeTruthy();
@@ -251,7 +251,7 @@ test("el enlace anónimo abre solo el Pulse de su campaña y responde sin ningun
   location.hash = "#/encuesta/codigo-caducado";
   render(<App />);
   expect(await screen.findByRole("heading", { name: "Encuesta no disponible" })).toBeTruthy();
-  expect(screen.queryByRole("button", { name: /Comenzar cuestionario/ })).toBeNull();
+  expect(screen.queryByRole("button", { name: /Empezar la encuesta/ })).toBeNull();
 });
 
 test("la consultora navega de su cartera a los resultados de una campaña servidos por la API", async () => {

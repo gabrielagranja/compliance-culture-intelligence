@@ -665,6 +665,8 @@ button.ws-plot-label[aria-pressed="true"] { color: #24420f; font-weight: 800; bo
 .workspace-card a.ws-button { display: inline-flex; align-items: center; gap: .4rem; color: #fff; text-decoration: none; }
 .ws-button-secondary, .workspace-card .ws-form .ws-button-secondary { background: #fff; color: #2f5114; box-shadow: inset 0 0 0 1px #2f5114; }
 .ws-button-secondary:hover, .workspace-card .ws-form .ws-button-secondary:hover { background: #eef3e8; }
+/* A secondary link button keeps its green text: the white of the primary link rule made it invisible. */
+.workspace-card a.ws-button-secondary { color: #2f5114; }
 .ws-success { margin: 0 0 1rem; padding: .7rem 1rem; border-left: 4px solid #2f5114; background: #eef3e8; color: var(--navy); font-size: .85rem; }
 .ws-alert { margin: 0 0 1rem; padding: .7rem 1rem; border-left: 4px solid #a33a2b; background: #fbecea; color: #5c1d14; font-size: .85rem; }
 .campaign-head { display: flex; align-items: center; gap: .8rem; }

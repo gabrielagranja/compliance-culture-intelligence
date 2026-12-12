@@ -47,7 +47,7 @@ export const photos: Partial<Record<PhotoSlot, Photo>> = {
   portal: team,
 };
 
-export default function EditorialPhoto({ slot }: { slot: PhotoSlot }) {
+export default function EditorialPhoto({ slot, caption = true }: { slot: PhotoSlot; caption?: boolean }) {
   const photo = photos[slot];
   if (!photo) return null;
   return (
@@ -59,7 +59,7 @@ export default function EditorialPhoto({ slot }: { slot: PhotoSlot }) {
         height={slot === "consultoria-inicio" ? 658 : 941}
         loading="lazy"
       />
-      <figcaption>{photo.credit}</figcaption>
+      {caption && <figcaption>{photo.credit}</figcaption>}
     </figure>
   );
 }

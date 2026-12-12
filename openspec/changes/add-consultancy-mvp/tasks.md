@@ -261,7 +261,7 @@ Cada incremento termina integrado, probado y demostrable. Requisitos previos: `h
 Se recibieron las tres imágenes adjuntas en la sesión. La carpeta `blueprint/referencias-human-culture/` y su README no están en el disco. Las imágenes no se suben a Git.
 
 **Aplicado,** con las cifras y los bloques que devuelve la API, nunca los de las imágenes:
-- **Bienvenida del Pulse:** «Tu voz importa.» con subrayado verde, número real de preguntas, empresa y campaña, botón principal «Comenzar cuestionario →» y la línea «Participación voluntaria · Respuestas anónimas y agregadas». Dot sigue en el inicio del Pulse.
+- **Bienvenida del Pulse:** «Tu voz importa.» con subrayado verde, número real de preguntas, empresa y campaña, botón principal «Comenzar cuestionario →» y la línea «Participación voluntaria · Respuestas anónimas y agregadas». Dot sigue en el inicio del Pulse. *Actualización 12-12-2026 (Gabriela): se retiran esa línea y la palabra «ficticia» de lo que ve la plantilla; el anonimato se explica en el aviso de privacidad.*
 - **Entrada de la consultora:** «La cultura se construye.», selector de empresa en pestañas, botón «Explorar {empresa} →» hacia la evolución, «Entorno de demostración · Datos sintéticos» y, debajo, las campañas de la empresa elegida.
 - **«El pulso de la cultura»** (evolución):
   - empresa y participación de la última campaña;
