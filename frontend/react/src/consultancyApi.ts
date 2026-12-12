@@ -217,7 +217,14 @@ export type InsightSummary = {
   current_version: number;
   approved_version: number | null;
   published_version: number | null;
+  // What the insight measures and for whom (only in the list; the detail carries them in its content).
+  indicator?: InsightIndicator | null;
+  population?: InsightPopulation | null;
+  title_edited?: boolean;
 };
+export type InsightIndicator = { type: "pregunta" | "bloque"; id: string; label: string };
+export type InsightPopulation = { type: "empresa" | "area"; id: string; label: string };
+export type InsightContext = { kind: "publico" | "modelo" | "independiente"; statement: string; evidence: string[]; limitations: string[] };
 export type ActionPlan = {
   id: number;
   insight_id: number;
@@ -238,10 +245,16 @@ export type InsightDetail = InsightSummary & {
     title: string;
     observation: string;
     evidence: string[];
+    indicator?: InsightIndicator | null;
+    population?: InsightPopulation | null;
+    context?: InsightContext[];
     hypotheses: { text: string; origin: Origin }[];
     limitations: string[];
     recommendations: { text: string; origin: Origin }[];
+    /** The engine's figures as stored with the proposal (strength, interval, adjusted probability…). */
+    statistics?: Record<string, unknown>;
   };
+  original?: { title: string };
   versions: { version: number; change_kind: string; author: string; created_at: string; note: string }[];
   comments: { id: number; author: string; created_at: string; text: string }[];
   actions: ActionPlan[];
