@@ -6,7 +6,8 @@ import type { AggregatedResults } from "./pulseData";
 export const API_PREFIX = "/api/v1";
 export const DEMO_HEADER = "X-Demo-User";
 
-export type DemoUser = { id: string; label: string; role: "consultor" | "corporativo" | "empleado" };
+// permissions: to describe each profile only; the server checks every action.
+export type DemoUser = { id: string; label: string; role: "consultor" | "corporativo" | "empleado"; permissions?: string[] };
 export type Company = { id: string; name: string; origin: string };
 export type Campaign = { id: string; label: string; questionnaire_version: string; status: string };
 export type CampaignSettings = {
