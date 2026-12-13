@@ -505,6 +505,7 @@ html:has(.workspace-copilot-launch) { scroll-padding-bottom: 7rem; }
 .ws-side-sub { margin: .25rem 0 0; color: var(--secondary); font-size: var(--text-sm); }
 .ws-side-value { margin: 0; font-size: var(--text-md); font-weight: 600; }
 .ws-note { margin: .3rem 0 0; color: var(--secondary); font-size: var(--text-sm); }
+.ws-data-state { margin: 0 0 1rem; }
 .ws-strong { margin: 0 0 .35rem; font-size: .92rem; font-weight: 700; }
 .ws-link-list { display: grid; gap: .35rem; margin: .2rem 0 0; padding: 0; list-style: none; }
 .workspace-card .ws-link-list a, .ws-link-button { display: inline-flex; align-items: center; gap: .3rem; min-height: 24px; padding: 0; border: 0; background: none; color: var(--green-text); font: 700 var(--text-md) var(--font); text-decoration: none; cursor: pointer; }

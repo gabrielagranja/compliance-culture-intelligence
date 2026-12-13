@@ -44,6 +44,7 @@ export default function AnalysisWorkspace({ data, company, campaign, tab = "resu
       {!published ? (
         <div className="workspace-card"><p role="status">Los resultados de la empresa están protegidos. No se muestran indicadores ni recuentos.</p></div>
       ) : <>
+        <p className="ws-note ws-data-state">{data.synthetic_notice} Cuestionario {data.questionnaire_version}.</p>
         {tab === "resumen" && <>
           <div className="ws-kpis">
             <section className="ws-kpi" aria-labelledby="kpi-participation">
@@ -77,7 +78,7 @@ export default function AnalysisWorkspace({ data, company, campaign, tab = "resu
           </div>
           <details className="workspace-card ws-more">
             <summary>Detalle por población, pregunta y metodología</summary>
-            <Results data={data} title="Detalle completo de la campaña" source={`${data.synthetic_notice} Cuestionario ${data.questionnaire_version}. Calculado y protegido en el servidor.`} />
+            <Results data={data} title="Detalle completo de la campaña" source="Calculado y protegido en el servidor." />
           </details>
         </>}
         {tab === "bloques" && <DimensionComparison dimensions={dimensions} evolution={evolution} campaignLabel={data.campaign.label} links={links} detail />}
@@ -162,7 +163,7 @@ function Areas({ data }: { data: CampaignResults }) {
               {data.areas.map((a) => (
                 <tr key={a.id}>
                   <th scope="row">{a.label}</th>
-                  <td>{a.status === "published" ? "Disponible" : "Protegido"}</td>
+                  <td>{a.status === "published" ? percent(a.participation_percent) : "Protegido"}</td>
                   <td>{a.status === "published" ? "Agregado" : "Grupo protegido"}</td>
                   <td>{a.status === "published"
                     ? <button type="button" className="ws-link-button" aria-expanded={open === a.id} aria-controls="area-detail" onClick={() => setOpen(open === a.id ? null : a.id)}>Ver detalle de {a.label} <span aria-hidden="true">→</span></button>
