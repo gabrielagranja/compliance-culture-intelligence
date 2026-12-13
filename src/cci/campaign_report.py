@@ -45,12 +45,38 @@ reports = Table(
 )
 
 
-def report_content(company: Mapping[str, Any], campaign_id: str, portal: Mapping[str, Any]) -> dict[str, Any]:
-    """The report of one campaign, cut from the portal content (published snapshots only)."""
+NOTE_MAX = 600
+
+
+def report_content(company: Mapping[str, Any], campaign_id: str, portal: Mapping[str, Any],
+                   selection: Mapping[str, Any] | None = None) -> dict[str, Any]:
+    """The report of one campaign, cut from the portal content (published snapshots only).
+
+    ``selection`` (#95) only narrows what is already published: which published findings go in (``insight_ids``,
+    default all), whether results (``include_results``), their evolution (``include_evolution``) and the action plans
+    (``include_actions``) do, and an optional cover note by the consultancy. It can never add anything unpublished.
+    """
+    selection = dict(selection or {})
     results = next((r for r in portal["results"] if r["campaign"]["id"] == campaign_id), None)
     insights = [i for i in portal["insights"] if i["campaign_id"] == campaign_id]
     if results is None and not insights:
         raise ReviewError(409, "No hay resultados ni conclusiones publicados de esta campaña: publícalos antes del informe.")
+    available = [i["insight_id"] for i in insights]
+    wanted = selection.get("insight_ids")
+    if wanted is not None:
+        unknown = sorted(set(wanted) - set(available))
+        if unknown:
+            raise ReviewError(422, "Solo se incluyen conclusiones publicadas de esta campaña.", [str(i) for i in unknown])
+        insights = [i for i in insights if i["insight_id"] in set(wanted)]
+    if not selection.get("include_results", True):
+        results = None
+    elif results is not None and not selection.get("include_evolution", True):
+        results = {k: v for k, v in results.items() if k != "evolution"}
+    note = str(selection.get("note") or "").strip()
+    if len(note) > NOTE_MAX:
+        raise ReviewError(422, f"La nota del informe admite como máximo {NOTE_MAX} caracteres.")
+    if results is None and not insights:
+        raise ReviewError(422, "Selecciona al menos los resultados o una conclusión para el informe.")
     ids = {i["insight_id"] for i in insights}
     return {
         "company": {"id": company["id"], "name": company["name"]},
@@ -58,7 +84,11 @@ def report_content(company: Mapping[str, Any], campaign_id: str, portal: Mapping
         "campaign_label": (results or {}).get("campaign", {}).get("label", campaign_id),
         "results": results,
         "insights": insights,
-        "actions": [a for a in portal["actions"] if a["insight_id"] in ids],
+        "actions": [a for a in portal["actions"] if a["insight_id"] in ids] if selection.get("include_actions", True) else [],
+        # What the consultancy chose for this version; the report still holds only published material.
+        "selection": {"insight_ids": sorted(ids), "include_results": results is not None,
+                      "include_evolution": bool(results and results.get("evolution")),
+                      "include_actions": bool(selection.get("include_actions", True)), "note": note},
         "sources": {
             "results_published_at": (results or {}).get("published_at"),
             "insights": [{"id": i["insight_id"], "version": i["version"], "published_at": i["published_at"],
@@ -124,6 +154,9 @@ def render_pdf(content: Mapping[str, Any], version: int, approved_at: str | None
         pages.write(title, 14, bold=True, gap=0.008)
         pages.write(state[0].upper() + state[1:] + ".", 10, gap=0.004)
         pages.write(content["notice"], 9, gap=0.02)
+        if content.get("selection", {}).get("note"):
+            pages.write("Nota de Ethical Strategists", 11, bold=True, gap=0.002)
+            pages.write(content["selection"]["note"], gap=0.014)
         results = content.get("results")
         if results:
             company = results["company"]
@@ -198,8 +231,9 @@ class ReportStore:
             raise ReviewError(404, "Recurso no encontrado.")
         return row
 
-    def create_draft(self, user: str, company: Mapping[str, Any], campaign_id: str, portal: Mapping[str, Any]) -> int:
-        content = report_content(company, campaign_id, portal)
+    def create_draft(self, user: str, company: Mapping[str, Any], campaign_id: str, portal: Mapping[str, Any],
+                     selection: Mapping[str, Any] | None = None) -> int:
+        content = report_content(company, campaign_id, portal, selection)
         with self.engine.begin() as conn:
             version = (conn.execute(select(reports.c.version).where(
                 reports.c.company_id == company["id"], reports.c.campaign_id == campaign_id)
@@ -209,7 +243,8 @@ class ReportStore:
                 company_id=company["id"], campaign_id=campaign_id, version=version, status=DRAFT,
                 content=json.dumps(content, ensure_ascii=False), pdf=pdf, sha256=hashlib.sha256(pdf).hexdigest(),
                 created_by=user, created_at=self.review.clock()))
-            self.review._audit(conn, user, company["id"], "crear_informe", campaign=campaign_id, report_version=version)
+            self.review._audit(conn, user, company["id"], "crear_informe", campaign=campaign_id, report_version=version,
+                               selection={**content["selection"], "note": bool(content["selection"]["note"])})
         return version
 
     def approve(self, user: Reviewer, company_id: str, campaign_id: str, version: int) -> None:
@@ -237,7 +272,9 @@ class ReportStore:
         with self.engine.connect() as conn:
             rows = conn.execute(query.order_by(reports.c.campaign_id, reports.c.version)).all()
         return [{"campaign_id": r.campaign_id, "version": r.version, "status": r.status, "sha256": r.sha256,
-                 "created_at": r.created_at, "approved_at": r.approved_at} for r in rows]
+                 "created_at": r.created_at, "approved_at": r.approved_at,
+                 # What this version includes: the company only sees approved ones, so this is never a draft's detail.
+                 "selection": json.loads(r.content).get("selection")} for r in rows]
 
     def pdf(self, company_id: str, campaign_id: str, version: int, approved_only: bool) -> tuple[bytes, str]:
         with self.engine.connect() as conn:
