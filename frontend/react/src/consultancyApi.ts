@@ -151,7 +151,10 @@ export type ReportVersion = {
   sha256: string;
   created_at: string;
   approved_at: string | null;
+  /** What this version includes among the published material (#95). */
+  selection?: ReportSelection | null;
 };
+export type ReportSelection = { insight_ids: number[]; include_results: boolean; include_evolution: boolean; include_actions: boolean; note: string };
 export type PortalContent = {
   reports: ReportVersion[];
   company: { id: string; name: string };
@@ -411,8 +414,8 @@ export const review = {
   withdrawResults: (user: string, c: string, k: string) =>
     apiPost(`${company(c)}/campaigns/${encodeURIComponent(k)}/results-publications/withdraw`, user),
   reports: (user: string, c: string) => apiGet<ReportVersion[]>(`${company(c)}/reports`, user),
-  createReport: (user: string, c: string, k: string) =>
-    apiPost<{ version: number }>(`${company(c)}/campaigns/${encodeURIComponent(k)}/reports`, user),
+  createReport: (user: string, c: string, k: string, selection?: ReportSelection) =>
+    apiPost<{ version: number }>(`${company(c)}/campaigns/${encodeURIComponent(k)}/reports`, user, selection),
   approveReport: (user: string, c: string, k: string, v: number) =>
     apiPost(`${company(c)}/campaigns/${encodeURIComponent(k)}/reports/${v}/approve`, user),
 };

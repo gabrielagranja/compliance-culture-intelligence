@@ -11,10 +11,13 @@ import { overviewHref } from "./sections";
 import { dimensionLabel, questionnaire } from "./pulseData";
 import {
   ApiError,
+  api,
   apiDownload,
   reportFile,
   reportPath,
   review,
+  type PortalContent,
+  type ReportSelection,
   type ReportVersion,
   type ActionPlan,
   type InsightDetail,
@@ -783,6 +786,26 @@ function CampaignReport({ me, company, campaign }: { me: Me; company: string; ca
   const campaignName = (id: string) => (campaigns.find((c) => c.id === id)?.label ?? id).toLowerCase();
   const draft = versions?.filter((v) => v.campaign_id === campaign && v.status === "borrador").at(0);
   const approver = me.permissions.includes("aprobar");
+  // What the report may include: only what is already published for this campaign (#95).
+  const [published, setPublished] = useState<PortalContent | null>(null);
+  useEffect(() => {
+    let active = true;
+    api.portal(me.id, company).then((p) => active && setPublished(p), () => active && setPublished(null));
+    return () => { active = false; };
+  }, [me.id, company, tick]);
+  const findings = (published?.insights ?? []).filter((i) => i.campaign_id === campaign);
+  const hasResults = (published?.results ?? []).some((r) => r.campaign.id === campaign);
+  const [skipped, setSkipped] = useState<Set<number>>(new Set());
+  const [withResults, setWithResults] = useState(true);
+  const [withEvolution, setWithEvolution] = useState(true);
+  const [withActions, setWithActions] = useState(true);
+  const [coverNote, setCoverNote] = useState("");
+  const selection: ReportSelection | undefined = published ? {
+    insight_ids: findings.map((i) => i.insight_id).filter((id) => !skipped.has(id)),
+    include_results: hasResults && withResults, include_evolution: withEvolution, include_actions: withActions, note: coverNote.trim(),
+  } : undefined;
+  const empty = !!selection && !selection.include_results && selection.insight_ids.length === 0;
+  const toggle = (id: number) => setSkipped((set) => { const next = new Set(set); if (next.has(id)) next.delete(id); else next.add(id); return next; });
   return (
     <>
       <section className="workspace-card" aria-labelledby="report-title">
@@ -797,7 +820,7 @@ function CampaignReport({ me, company, campaign }: { me: Me; company: string; ca
                   <tr key={`${v.campaign_id}/${v.version}`}>
                     <th scope="row">{companyName} · {campaignName(v.campaign_id)}</th>
                     <td>v{v.version}</td>
-                    <td>{v.status === "aprobado" ? "Aprobado" : "Borrador"}</td>
+                    <td>{v.status === "aprobado" ? "Aprobado" : "Borrador"}{v.selection && <span className="ws-note"> · {v.selection.insight_ids.length} {v.selection.insight_ids.length === 1 ? "conclusión" : "conclusiones"}{v.selection.include_results ? " · resultados" : ""}{v.selection.note ? " · con nota" : ""}</span>}</td>
                     <td>
                       <button type="button" className="ws-link-button" disabled={busy} onClick={() => run(() => apiDownload(reportPath(company, v.campaign_id, v.version), me.id, reportFile(company, v.campaign_id, v.version)), "Informe descargado.")}>
                         {v.status === "aprobado" ? "Descargar PDF" : "Descargar borrador"} v{v.version} <span aria-hidden="true">→</span>
@@ -815,8 +838,24 @@ function CampaignReport({ me, company, campaign }: { me: Me; company: string; ca
         <h3 id="prepare-title">Preparar informe ejecutivo</h3>
         <p className="ws-strong">Contenido publicado · resultados · hallazgos · recomendaciones</p>
         <p className="ws-note">Solo Alejandro puede aprobar el informe y autorizar su publicación. La empresa descarga únicamente versiones aprobadas.</p>
+        {published && (hasResults || findings.length > 0) && <fieldset className="report-selection">
+          <legend>Qué incluye este informe</legend>
+          <p className="ws-note">Solo puedes elegir entre lo ya publicado de esta campaña: no se añade nada nuevo. Cada cambio genera una versión nueva en borrador; las aprobadas no se modifican.</p>
+          {hasResults && <>
+            <label className="ws-check"><input type="checkbox" checked={withResults} onChange={(e) => setWithResults(e.target.checked)} /> Resultados publicados</label>
+            {withResults && <label className="ws-check"><input type="checkbox" checked={withEvolution} onChange={(e) => setWithEvolution(e.target.checked)} /> Con su evolución entre campañas</label>}
+          </>}
+          {findings.map((i) => <label key={i.insight_id} className="ws-check">
+            <input type="checkbox" checked={!skipped.has(i.insight_id)} onChange={() => toggle(i.insight_id)} /> {i.title}
+          </label>)}
+          {findings.length > 0 && <label className="ws-check"><input type="checkbox" checked={withActions} onChange={(e) => setWithActions(e.target.checked)} /> Con los planes de acción publicados</label>}
+          <label htmlFor="report-note">Nota de Ethical Strategists (opcional)</label>
+          <textarea id="report-note" rows={3} maxLength={600} value={coverNote} onChange={(e) => setCoverNote(e.target.value)} aria-describedby="report-note-help" />
+          <p id="report-note-help" className="ws-note">{coverNote.length} de 600 caracteres. Se muestra al inicio del informe y Alejandro la aprueba con él. No incluyas nombres ni datos personales.</p>
+          {empty && <p role="alert" className="ws-alert">Elige al menos los resultados o una conclusión.</p>}
+        </fieldset>}
         <div className="ws-buttons">
-          <button type="button" className="ws-button" disabled={busy} onClick={() => run(() => review.createReport(me.id, company, campaign), "Borrador del informe generado.")}>Generar versión PDF</button>
+          <button type="button" className="ws-button" disabled={busy || empty} onClick={() => run(() => review.createReport(me.id, company, campaign, selection), "Borrador del informe generado.")}>Generar versión PDF</button>
           {approver && <button type="button" className="ws-button" disabled={busy || !draft} onClick={() => draft && run(() => review.approveReport(me.id, company, campaign, draft.version), "Informe aprobado.")}>{draft ? `Aprobar versión ${draft.version}` : "Aprobar versión"}</button>}
         </div>
         {approver && !draft && <p className="ws-note">No hay ningún borrador de esta campaña pendiente de aprobar.</p>}

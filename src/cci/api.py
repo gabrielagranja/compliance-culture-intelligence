@@ -221,6 +221,17 @@ class CampaignSettingsIn(BaseModel):
     expected_version: int | None = None
 
 
+class ReportSelectionIn(BaseModel):
+    """What a report version includes, among what is already published (#95); never adds unpublished material."""
+
+    model_config = {"extra": "forbid"}
+    insight_ids: list[int] | None = None
+    include_results: bool = True
+    include_evolution: bool = True
+    include_actions: bool = True
+    note: str = ""
+
+
 PORTAL_NOTICE = "Contenido revisado y publicado por Ethical Strategists."
 SIMULATED_NOTICE = "Datos simulados: no corresponden a ninguna empresa real."
 
@@ -685,10 +696,12 @@ def create_app(database: Path, rules: PrivacyRules = PRIVACY_RULES, generator: A
     # --- versioned report (task 5.2): built only from the portal snapshots ------------------
 
     @app.post(f"{API_PREFIX}/companies/{{company_id}}/campaigns/{{campaign_id}}/reports", status_code=201)
-    def create_report(company_id: str, campaign_id: str, user: Consultant) -> dict[str, Any]:
+    def create_report(company_id: str, campaign_id: str, user: Consultant,
+                      body: ReportSelectionIn | None = None) -> dict[str, Any]:
         campaign_for(company_id, campaign_id, user)
         company = company_for(company_id, user)
-        version = reports.create_draft(user.id, {"id": company.id, "name": company.name}, campaign_id, portal_content(company))
+        version = reports.create_draft(user.id, {"id": company.id, "name": company.name}, campaign_id,
+                                       portal_content(company), body.model_dump() if body else None)
         return {"campaign_id": campaign_id, "version": version, "status": "borrador"}
 
     @app.post(f"{API_PREFIX}/companies/{{company_id}}/campaigns/{{campaign_id}}/reports/{{version}}/approve")

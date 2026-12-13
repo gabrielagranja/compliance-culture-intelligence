@@ -152,6 +152,13 @@ Cada incremento termina integrado, probado y demostrable. Requisitos previos: `h
 - [x] 5.1 Portal con solo contenido publicado; verificar con pruebas de aislamiento y de publicación.
 - [x] 5.2 Informe versionado descargable solo cuando está aprobado.
 
+### Personalización del informe (#95, 13-12-2026)
+
+- **Inventario del flujo.** Selección de resultados y publicación en el portal (solo Alejandro) → conclusiones y planes publicados → borrador del informe (cualquier consultor) → aprobación (solo Alejandro) → descarga de la versión aprobada por la empresa. El PDF se dibuja de nuevo al aprobar con su fecha; el contenido del borrador no cambia.
+- **Qué se puede personalizar ahora.** Al generar cada versión se elige, entre lo ya publicado de esa campaña: los resultados y su evolución, qué conclusiones entran, los planes de acción y una nota de Ethical Strategists (hasta 600 caracteres, al inicio del informe). La selección queda en la versión y se lista; la auditoría registra qué se eligió, sin el texto de la nota.
+- **Límites.** No se puede añadir nada sin publicar ni dejar el informe vacío. Una versión aprobada no se modifica: cada cambio es una versión nueva en borrador. Alejandro aprueba la nota junto con el informe. Protección de grupos, aislamiento y permisos no cambian.
+- **Pendiente de definir con Alejandro.** Editar el texto de las conclusiones dentro del informe, el orden de las secciones y la imagen de marca del PDF (activos autorizados, #103). Cualquier capacidad nueva se decide antes de implementarla.
+
 ### Notas de la tarea 5.2
 
 - `cci.campaign_report` arma el informe de una campaña **solo** con las instantáneas del portal (resultados publicados, hallazgos publicados y sus planes publicados) y lo dibuja en PDF con matplotlib, que ya era dependencia.

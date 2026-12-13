@@ -14,6 +14,8 @@ const users = [
 const permissions: Record<string, string[]> = { consultora: [], alejandro: ["aprobar", "publicar"] };
 let insight: Record<string, unknown>;
 let llmRun: Record<string, unknown>;
+// Overrides the (empty) published content of the portal for the tests of the report's selection.
+let publishedPortal: Record<string, unknown> | null = null;
 const posts: { url: string; user: string | null; body: unknown }[] = [];
 
 function freshInsight(status = "propuesto") {
@@ -103,7 +105,7 @@ beforeEach(() => {
         ] },
         areas: [{ id: "a", label: "Área A", status: "published" }, { id: "b", label: "Área B", status: "protected" }],
       },
-      "/api/v1/companies/empresa-fixture/portal": { results: [], insights: [], actions: [], reports: [], company: { id: "empresa-fixture", name: "Empresa" }, read_only: true },
+      "/api/v1/companies/empresa-fixture/portal": publishedPortal ?? { results: [], insights: [], actions: [], reports: [], company: { id: "empresa-fixture", name: "Empresa" }, read_only: true },
       "/api/v1/companies/empresa-fixture/reports": [
         { campaign_id: "2026-11", version: 1, status: "borrador", sha256: "x", created_at: "", approved_at: null },
       ],
@@ -113,6 +115,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   cleanup();
+  publishedPortal = null;
   vi.unstubAllGlobals();
   location.hash = "";
 });
@@ -468,6 +471,28 @@ test("el informe de la campaña: borradores para la consultora y aprobación res
   const user = await openReports("alejandro");
   await user.click(await screen.findByRole("button", { name: "Aprobar versión 1" }));
   expect(posts.at(-1)).toMatchObject({ user: "alejandro", url: "/api/v1/companies/empresa-fixture/campaigns/2026-11/reports/1/approve" });
+});
+
+test("el informe solo ofrece lo publicado, permite elegir qué incluye y envía la selección", async () => {
+  publishedPortal = {
+    results: [{ campaign: { id: "2026-11", label: "Noviembre de 2026" }, published_at: "2026-12-07", company: { status: "published", dimensions: [] }, dimensions: [] }],
+    insights: [{ insight_id: 5, version: 1, campaign_id: "2026-11", title: "Revisión de prueba", observation: "o", hypotheses: [], limitations: [], recommendations: [], evidence: [], published_at: "2026-12-07" }],
+    actions: [], reports: [], company: { id: "empresa-fixture", name: "Empresa" }, read_only: true };
+  const user = await openReports("consultora");
+  await screen.findByRole("button", { name: "Descargar borrador v1" });
+  const choose = await screen.findByRole("group", { name: "Qué incluye este informe" });
+  expect(within(choose).getByText(/no se añade nada nuevo/)).toBeTruthy();
+  await user.click(within(choose).getByLabelText("Con los planes de acción publicados"));
+  await user.type(within(choose).getByLabelText("Nota de Ethical Strategists (opcional)"), "Resumen para la dirección.");
+  await user.click(screen.getByRole("button", { name: "Generar versión PDF" }));
+  expect(await screen.findByText("Borrador del informe generado.")).toBeTruthy();
+  expect(posts.at(-1)).toMatchObject({ url: "/api/v1/companies/empresa-fixture/campaigns/2026-11/reports",
+    body: { include_results: true, include_actions: false, note: "Resumen para la dirección." } });
+  // Without any result or finding there is nothing to send.
+  await user.click(within(choose).getByLabelText("Resultados publicados"));
+  await user.click(within(choose).getByLabelText(/Revisión de prueba/));
+  expect(screen.getByText("Elige al menos los resultados o una conclusión.")).toBeTruthy();
+  expect((screen.getByRole("button", { name: "Generar versión PDF" }) as HTMLButtonElement).disabled).toBe(true);
 });
 
 test("Alejandro elige explícitamente qué resultados publica y confirma un resumen antes de publicar", async () => {

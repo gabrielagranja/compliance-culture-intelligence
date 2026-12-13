@@ -716,6 +716,9 @@ button.ws-plot-label[aria-pressed="true"] { color: #24420f; font-weight: 800; bo
 .campaign-base-list { display: grid; gap: .6rem; margin: .7rem 0 0; padding-left: 1.2rem; }
 .campaign-base-list strong { color: var(--navy); font-size: var(--text-md); }
 .campaign-base-list ul { margin: .2rem 0 0; padding-left: 1rem; font-size: var(--text-md); line-height: 1.45; }
+.report-selection { display: grid; gap: .4rem; margin: .8rem 0; padding: .8rem 1rem; border: 1px solid var(--border); border-radius: 8px; }
+.report-selection legend { padding: 0 .4rem; color: var(--navy); font-weight: 700; }
+.report-selection textarea { width: 100%; font: inherit; }
 .campaign-base-id { color: var(--secondary); font-size: var(--text-sm); font-weight: 700; }
 /* Official questions of a draft: rewritten or removed ones are marked in text, not only by colour (REQ-27). */
 .campaign-base-edit { display: grid; gap: .2rem; margin: .7rem 0 0; padding: 0; list-style: none; }
