@@ -108,6 +108,14 @@ def test_detail_resolves_cited_values_thresholds_and_data_origin(client, importe
     assert first["company_id"] == "empresa-1" and first["denominator"] >= 5
     assert detail["rules"]["status"] == "pendiente_de_decision" and detail["rules"]["opportunity_max_percent"] == 50.0
     assert detail["data_origins"] == ["pulse_simulated"]
+    # One entry per context item, in order: its catalog sources and, for public or model context, the map it rests on.
+    assert len(detail["context_detail"]) == len(detail["content"].get("context", []))
+    for item, extra in zip(detail["content"].get("context", []), detail["context_detail"]):
+        assert set(extra) == {"sources", "map_version", "map_status"}
+        if item["kind"] in ("publico", "modelo"):
+            assert extra["map_version"] and "pendiente de validar" in extra["map_status"].lower()
+        else:
+            assert extra["map_version"] is None and extra["map_status"] is None
 
 
 def test_manual_insight_uses_the_same_evidence_check(client):

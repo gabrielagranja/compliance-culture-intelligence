@@ -1124,3 +1124,55 @@ html:has(.review-dialog[open]) { overflow: hidden; }
 .review-idea-card details ul { margin: .3rem 0 0; padding-left: 1rem; font-size: var(--text-sm); }
 .review-idea-card .ws-button { justify-self: start; }
 @media (max-width: 640px) { .review-idea-cards { grid-template-columns: 1fr; } .review-idea-card .ws-button { justify-self: stretch; min-height: 44px; } }
+
+/* Review panel in three sections (Resultado, Interpretación, Recomendación y decisión): native disclosure, so what is
+   typed stays when a section closes; each summary is a full-width, keyboard-reachable control with visible focus. */
+.review-part { margin-top: .9rem; border: 1px solid var(--border); border-radius: 8px; background: #fff; }
+.review-part > summary { display: flex; flex-wrap: wrap; align-items: baseline; gap: .2rem .8rem; padding: .75rem 1rem; cursor: pointer; list-style: none; border-radius: 8px; }
+.review-part > summary::-webkit-details-marker { display: none; }
+.review-part > summary::before { content: "▸"; color: var(--green-text); transition: transform .15s; }
+.review-part[open] > summary::before { transform: rotate(90deg); }
+.review-part > summary:hover { background: #f7f8f4; }
+.review-part-title { font-weight: 700; font-size: var(--text-lg, 1.1rem); color: var(--navy); }
+.review-part-hint { color: var(--secondary); font-size: var(--text-sm); }
+.review-part-body { padding: 0 1rem 1rem; border-top: 1px solid var(--border); }
+.review-part > summary:focus-visible, .review-context > summary:focus-visible, .review-history > summary:focus-visible, .review-method > summary:focus-visible,
+.review-panel .ws-link-button:focus-visible, .review-panel .ws-button:focus-visible { outline: 3px solid var(--focus, #2859a1); outline-offset: 2px; }
+.review-context { margin-top: .4rem; }
+.review-context > summary { cursor: pointer; color: var(--green-text); font-weight: 700; font-size: var(--text-md); }
+.review-context-list { display: grid; gap: .6rem; margin: .5rem 0 0; padding: 0; list-style: none; }
+.review-context-list li { padding: .6rem .8rem; border: 1px solid var(--border); border-radius: 6px; }
+.review-context-name { margin: 0 0 .3rem; font-weight: 700; }
+.review-context-list dl { display: grid; gap: .25rem; margin: 0; }
+.review-context-list dl div { display: grid; grid-template-columns: minmax(7rem, 9rem) 1fr; gap: .6rem; font-size: var(--text-sm); }
+.review-context-list dt { color: var(--secondary); }
+.review-context-list dd { margin: 0; }
+.review-comment-list { display: grid; gap: .45rem; margin: .3rem 0 .6rem; padding: 0; list-style: none; }
+.review-comment-list li { padding: .45rem .7rem; border-left: 3px solid var(--border); background: #f7f8f4; font-size: var(--text-sm); }
+.review-comment-meta { display: block; color: var(--secondary); font-size: var(--text-xs); }
+.review-recommend-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem 1.2rem; margin: .4rem 0 .6rem; }
+.review-recommend-actions.is-composing > * { flex: 1 1 100%; }
+.review-add-recommendation { display: grid; gap: .5rem; width: 100%; padding: .8rem .9rem; border-radius: 6px; background: #f7f8f4; }
+.review-add-recommendation textarea { width: 100%; min-height: 6.5rem; box-sizing: border-box; }
+.review-add-recommendation .ws-note { margin: 0; }
+.review-add-recommendation .ws-buttons { margin-top: 0; }
+.review-history-list { display: grid; gap: .3rem; margin: .4rem 0 0; padding-left: 1.2rem; font-size: var(--text-sm); }
+.review-history-note { display: block; color: var(--secondary); }
+.review-decision-state { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem .7rem; }
+.review-decision-state h4 { margin: 0 !important; font-size: var(--text-sm); color: var(--secondary); text-transform: uppercase; letter-spacing: .06em; }
+.review-decision .ws-button { border-radius: 999px; }
+.review-more { display: grid; gap: .5rem; }
+.review-more-list { display: flex; flex-wrap: wrap; gap: .4rem 1.2rem; margin: 0; padding: .5rem .8rem; list-style: none; border-radius: 6px; background: #f7f8f4; }
+.review-effect { flex: 1 1 100%; }
+@media (max-width: 640px) {
+  .review-part > summary { padding: .7rem .8rem; min-height: 44px; }
+  .review-part-body { padding: 0 .8rem .9rem; }
+  .review-context-list dl div { grid-template-columns: 1fr; gap: .05rem; }
+  .review-recommend-actions .ws-button, .review-add-recommendation .ws-button { width: 100%; min-height: 44px; }
+  .review-add-recommendation .ws-buttons { display: grid; gap: .4rem; justify-items: center; }
+  .review-more-list { display: grid; }
+  .review-more-list .ws-link-button { min-height: 44px; text-align: left; }
+}
+/* The sticky decision footer never hides the focused field: scrolling into view leaves room for it. */
+.review-dialog { scroll-padding-bottom: 10rem; }
+@media (max-width: 640px) { .review-dialog { scroll-padding-bottom: 1rem; } }

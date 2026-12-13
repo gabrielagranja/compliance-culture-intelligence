@@ -252,31 +252,81 @@ test("si no se conoce con certeza el texto de la pregunta se indica y no se inve
 
 test("la colaboradora revisa y propone un descarte justificado, sin aprobar ni publicar", async () => {
   const user = await open("consultora");
-  expect(screen.queryByRole("button", { name: "Aprobar" })).toBeNull();
-  expect(screen.queryByRole("button", { name: "Publicar" })).toBeNull();
-  await user.click(screen.getByRole("button", { name: "Otros estados de revisión" }));
+  expect(screen.queryByRole("button", { name: /^Aprobar/ })).toBeNull();
+  expect(screen.queryByRole("button", { name: /^Publicar/ })).toBeNull();
+  expect(screen.getByText("La aprobación y la publicación corresponden a Alejandro.")).toBeTruthy();
+  // Secondary actions live under «Más opciones», only those this profile may take: no withdrawal, no final discard.
+  await user.click(screen.getByRole("button", { name: "Más opciones" }));
+  expect(screen.queryByRole("button", { name: "Retirar publicación" })).toBeNull();
+  await user.click(screen.getByRole("button", { name: "Cambiar estado de revisión" }));
   const state = screen.getByLabelText("Nuevo estado");
   expect(within(state).queryByRole("option", { name: "Descartado" })).toBeNull();
   await user.selectOptions(state, "descarte_propuesto");
+  expect(screen.getByText(/Propone descartarla; Alejandro decide. Requiere motivo./)).toBeTruthy();
+  expect((screen.getByRole("button", { name: "Cambiar estado" }) as HTMLButtonElement).disabled).toBe(true);
+  await user.type(screen.getByLabelText("Motivo (obligatorio)"), "Duplica otro hallazgo.");
   await user.click(screen.getByRole("button", { name: "Cambiar estado" }));
-  expect((await screen.findByRole("alert")).textContent).toContain("Justifica la propuesta de descarte");
-  await user.type(screen.getByLabelText("Nota o justificación"), "Duplica otro hallazgo.");
-  await user.click(screen.getByRole("button", { name: "Cambiar estado" }));
-  expect((await screen.findByRole("status")).textContent).toContain("Estado actualizado");
+  expect(await screen.findByText("Estado actualizado.")).toBeTruthy();
   const last = posts.at(-1)!;
   expect(last.user).toBe("consultora");
   expect(last.body).toEqual({ status: "descarte_propuesto", base_version: 1, note: "Duplica otro hallazgo." });
   // The short way: «Proponer descarte» needs a reason before it can be sent.
+  await user.click(screen.getByRole("button", { name: "Más opciones" }));
   await user.click(screen.getByRole("button", { name: "Proponer descarte" }));
   expect((screen.getByRole("button", { name: "Enviar propuesta de descarte" }) as HTMLButtonElement).disabled).toBe(true);
-  expect(screen.getByText(/Las acciones se planifican desde las recomendaciones de un hallazgo aprobado/)).toBeTruthy();
+  expect(screen.getByText("Las acciones se planifican cuando la observación está aprobada.")).toBeTruthy();
+}, 15000);
+
+test("el panel se organiza en tres secciones; Resultado abierta y lo escrito se conserva al cerrar otra", async () => {
+  insight = {
+    ...freshInsight("aprobado"), published_version: 1,
+    content: { ...freshInsight().content, context: [{ kind: "publico", statement: "Las encuestas públicas describen la viabilidad percibida.", evidence: ["ext-1"], limitations: ["No describe a esta empresa."] }] },
+    context_detail: [{ sources: ["Encuesta pública de referencia"], map_version: "2026-12-04", map_status: "Propuesta de trabajo pendiente de validar con Ethical Strategists" }],
+  };
+  const user = await open("alejandro");
+  const parts = document.querySelectorAll<HTMLDetailsElement>("details.review-part");
+  expect([...parts].map((d) => d.querySelector(".review-part-title")!.textContent)).toEqual(["Resultado", "Interpretación", "Recomendación y decisión"]);
+  expect([...parts].map((d) => d.open)).toEqual([true, false, false]);
+  expect(screen.getAllByText("Aprobada (versión 1) · Publicada (versión 1)").length).toBeGreaterThan(0);
+  // Comments: where they are visible, and the typed text survives closing and reopening the section.
+  await user.click(within(parts[1]).getByText("Interpretación"));
+  expect(screen.getByText(/la empresa no tiene acceso y nunca se publican/)).toBeTruthy();
+  await user.type(screen.getByLabelText("Comentario"), "Contrastar con RR. HH.");
+  await user.click(within(parts[1]).getByText("Interpretación"));
+  await user.click(within(parts[1]).getByText("Interpretación"));
+  expect((screen.getByLabelText("Comentario") as HTMLTextAreaElement).value).toBe("Contrastar con RR. HH.");
+  // External context, folded, with its provenance and the pending validation of the relation.
+  await user.click(screen.getByText(/Ver contexto/));
+  expect(screen.getByText("Es contexto externo; no describe ni se compara directamente con esta empresa.")).toBeTruthy();
+  expect(screen.getByText("Encuesta pública de referencia")).toBeTruthy();
+  expect(screen.getByText(/Pendiente de validar: mapa 2026-12-04/)).toBeTruthy();
+  // History in singular, without invented events; the publisher's secondary action explains its real effect.
+  expect(screen.getByText("Historial (1 versión · sin comentarios)")).toBeTruthy();
+  await user.click(screen.getByRole("button", { name: "Más opciones" }));
+  await user.click(screen.getByRole("button", { name: "Retirar publicación" }));
+  expect(screen.getByText(/La aprobación se mantiene y podrá publicarse de nuevo/)).toBeTruthy();
+  expect(reviewPosts().some((p) => p.url.endsWith("/withdraw"))).toBe(false);  // nothing happens before confirming
+}, 15000);
+
+test("«Añadir recomendación» explica la nueva versión antes de guardar y envía la lista completa", async () => {
+  insight = freshInsight("aprobado");
+  const user = await open("consultora");
+  await user.click(screen.getByRole("button", { name: "Añadir recomendación" }));
+  expect(screen.getByText(/Guardar crea la versión 2 de la observación, con la misma evidencia. Como está aprobada, volverá a revisión y habrá que aprobar la versión 2./)).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Editar textos de la observación" })).toBeNull();  // one composer at a time
+  await user.type(screen.getByLabelText("Nueva recomendación"), "Formar a los mandos.");
+  await user.click(screen.getByRole("button", { name: "Guardar" }));
+  expect(posts.at(-1)).toMatchObject({
+    url: "/api/v1/companies/empresa-fixture/insights/5/versions",
+    body: { base_version: 1, note: "", recommendations: ["Revisar objetivos con los mandos.", "Formar a los mandos."] },
+  });
 }, 15000);
 
 test("Alejandro aprueba, y desde la recomendación aprobada se crea un plan de acción", async () => {
   const user = await open("alejandro");
-  await user.click(screen.getByRole("button", { name: "Aprobar" }));
+  await user.click(screen.getByRole("button", { name: "Aprobar versión 1" }));
   expect(posts.at(-1)).toMatchObject({ user: "alejandro", body: { version: 1 } });
-  expect(await screen.findByRole("button", { name: "Publicar" })).toBeTruthy(); // publishing stays a separate step
+  expect(await screen.findByRole("button", { name: "Publicar versión 1" })).toBeTruthy(); // publishing stays a separate step
   expect(reviewPosts().some((p) => p.url.endsWith("/publish"))).toBe(false);
   await user.type(screen.getByLabelText("Acción"), "Taller con mandos");
   await user.type(screen.getByLabelText("Responsable (persona o rol)"), "Dirección de Operaciones");
@@ -294,8 +344,10 @@ test("una propuesta del motor sin recomendaciones se edita, se aprueba y permite
   engineProposal.content.recommendations = [];
   insight = engineProposal;
   const user = await open("alejandro");
-  expect(screen.getByText(/Todavía no hay recomendaciones: añádelas/)).toBeTruthy();
-  await user.click(screen.getByRole("button", { name: "Editar observación y recomendaciones" }));
+  expect(screen.getByText("Todavía no hay recomendaciones.")).toBeTruthy();
+  // With none yet, adding one is the main action; editing the other texts stays a secondary link.
+  expect(screen.getByRole("button", { name: "Añadir recomendación" }).className).toBe("ws-button");
+  await user.click(screen.getByRole("button", { name: "Editar textos de la observación" }));
   expect((screen.getByRole("button", { name: "Guardar borrador" }) as HTMLButtonElement).disabled).toBe(true);
   await user.click(screen.getByRole("button", { name: /Añadir recomendación/ }));
   await user.type(screen.getByLabelText("Recomendación 1"), "Reunir a los mandos para revisar objetivos.");
@@ -305,8 +357,8 @@ test("una propuesta del motor sin recomendaciones se edita, se aprueba y permite
   expect(edit.url).toBe("/api/v1/companies/empresa-fixture/insights/5/versions");
   // Only the changed field travels; the evidence is never sent, so it cannot be dropped.
   expect(edit.body).toEqual({ base_version: 1, note: "Recomendación de la consultora.", recommendations: ["Reunir a los mandos para revisar objetivos."] });
-  expect((await screen.findByText(/Borrador guardado como versión 2, en revisión/)).textContent).toContain("«Aprobar»");
-  await user.click(await screen.findByRole("button", { name: "Aprobar" }));
+  expect((await screen.findByText(/Borrador guardado como versión 2, en revisión/)).textContent).toContain("«Aprobar versión 2»");
+  await user.click(await screen.findByRole("button", { name: "Aprobar versión 2" }));
   expect(posts.at(-1)).toMatchObject({ body: { version: 2 } });
   await user.type(await screen.findByLabelText("Acción"), "Taller con mandos");
   await user.type(screen.getByLabelText("Responsable (persona o rol)"), "Dirección de Operaciones");
@@ -323,7 +375,7 @@ test("la edición avisa de que un hallazgo aprobado vuelve a revisión y de las 
     approved_revision: 1, published_revision: null,
   });
   const user = await open("consultora");
-  await user.click(screen.getByRole("button", { name: "Editar observación y recomendaciones" }));
+  await user.click(screen.getByRole("button", { name: "Editar textos de la observación" }));
   expect(screen.getByText(/vuelve a revisión: hay que aprobarla de nuevo/)).toBeTruthy();
   await user.click(screen.getByRole("button", { name: "Quitar recomendación 1" }));
   expect(screen.getByText(/La acción «Taller con mandos» quedará marcada/)).toBeTruthy();

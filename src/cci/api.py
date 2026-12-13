@@ -498,8 +498,16 @@ def create_app(database: Path, rules: PrivacyRules = PRIVACY_RULES, generator: A
             origins = sorted(conn.execute(select(pilot.responses.c.origin).distinct().where(
                 pilot.responses.c.company_id == company_id,
                 pilot.responses.c.campaign_id == detail["campaign_id"])).scalars())
+        # External context: where each item comes from and whether the map linking it is still pending validation.
+        map_status = str(resources.client_questions.get("status") or "")
+        context_detail = [{
+            "sources": [catalog.evidence[e].source for e in item.get("evidence", []) if e in catalog and catalog.evidence[e].source],
+            "map_version": resources.client_questions.get("version") if item.get("kind") in ("publico", "modelo") else None,
+            "map_status": map_status if item.get("kind") in ("publico", "modelo") else None,
+        } for item in detail["content"].get("context", [])]
         return {
             "evidence_detail": [catalog.evidence[e].model_dump(mode="json") for e in cited],
+            "context_detail": context_detail,
             "rules": FINDING_RULES.to_dict(),
             "data_origins": origins,
         }

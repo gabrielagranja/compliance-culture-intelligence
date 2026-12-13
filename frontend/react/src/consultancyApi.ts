@@ -262,6 +262,8 @@ export type InsightDetail = InsightSummary & {
   rules?: { strength_min_percent: number; opportunity_max_percent: number; relevant_change_points: number; stability_margin_points: number; alpha: number; status: string };
   /** Origin of the campaign's answers (e.g. «pulse_simulated»). */
   data_origins?: string[];
+  /** Per context item, in order: its catalog sources and, for public-source and model context, the client-questions map it rests on. */
+  context_detail?: { sources: string[]; map_version: string | null; map_status: string | null }[];
   versions: { version: number; change_kind: string; author: string; created_at: string; note: string }[];
   comments: { id: number; author: string; created_at: string; text: string }[];
   actions: ActionPlan[];
