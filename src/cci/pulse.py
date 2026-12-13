@@ -40,6 +40,9 @@ QUESTIONNAIRE_PATH = SHARED_DIR / "questionnaire-v2.json"
 DEMO_AREAS_PATH = SHARED_DIR / "demo-areas.json"
 
 DONT_KNOW = "dont_know"
+# «Prefiero no indicarlo» (#70): a response with no area. It counts in the company total and in the complementary
+# suppression of the areas, but it is never published as a group.
+UNSPECIFIED = "sin_indicar"
 VALID_VALUES = ("1", "2", "3", "4")
 ALLOWED_RESPONSE_FIELDS = frozenset({"area", "comment"})
 
@@ -161,7 +164,7 @@ def validate_response(response: Mapping[str, Any], questionnaire: Questionnaire,
     if extra:
         raise PulseError(f"Field not allowed in an anonymous response: {', '.join(extra)}")
     area = str(response.get("area") or "")
-    if area not in {a.id for a in areas}:
+    if area != UNSPECIFIED and area not in {a.id for a in areas}:
         raise PulseError(f"Field 'area': unknown area {area!r}.")
     clean = {"area": area}
     for question_id in questionnaire.question_ids:
@@ -283,14 +286,14 @@ MODIFIED = "modificada"
 REMOVED = "quitada"
 
 
-def protected_areas(received: Mapping[str, int], minimum: int) -> dict[str, str]:
+def protected_areas(received: Mapping[str, int], minimum: int, hidden: Mapping[str, str] | None = None) -> dict[str, str]:
     """Areas to hide and why: no responses, small groups, plus complementary suppression.
 
     An area with no responses has nothing to protect, so it does not trigger
     complementary suppression. Small areas do, one or several, until the hidden
     areas add up to the minimum (``cci.privacy.suppress_partition``).
     """
-    return suppress_partition(received, minimum)
+    return suppress_partition(received, minimum, hidden)
 
 
 def _hidden_cells(counts: Mapping[str, int], minimum: int, hidden_areas: Mapping[str, str]) -> dict[str, str]:
@@ -396,6 +399,8 @@ def aggregate(
     has_comment = frame["comment"].astype(str).str.strip() != ""
     subsets = {area.id: frame[frame["area"] == area.id] for area in areas}
     received = {area_id: int(len(subset)) for area_id, subset in subsets.items()}
+    # Responses with no area: hidden from the start, but still part of what the company total reveals by difference.
+    unspecified = frame[frame["area"] == UNSPECIFIED]
     comments = {area_id: int(has_comment[frame["area"] == area_id].sum()) for area_id in subsets}
     strength = questionnaire.strength_values
     counts = {
@@ -406,13 +411,17 @@ def aggregate(
     total = int(len(frame))
     headcount = sum(area.headcount for area in areas)
 
-    hidden_areas = protected_areas(received, minimum)
+    unspecified_hidden = {UNSPECIFIED: UNSPECIFIED}
+    hidden_areas = protected_areas({**received, UNSPECIFIED: int(len(unspecified))}, minimum, unspecified_hidden)
     hidden_questions: dict[str, dict[str, str]] = {area_id: {} for area_id in subsets}
     for question in questionnaire.questions:
         valid = {area_id: counts[area_id][question.id].valid for area_id in subsets}
+        valid[UNSPECIFIED] = question_counts(unspecified, question.id, strength).valid
         for area_id, reason in _hidden_cells(valid, minimum, hidden_areas).items():
-            hidden_questions[area_id][question.id] = reason
-    hidden_comments = _hidden_cells(comments, minimum, hidden_areas)
+            if area_id in subsets:
+                hidden_questions[area_id][question.id] = reason
+    hidden_comments = _hidden_cells({**comments, UNSPECIFIED: int(has_comment[frame["area"] == UNSPECIFIED].sum())},
+                                    minimum, hidden_areas)
 
     company: dict[str, Any] = {"status": "published" if total >= minimum else "protected"}
     if company["status"] == "published":

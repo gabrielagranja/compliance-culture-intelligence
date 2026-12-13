@@ -41,7 +41,7 @@ from cci.copilot import Copilot
 from cci.pulse_campaign import CLOSED, DRAFT, OPEN, PRIVACY_NOTICE, TEXTS, PulseCampaigns
 from cci.privacy import PRIVACY_RULES, PrivacyRules
 from cci.segmentation import align_across_campaigns, crossing
-from cci.pulse import aggregate, load_questionnaire
+from cci.pulse import UNSPECIFIED, aggregate, load_questionnaire
 from cci.storage import Origin
 
 API_PREFIX = "/api/v1"
@@ -353,7 +353,8 @@ def create_app(database: Path, rules: PrivacyRules = PRIVACY_RULES, generator: A
         row = company_for(company_id, user)
         with engine.connect() as conn:
             area_rows = conn.execute(
-                select(pilot.areas).where(pilot.areas.c.company_id == company_id).order_by(pilot.areas.c.position)
+                select(pilot.areas).where(pilot.areas.c.company_id == company_id, pilot.areas.c.id != UNSPECIFIED)
+                .order_by(pilot.areas.c.position)
             ).all()
         return CompanyDetail(id=row.id, name=row.name, origin=row.origin, areas=[AreaOut(id=a.id, label=a.label) for a in area_rows])
 
