@@ -1,6 +1,6 @@
 # Requisitos del MVP y trazabilidad
 
-**Actualizado:** 11-12-2026 (estado de H22) · 9-12-2026 (integración de #47, #48 y #63; REQ-26 y REQ-27) · **Mantiene:** Gabriela Granja
+**Actualizado:** 13-12-2026 (REQ-27 en borrador) · 11-12-2026 (estado de H22) · 9-12-2026 (integración de #47, #48 y #63; REQ-26 y REQ-27) · **Mantiene:** Gabriela Granja
 
 Registro de los requisitos de Ethical Strategists para el MVP del ciclo de consultoría, con su estado, su especificación y su criterio de aceptación. El comportamiento detallado vive en OpenSpec; las decisiones de arquitectura, en `docs/adr/`. Procedencia: [acta del 6-12-2026](../session-notes/2026-12-06-requisitos-mvp-y-decisiones.md).
 
@@ -40,7 +40,7 @@ Registro de los requisitos de Ethical Strategists para el MVP del ciclo de consu
 | REQ-24 | Evaluación del modelo: discriminación, calibración, subgrupos, usos | Confirmado | `improve-model-evaluation-reporting`, `docs/model/harassment-v1-evaluacion.md` | Brier de referencia, aviso de calibración y muestras insuficientes marcadas |
 | REQ-25 | Microsoft Foundry y Azure | Fuera del MVP | ADR 0003 | — |
 | REQ-26 | Preguntas propias de cada empresa en una campaña, fuera de indicadores, evolución y hallazgos | Confirmado (Gabriela, 9-12-2026) | `add-campaign-questionnaire-editing` | Resultados solo de toda la empresa y con el mínimo de publicación; indicadores oficiales sin cambios |
-| REQ-27 | Editar las 12 preguntas oficiales en una campaña | Confirmado (Gabriela, 9-12-2026, con la conformidad de Ethical Strategists que ella comunica; pendiente de acta) | `add-campaign-questionnaire-editing` | Una pregunta modificada y su dimensión quedan fuera de indicadores y evolución; se implementa después de la demostración |
+| REQ-27 | Editar las 12 preguntas oficiales en una campaña | Confirmado (Gabriela, 9-12-2026, con la conformidad de Ethical Strategists que ella comunica; pendiente de acta) | `add-campaign-questionnaire-editing` | Implementado en borrador (tareas 2.1–2.3, 13-12-2026): una pregunta modificada o quitada y su dimensión quedan fuera de indicadores, evolución, hallazgos, informe y portal. Pendientes: reordenar y la edición de encuestas abiertas (#93) |
 | REQ-29 | Personalizar la bienvenida de la encuesta con el logo y el nombre de cada empresa | Propuesto por el cliente (Gabriela, 12-12-2026); pendiente de especificar | — | Hoy solo hay un hueco visual con el nombre. Falta decidir dónde se guarda el logo de cada empresa, quién puede cambiarlo, qué formatos y tamaños se aceptan y cómo se revisa antes de publicarlo |
 
 ## Trazabilidad de los hallazgos de la auditoría del 6-12-2026

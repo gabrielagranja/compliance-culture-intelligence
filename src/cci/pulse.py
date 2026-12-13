@@ -276,6 +276,11 @@ def dimension_percent(counts: Sequence[QuestionCounts], method: DimensionMethod)
 
 
 INSUFFICIENT = "insufficient"
+# An official question the consultancy rewrote or removed in a campaign (REQ-27): it measures something else,
+# so it and its dimension stay out of every official figure of that campaign.
+EXCLUDED = "excluded"
+MODIFIED = "modificada"
+REMOVED = "quitada"
 
 
 def protected_areas(received: Mapping[str, int], minimum: int) -> dict[str, str]:
@@ -304,17 +309,25 @@ def _block(
     questionnaire: Questionnaire,
     config: PulseConfig,
     reference: Mapping[str, Any] | None,
+    excluded: Mapping[str, str] | None = None,
 ) -> dict[str, Any]:
     """Questions and dimensions of one published group, with the company as reference.
 
     ``hidden`` maps the questions that cannot be published to their reason. A
     dimension is published only when all its questions are, so it never adds
-    information about a hidden question.
+    information about a hidden question. ``excluded`` maps the official questions
+    rewritten or removed in the campaign to why: they and their dimensions carry
+    no figure at all.
     """
+    excluded = excluded or {}
     questions = []
     for question in questionnaire.questions:
         c = counts[question.id]
         item: dict[str, Any] = {"id": question.id, "dimension": question.dimension}
+        if question.id in excluded:
+            item.update(status=EXCLUDED, reason=excluded[question.id])
+            questions.append(item)
+            continue
         if question.id in hidden:
             if hidden[question.id] == INSUFFICIENT:
                 item["status"] = INSUFFICIENT
@@ -335,6 +348,9 @@ def _block(
     dimensions = []
     for dimension_id, label in questionnaire.dimensions.items():
         members = questionnaire.questions_of(dimension_id)
+        if any(q.id in excluded for q in members):
+            dimensions.append({"id": dimension_id, "label": label, "status": EXCLUDED, "reason": MODIFIED})
+            continue
         enough = all(q.id not in hidden for q in members)
         item = {"id": dimension_id, "label": label, "status": "published" if enough else INSUFFICIENT}
         if enough:
@@ -361,13 +377,20 @@ def aggregate(
     areas: Sequence[Area],
     config: PulseConfig = PulseConfig(),
     rules: PrivacyRules = PRIVACY_RULES,
+    excluded: Mapping[str, str] | None = None,
 ) -> dict[str, Any]:
     """Aggregated, protected panel output. Never includes responses, comments or ids.
 
     Every count below the publication minimum is hidden, and so is any count
     that could be deduced by subtracting the published areas from the company:
     areas, the valid answers of each question and the number of comments.
+    ``excluded``: official questions rewritten or removed in this campaign (question id to
+    ``modificada`` or ``quitada``); neither they nor their dimensions are calculated.
     """
+    excluded = dict(excluded or {})
+    unknown = sorted(set(excluded) - set(questionnaire.question_ids))
+    if unknown or any(reason not in (MODIFIED, REMOVED) for reason in excluded.values()):
+        raise PulseError(f"Excluded questions not valid: {excluded!r}")
     require_origin(frame, Origin.PULSE_SIMULATED)
     minimum = rules.minimum_publication
     has_comment = frame["comment"].astype(str).str.strip() != ""
@@ -398,7 +421,7 @@ def aggregate(
         if total_comments >= minimum:
             company["comments"] = total_comments
         company_hidden = {q: INSUFFICIENT for q, c in company_counts.items() if c.valid < minimum}
-        company.update(_block(company_counts, company_hidden, questionnaire, config, None))
+        company.update(_block(company_counts, company_hidden, questionnaire, config, None, excluded))
     else:
         company["reason"] = SMALL_GROUP
 
@@ -418,11 +441,16 @@ def aggregate(
         }
         if area.id not in hidden_comments:
             item["comments"] = comments[area.id]
-        item.update(_block(counts[area.id], hidden_questions[area.id], questionnaire, config, reference))
+        item.update(_block(counts[area.id], hidden_questions[area.id], questionnaire, config, reference, excluded))
         published_areas.append(item)
 
     return {
         "questionnaire_version": questionnaire.version,
+        # Whether every official question was asked as written; if not, which ones were not.
+        "questionnaire_intact": not excluded,
+        "excluded_questions": [
+            {"id": q.id, "dimension": q.dimension, "reason": excluded[q.id]} for q in questionnaire.questions if q.id in excluded
+        ],
         "config": config.to_dict(),
         "privacy": rules.to_dict(),
         "origin": Origin.PULSE_SIMULATED.value,

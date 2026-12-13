@@ -3,8 +3,12 @@
 - A consultant of the company prepares a campaign as a draft (one at a time),
   edits every text that does not change the methodology (name, welcome,
   introduction, the open question's wording, the closing message and the
-  planned closing date), previews it and opens it; then closes it. The twelve
-  questions, their scale and the anonymity and ethics-channel notices are fixed.
+  planned closing date), previews it and opens it; then closes it. The scale
+  and the anonymity and ethics-channel notices are fixed.
+- While a draft, the consultant may also rewrite or remove official questions
+  (REQ-27). Such a question measures something else: it and its dimension stay
+  out of every official figure of the campaign (``excluded``), and each of the
+  three parts of the questionnaire keeps at least one official question.
 - Up to five questions of the company's own may follow the official twelve: an
   agreement scale (1-4 or "No lo sé") or an open answer. They never enter the
   indicators, the evolution or the findings: their answers live in their own
@@ -36,7 +40,9 @@ from typing import Any, Mapping
 from sqlalchemy import Column, Integer, MetaData, String, Table, Text, delete, func, inspect, insert, select, text, update
 
 from cci import pilot
-from cci.pulse import DONT_KNOW, VALID_VALUES, Area, PulseError, Questionnaire, validate_response
+from dataclasses import replace as replace_fields
+
+from cci.pulse import DONT_KNOW, MODIFIED, REMOVED, VALID_VALUES, Area, PulseError, Questionnaire, validate_response
 from cci.review import ReviewError, ReviewStore
 from cci.storage import Origin
 
@@ -48,6 +54,9 @@ TEXTS = {"introduction": 600, "open_question": 200, "thanks": 300}
 # The company's own questions: never part of the indicators, the evolution or the findings.
 CUSTOM_MAX, CUSTOM_TEXT, CUSTOM_OPEN_MAX = 5, (3, 200), 600
 CUSTOM_KINDS = ("escala", "abierta")
+# A rewritten official question: same limits as the questionnaire's wording. The twelve are shown in
+# three parts of four; each part keeps at least one official question.
+BASE_TEXT, PART_SIZE = (3, 300), 4
 # The privacy notice the staff reads before answering. Fixed: the consultant sees it, never edits it.
 # What is stored is the company, campaign, area, answers and comment: never who or when.
 PRIVACY_NOTICE = ("No pedimos tu nombre y no guardamos quién responde ni cuándo. Junto a tus respuestas solo se guarda "
@@ -68,6 +77,9 @@ campaign_settings = Table(
     *(Column(name, Text, nullable=True) for name in TEXTS),
     # JSON list of the company's own questions: [{"id": "E1", "text": ..., "kind": "escala" | "abierta"}].
     Column("custom_questions", Text, nullable=True),
+    # JSON object of the official questions changed in this campaign: {"P06": "new wording", "P11": null}.
+    # A text rewrites the question; null removes it. Absent: asked as written.
+    Column("base_changes", Text, nullable=True),
 )
 # Answers to the company's own questions, apart from the official ones so no indicator can read them.
 # Like every response: no user, time, address or code.
@@ -83,7 +95,7 @@ def _add_missing_columns(engine) -> None:
     """A database created before the editable texts existed gains their columns; nothing is removed."""
     present = {c["name"] for c in inspect(engine).get_columns("campaign_settings")}
     with engine.begin() as conn:
-        for name in (*TEXTS, "custom_questions"):
+        for name in (*TEXTS, "custom_questions", "base_changes"):
             if name not in present:
                 conn.execute(text(f"ALTER TABLE campaign_settings ADD COLUMN {name} TEXT"))
 
@@ -159,6 +171,7 @@ class PulseCampaigns:
             "link_code": extra.link_code if extra and row.status == OPEN else None,
             **{name: getattr(extra, name) if extra else None for name in TEXTS},
             "custom_questions": json.loads(extra.custom_questions) if extra and extra.custom_questions else [],
+            "base_changes": json.loads(extra.base_changes) if extra and extra.base_changes else {},
             "privacy_notice": PRIVACY_NOTICE,
         }
 
@@ -177,15 +190,56 @@ class PulseCampaigns:
             clean.append({"id": f"E{number}", "text": wording, "kind": question["kind"]})
         return json.dumps(clean, ensure_ascii=False) if clean else None
 
+    def _base_changes(self, changes: Mapping[str, Any]) -> str | None:
+        """Validated changes to the official questions; a text equal to the official one is no change."""
+        official = {q.id: q.text for q in self.questionnaire.questions}
+        clean: dict[str, str | None] = {}
+        for question_id, value in changes.items():
+            if question_id not in official:
+                raise ReviewError(422, f"La pregunta {question_id!r} no es una pregunta oficial del cuestionario.")
+            if value is None:
+                clean[question_id] = None
+                continue
+            wording = str(value).strip()
+            if wording == official[question_id].strip():
+                continue
+            if not BASE_TEXT[0] <= len(wording) <= BASE_TEXT[1]:
+                raise ReviewError(422, f"Cada pregunta base debe tener entre {BASE_TEXT[0]} y {BASE_TEXT[1]} caracteres.")
+            clean[question_id] = wording
+        ids = self.questionnaire.question_ids
+        for start in range(0, len(ids), PART_SIZE):
+            part = ids[start:start + PART_SIZE]
+            if all(clean.get(q, "") is None for q in part):
+                raise ReviewError(422, f"La parte {start // PART_SIZE + 1} del cuestionario debe conservar al menos una pregunta.")
+        ordered = {q: clean[q] for q in ids if q in clean}
+        return json.dumps(ordered, ensure_ascii=False) if ordered else None
+
+    def excluded(self, company_id: str, campaign_id: str) -> dict[str, str]:
+        """Official questions out of this campaign's figures: question id to «modificada» or «quitada»."""
+        with self.engine.connect() as conn:
+            stored = conn.execute(select(campaign_settings.c.base_changes).where(
+                campaign_settings.c.company_id == company_id, campaign_settings.c.campaign_id == campaign_id)).scalar()
+        return {q: REMOVED if v is None else MODIFIED for q, v in (json.loads(stored) if stored else {}).items()}
+
+    def asked(self, company_id: str, campaign_id: str) -> Questionnaire:
+        """The questionnaire this campaign's staff answers: without the official questions it removed."""
+        removed = {q for q, reason in self.excluded(company_id, campaign_id).items() if reason == REMOVED}
+        if not removed:
+            return self.questionnaire
+        return replace_fields(self.questionnaire, questions=tuple(q for q in self.questionnaire.questions if q.id not in removed))
+
     def custom_questions(self, company_id: str, campaign_id: str) -> list[dict[str, str]]:
         return self.settings(company_id, campaign_id)["custom_questions"]
 
     def personalise(self, user: str, company_id: str, campaign_id: str, label: str | None,
                     welcome: str | None, closes_on: str | None, texts: Mapping[str, str | None] | None = None,
-                    custom: list[Mapping[str, Any]] | None = None) -> dict[str, Any]:
+                    custom: list[Mapping[str, Any]] | None = None,
+                    base_changes: Mapping[str, Any] | None = None) -> dict[str, Any]:
         values: dict[str, Any] = {}
         if custom is not None:
             values["custom_questions"] = self._custom(custom)
+        if base_changes is not None:
+            values["base_changes"] = self._base_changes(base_changes)
         for name, value in (texts or {}).items():
             if name not in TEXTS or value is None:
                 continue
@@ -222,6 +276,11 @@ class PulseCampaigns:
                                                                   welcome=values.pop("welcome", ""), **values))
                 else:
                     conn.execute(update(campaign_settings).where(key).values(**values))
+            if "base_changes" in values:
+                changed = json.loads(values["base_changes"]) if values["base_changes"] else {}
+                self.review._audit(conn, user, company_id, "modificar_preguntas_base", campaign=campaign_id,
+                                   modified=[q for q, v in changed.items() if v is not None],
+                                   removed=[q for q, v in changed.items() if v is None])
             self.review._audit(conn, user, company_id, "personalizar_campana", campaign=campaign_id)
         return self.settings(company_id, campaign_id)
 
@@ -284,7 +343,8 @@ class PulseCampaigns:
         with self.engine.connect() as conn:
             return conn.execute(
                 select(pilot.campaigns, campaign_settings.c.welcome, campaign_settings.c.closes_on,
-                       *(campaign_settings.c[name] for name in TEXTS), campaign_settings.c.custom_questions)
+                       *(campaign_settings.c[name] for name in TEXTS), campaign_settings.c.custom_questions,
+                       campaign_settings.c.base_changes)
                 .join(campaign_settings, (campaign_settings.c.company_id == pilot.campaigns.c.company_id)
                       & (campaign_settings.c.campaign_id == pilot.campaigns.c.id))
                 .where(campaign_settings.c.link_code == code, pilot.campaigns.c.status == OPEN)).first()
@@ -335,8 +395,9 @@ class PulseCampaigns:
                 raise ReviewError(422, f"Field '{question['id']}': longer than {CUSTOM_OPEN_MAX} characters.")
             elif value.strip():
                 own[question["id"]] = value
+        asked = self.asked(company_id, campaign_id)
         try:
-            clean = validate_response(response, self.questionnaire, self.areas(company_id, campaign_id))
+            clean = validate_response(response, asked, self.areas(company_id, campaign_id))
         except PulseError as error:
             raise ReviewError(422, str(error)) from error
         with self.engine.begin() as conn:
@@ -345,7 +406,7 @@ class PulseCampaigns:
                 origin=Origin.PULSE_SIMULATED.value, comment=clean["comment"]))
             conn.execute(insert(pilot.answers), [
                 {"response_id": result.inserted_primary_key[0], "question_id": q, "value": clean[q]}
-                for q in self.questionnaire.question_ids])
+                for q in asked.question_ids])
             if own:
                 conn.execute(insert(custom_answers), [
                     {"response_id": result.inserted_primary_key[0], "question_id": q, "value": v} for q, v in own.items()])

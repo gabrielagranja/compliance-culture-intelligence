@@ -7,7 +7,10 @@ between campaigns. Rules:
 - campaigns are compared only when they share the questionnaire version;
 - a value is shown only where it is published in that campaign;
 - a group protected in any compared campaign is protected in the whole
-  comparison, so the series never shows it for some campaigns and not others.
+  comparison, so the series never shows it for some campaigns and not others;
+- a dimension left out of the indicators of any compared campaign (an official
+  question rewritten or removed, REQ-27) is left out of the whole comparison:
+  only what was asked as written in every campaign is compared.
 """
 
 from __future__ import annotations
@@ -15,6 +18,7 @@ from __future__ import annotations
 from typing import Any, Mapping, Sequence
 
 NOT_COMPARABLE = "not_comparable"
+EXCLUDED = "excluded"
 PROTECTED_IN_SOME_CAMPAIGN = "protegido_en_alguna_campana"
 
 
@@ -52,6 +56,12 @@ def campaign_evolution(campaigns: Sequence[Mapping[str, Any]], outputs: Sequence
             + ". Sus resultados no se comparan.",
         }
     dimensions = outputs[0]["dimensions"]
+    excluded = {q["dimension"] for o in outputs for q in o.get("excluded_questions", [])}
+
+    def series_of(dimension_id: str, per_campaign: Sequence[Mapping[str, float | None]]) -> dict[str, Any]:
+        if dimension_id in excluded:
+            return {"status": EXCLUDED, **_series([None] * len(per_campaign))}
+        return _series([values.get(dimension_id) for values in per_campaign])
 
     def group_series(groups: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
         if any(g.get("status") != "published" for g in groups):
@@ -60,7 +70,7 @@ def campaign_evolution(campaigns: Sequence[Mapping[str, Any]], outputs: Sequence
         return {
             "status": "published",
             "participation_percent": [g["participation_percent"] for g in groups],
-            "dimensions": {d["id"]: _series([values.get(d["id"]) for values in per_campaign]) for d in dimensions},
+            "dimensions": {d["id"]: series_of(d["id"], per_campaign) for d in dimensions},
         }
 
     area_ids = [a["id"] for a in outputs[0]["areas"]]
@@ -74,6 +84,7 @@ def campaign_evolution(campaigns: Sequence[Mapping[str, Any]], outputs: Sequence
         "questionnaire_version": versions.pop(),
         "privacy": outputs[-1]["privacy"],
         "dimensions": dimensions,
+        "excluded_dimensions": [d["id"] for d in dimensions if d["id"] in excluded],
         "company": group_series([o["company"] for o in outputs]),
         "areas": areas,
     }

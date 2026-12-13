@@ -203,18 +203,20 @@ class CustomQuestionIn(BaseModel):
 
 
 class CampaignSettingsIn(BaseModel):
-    """Only what does not change the methodology: the questionnaire is the same in every campaign."""
+    """The campaign's texts and questions. Changing an official question takes it out of the figures (REQ-27)."""
 
     model_config = {"extra": "forbid"}
     label: str | None = None
     welcome: str | None = None
     closes_on: str | None = None
-    # Rewritten texts; an empty string goes back to the official one. The twelve questions are not here.
+    # Rewritten texts; an empty string goes back to the official one.
     introduction: str | None = None
     open_question: str | None = None
     thanks: str | None = None
     # The company's own questions, replaced as a whole; an empty list removes them.
     custom_questions: list[CustomQuestionIn] | None = None
+    # Official questions changed in this campaign, replaced as a whole: a text rewrites one, null removes it.
+    base_changes: dict[str, str | None] | None = None
 
 
 PORTAL_NOTICE = "Contenido revisado y publicado por Ethical Strategists."
@@ -362,7 +364,8 @@ def create_app(database: Path, rules: PrivacyRules = PRIVACY_RULES, generator: A
             raise HTTPException(403, "Los resultados de la campaña aún no están publicados para la empresa.")
         with engine.connect() as conn:
             frame, campaign_areas = pilot.campaign_frame(conn, company_id, campaign_id, questionnaire)
-        output = aggregate(frame, questionnaire, campaign_areas, rules=rules)
+        output = aggregate(frame, questionnaire, campaign_areas, rules=rules,
+                           excluded=pulse_campaigns.excluded(company_id, campaign_id))
         output["campaign"] = {"company_id": company_id, "id": campaign.id, "label": campaign.label}
         output["synthetic_notice"] = "Datos sintéticos de un escenario diseñado; no describen ninguna organización real."
         return output
@@ -376,7 +379,8 @@ def create_app(database: Path, rules: PrivacyRules = PRIVACY_RULES, generator: A
         outputs = []
         for row in rows:
             frame, campaign_areas = pilot.campaign_frame(conn, company_id, row.id, questionnaire)
-            outputs.append(aggregate(frame, questionnaire, campaign_areas, rules=rules))
+            outputs.append(aggregate(frame, questionnaire, campaign_areas, rules=rules,
+                                     excluded=pulse_campaigns.excluded(company_id, row.id)))
         return rows, outputs
 
     @app.get(f"{API_PREFIX}/companies/{{company_id}}/evolution")
@@ -737,7 +741,8 @@ def create_app(database: Path, rules: PrivacyRules = PRIVACY_RULES, generator: A
 
     def protected_crossing(conn, company_id: str, campaign_id: str, variable: dict[str, Any]) -> dict[str, Any]:
         frame, campaign_areas = pilot.campaign_frame(conn, company_id, campaign_id, questionnaire, [variable["id"]])
-        main = aggregate(frame, questionnaire, campaign_areas, rules=rules)
+        main = aggregate(frame, questionnaire, campaign_areas, rules=rules,
+                         excluded=pulse_campaigns.excluded(company_id, campaign_id))
         return crossing(frame, questionnaire, main, variable, rules)
 
     @app.get(f"{API_PREFIX}/companies/{{company_id}}/campaigns/{{campaign_id}}/segments/{{variable_id}}")
@@ -808,7 +813,8 @@ def create_app(database: Path, rules: PrivacyRules = PRIVACY_RULES, generator: A
         return pulse_campaigns.personalise(user.id, company_id, campaign_id, body.label, body.welcome, body.closes_on,
                                            {name: getattr(body, name) for name in TEXTS},
                                            None if body.custom_questions is None
-                                           else [q.model_dump() for q in body.custom_questions])
+                                           else [q.model_dump() for q in body.custom_questions],
+                                           body.base_changes)
 
     @app.delete(campaign_path, status_code=204)
     def discard_campaign(company_id: str, campaign_id: str, user: Consultant) -> Response:
@@ -856,6 +862,7 @@ def create_app(database: Path, rules: PrivacyRules = PRIVACY_RULES, generator: A
             "closes_on": campaign.closes_on,
             **{name: getattr(campaign, name) for name in TEXTS},
             "custom_questions": pulse_campaigns.custom_questions(campaign.company_id, campaign.id),
+            "base_changes": json.loads(campaign.base_changes) if campaign.base_changes else {},
             "questionnaire_version": campaign.questionnaire_version,
             "areas": [{"id": a.id, "label": a.label} for a in pulse_campaigns.areas(campaign.company_id, campaign.id)],
             "notice": PRIVACY_NOTICE,
