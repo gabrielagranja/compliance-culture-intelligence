@@ -633,7 +633,7 @@ function CampaignQr({ url, label }: { url: string; label: string }) {
   </figure>;
 }
 
-type Confirming = "open" | "discard" | "close" | null;
+type Confirming = "open" | "discard" | "close" | "version" | null;
 
 type Notice = { kind: "status" | "alert"; text: string } | null;
 
@@ -653,7 +653,8 @@ function CustomResults({ user, company, campaign, companyName }: { user: string;
           <tbody>{questions.map((q) => <tr key={q.id}>
             <th scope="row">{q.text}</th>
             <td>{q.protected
-              ? q.kind === "escala" ? `Protegida: menos de ${minimum} respuestas válidas` : `Protegida: menos de ${minimum} respuestas`
+              ? q.changed ? "Sin resultado: se cambió con la encuesta abierta y sus respuestas mezclan preguntas distintas"
+              : q.kind === "escala" ? `Protegida: menos de ${minimum} respuestas válidas` : `Protegida: menos de ${minimum} respuestas`
               : q.kind === "escala"
                 ? `Fortaleza ${q.strength} % (bastante o totalmente de acuerdo) · «No lo sé» ${q.dont_know} % · ${q.valid} respuestas válidas`
                 : `${q.answered} de ${q.received} personas respondieron. Los textos no se muestran.`}</td>
@@ -669,9 +670,9 @@ const editorSteps: { id: Step; title: string; text: string }[] = [
   { id: "revisa", title: "Revisa", text: "Comprueba lo que verá la plantilla" },
   { id: "envia", title: "Envía", text: "Enlace, QR o correo" },
 ];
-// An open or closed campaign is no longer edited: its configuration is only read, next to its link or results.
+// An open campaign is edited by publishing a new version (#93); a closed one is only read.
 const readSteps = (status: string): { id: Step; title: string; text: string }[] => [
-  { id: "personaliza", title: "Configuración", text: "Solo lectura" },
+  { id: "personaliza", title: "Configuración", text: status === "abierta" ? "Editar publicando una versión" : "Solo lectura" },
   { id: "envia", title: status === "abierta" ? "Enlace" : "Resultados", text: status === "abierta" ? "Enlace, QR o correo" : "Respuestas y preguntas propias" },
 ];
 
@@ -837,6 +838,10 @@ function CampaignDetail({ user, company, companyName, settings, reload, message,
   const [confirming, setConfirming] = useState<Confirming>(null);
   const [busy, setBusy] = useState(false);
   const draft = settings.status === "borrador";
+  // An open campaign is edited too: saving publishes its next version, and the link serves that one (#93).
+  const open = settings.status === "abierta";
+  const editable = draft || open;
+  const version = settings.versions?.at(-1)?.version ?? 1;
   const texts = {
     introduction: rewritten(introduction, officialIntro),
     open_question: rewritten(openQuestion, officialOpen),
@@ -858,7 +863,7 @@ function CampaignDetail({ user, company, companyName, settings, reload, message,
     encuesta: block.base || block.abierta || block.propias,
     cierre: block.agradecimiento,
   };
-  const dirty = draft && (pending.bienvenida || pending.encuesta || pending.cierre);
+  const dirty = editable && (pending.bienvenida || pending.encuesta || pending.cierre);
   const pendingNames = phases.filter((p) => pending[p.id]).map((p) => p.title).join(", ");
   const nextPhase = phases[phases.findIndex((p) => p.id === phase) + 1];
   const run = async (action: () => Promise<unknown>, after: () => void, done?: string) => {
@@ -883,16 +888,18 @@ function CampaignDetail({ user, company, companyName, settings, reload, message,
     for (const key of changedTexts) body[key] = texts[key] ?? "";
     if (ownChanged) body.custom_questions = cleanOwn;
     if (baseChanged) body.base_changes = baseChanges;
-    void run(() => api.personaliseCampaign(user, company, settings.id, body), () => { reload(); if (next) setStep(next); }, "Cambios guardados.");
+    if (open) body.expected_version = version;
+    void run(() => api.personaliseCampaign(user, company, settings.id, body), () => { reload(); if (next) setStep(next); },
+      open ? `Versión ${version + 1} publicada: el enlace ya la muestra.` : "Cambios guardados.");
   };
   // While a draft, the preview follows what is being typed; afterwards, what the staff really sees.
-  const shown = draft
+  const shown = editable
     ? { label, welcome, closes_on: closesOn || null, ...texts,
         custom_questions: cleanOwn.filter((q) => q.text).map((q, i) => ({ id: `E${i + 1}`, ...q })), base_changes: baseChanges }
     : { label: settings.label, welcome: settings.welcome, closes_on: settings.closes_on, introduction: settings.introduction, open_question: settings.open_question, thanks: settings.thanks,
         custom_questions: settings.custom_questions ?? [], base_changes: savedBase };
   const steps = draft ? editorSteps : readSteps(settings.status);
-  const previewStart = draft && step === "personaliza" ? phaseStart[phase] : 0;
+  const previewStart = editable && step === "personaliza" ? phaseStart[phase] : 0;
   const active = steps.findIndex((s) => s.id === step);
   const url = settings.link_code ? surveyUrl(settings.link_code) : "";
   const ownList = (questions: CustomQuestion[]) => questions.length
@@ -933,7 +940,7 @@ function CampaignDetail({ user, company, companyName, settings, reload, message,
             </li>)}
           </ol>
         </nav>
-        {step === "personaliza" && draft && <section className="workspace-card" aria-labelledby="campaign-setup-title">
+        {step === "personaliza" && editable && <section className="workspace-card" aria-labelledby="campaign-setup-title">
           <h3 id="campaign-setup-title">Personaliza la encuesta</h3>
           <p className="ws-note">En el orden en que la vive la plantilla. La vista previa muestra cada parte mientras escribes.</p>
           <nav className="campaign-phase-nav" aria-label="Partes de la encuesta">
@@ -949,7 +956,12 @@ function CampaignDetail({ user, company, companyName, settings, reload, message,
               </li>)}
             </ol>
           </nav>
-          <form className="ws-form campaign-form" onSubmit={(e) => { e.preventDefault(); save(); }}>
+          {open && <p className="campaign-readonly" role="note">
+            <strong>Encuesta abierta · versión {version}.</strong> Al guardar se publica la versión {version + 1} y el enlace pasa a
+            mostrarla. Quien ya empezó termina con la versión que vio y su respuesta cuenta igual. Las cifras nunca se
+            separan por versión: una pregunta base cambiada en cualquier versión queda fuera de los indicadores de toda la encuesta.
+          </p>}
+          <form className="ws-form campaign-form" onSubmit={(e) => { e.preventDefault(); if (open) setConfirming("version"); else save(); }}>
             {phase === "bienvenida" && <>
               <CampaignBlock id="datos" n={1} title="Datos" pending={block.datos}>
                 <p className="campaign-field-read"><span>Empresa</span> <strong>{companyName}</strong></p>
@@ -1042,23 +1054,33 @@ function CampaignDetail({ user, company, companyName, settings, reload, message,
             {fixed}
             <div className="campaign-savebar">
               <p className="campaign-save-state" aria-live="polite">
-                <span className="ws-status">Borrador</span>{" "}
+                <span className="ws-status">{open ? `Abierta · versión ${version}` : "Borrador"}</span>{" "}
                 {dirty ? <span className="campaign-pending-text">Cambios sin guardar en {pendingNames}. La plantilla no los verá hasta que los guardes.</span> : <span className="campaign-saved-text">Todos los cambios están guardados.</span>}
               </p>
               <div className="campaign-actions">
-                <button type="submit" className="ws-button" disabled={!dirty || busy}>Guardar cambios</button>
+                <button type="submit" className="ws-button" disabled={!dirty || busy}>{open ? `Publicar versión ${version + 1}` : "Guardar cambios"}</button>
                 {nextPhase
                   ? <button type="button" className="ws-button ws-button-secondary" onClick={() => setPhase(nextPhase.id)}>
                     Siguiente: {nextPhase.title} <span aria-hidden="true">→</span>
                   </button>
-                  : <button type="button" className="ws-button ws-button-secondary" disabled={busy} onClick={() => (dirty ? save("revisa") : setStep("revisa"))}>
+                  : open ? null : <button type="button" className="ws-button ws-button-secondary" disabled={busy} onClick={() => (dirty ? save("revisa") : setStep("revisa"))}>
                     {dirty ? "Guardar y revisar" : "Continuar: revisar"} <span aria-hidden="true">→</span>
                   </button>}
               </div>
+              {confirming === "version" && <div className="campaign-confirm" role="group" aria-label="Confirmar nueva versión">
+                <p><strong>¿Publicar la versión {version + 1} de «{settings.label}»?</strong> El enlace mostrará los cambios a quien
+                  empiece desde ahora; quien ya empezó termina con la versión {version} y su respuesta cuenta igual.</p>
+                <LeftOutNotice changes={baseChanges} />
+                {leftOut(savedBase).questions.some((q) => !(q.id in baseChanges)) && <p className="ws-note">
+                  Las preguntas cambiadas en versiones anteriores siguen fuera de los indicadores aunque recuperen el texto oficial.
+                </p>}
+                <button type="button" className="ws-button" disabled={busy} onClick={() => save()}>Sí, publicar la versión {version + 1}</button>
+                <button type="button" className="ws-button ws-button-secondary" onClick={() => setConfirming(null)}>Cancelar</button>
+              </div>}
             </div>
           </form>
         </section>}
-        {step === "personaliza" && !draft && <section className="workspace-card" aria-labelledby="campaign-setup-title">
+        {step === "personaliza" && !editable && <section className="workspace-card" aria-labelledby="campaign-setup-title">
           <h3 id="campaign-setup-title">Configuración de la encuesta</h3>
           <p className="campaign-readonly" role="note">
             <strong>Solo lectura.</strong> {settings.status === "abierta"

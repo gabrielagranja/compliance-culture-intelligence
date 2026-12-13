@@ -217,6 +217,8 @@ class CampaignSettingsIn(BaseModel):
     custom_questions: list[CustomQuestionIn] | None = None
     # Official questions changed in this campaign, replaced as a whole: a text rewrites one, null removes it.
     base_changes: dict[str, str | None] | None = None
+    # Open campaign: the version being edited; a change publishes the next one (#93).
+    expected_version: int | None = None
 
 
 PORTAL_NOTICE = "Contenido revisado y publicado por Ethical Strategists."
@@ -814,7 +816,7 @@ def create_app(database: Path, rules: PrivacyRules = PRIVACY_RULES, generator: A
                                            {name: getattr(body, name) for name in TEXTS},
                                            None if body.custom_questions is None
                                            else [q.model_dump() for q in body.custom_questions],
-                                           body.base_changes)
+                                           body.base_changes, body.expected_version)
 
     @app.delete(campaign_path, status_code=204)
     def discard_campaign(company_id: str, campaign_id: str, user: Consultant) -> Response:
@@ -863,6 +865,8 @@ def create_app(database: Path, rules: PrivacyRules = PRIVACY_RULES, generator: A
             **{name: getattr(campaign, name) for name in TEXTS},
             "custom_questions": pulse_campaigns.custom_questions(campaign.company_id, campaign.id),
             "base_changes": json.loads(campaign.base_changes) if campaign.base_changes else {},
+            # The version shown; the response carries it back, so a newer one published meanwhile changes nothing.
+            "version": (pulse_campaigns.versions(campaign.company_id, campaign.id) or [{"version": None}])[-1]["version"],
             "questionnaire_version": campaign.questionnaire_version,
             "areas": [{"id": a.id, "label": a.label} for a in pulse_campaigns.areas(campaign.company_id, campaign.id)],
             "notice": PRIVACY_NOTICE,

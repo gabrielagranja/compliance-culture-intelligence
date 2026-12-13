@@ -9,6 +9,14 @@
   (REQ-27). Such a question measures something else: it and its dimension stay
   out of every official figure of the campaign (``excluded``), and each of the
   three parts of the questionnaire keeps at least one official question.
+- An open campaign can still be edited (#93): each saved change publishes a new
+  version, kept in ``campaign_versions``, and the link serves the latest one. A
+  response is stored with the version its person saw (``response_versions``),
+  also when a newer one was published while answering. The calculation rule is
+  the same for the whole campaign: an official question changed in any version
+  stays out with its dimension in every version, and a company question changed
+  in place shows no result. Nothing is ever counted or published per version,
+  so a version never splits the responses into smaller groups.
 - Up to five questions of the company's own may follow the official twelve: an
   agreement scale (1-4 or "No lo sé") or an open answer. They never enter the
   indicators, the evolution or the findings: their answers live in their own
@@ -89,6 +97,25 @@ custom_answers = Table(
     Column("question_id", String, primary_key=True),
     Column("value", Text, nullable=False),
 )
+
+
+# Versions of an open campaign: what the staff saw from ``published_at`` on. Never used to split results.
+campaign_versions = Table(
+    "campaign_versions", metadata,
+    Column("company_id", String, primary_key=True),
+    Column("campaign_id", String, primary_key=True),
+    Column("version", Integer, primary_key=True),
+    Column("content", Text, nullable=False),
+    Column("published_at", String, nullable=False),
+)
+# The version each response answered. Kept apart from the response and never shown or counted per version.
+response_versions = Table(
+    "response_versions", metadata,
+    Column("response_id", Integer, primary_key=True),
+    Column("version", Integer, nullable=False),
+)
+# What the staff sees and a new version may change.
+CONTENT = ("welcome", "closes_on", *TEXTS, "custom_questions", "base_changes")
 
 
 def _add_missing_columns(engine) -> None:
@@ -173,7 +200,35 @@ class PulseCampaigns:
             "custom_questions": json.loads(extra.custom_questions) if extra and extra.custom_questions else [],
             "base_changes": json.loads(extra.base_changes) if extra and extra.base_changes else {},
             "privacy_notice": PRIVACY_NOTICE,
+            # Versions published while open: their number and date only, never how many answered each one.
+            "versions": [{"version": v["version"], "published_at": v["published_at"]} for v in self.versions(company_id, campaign_id)],
         }
+
+    @staticmethod
+    def _content(extra: Any) -> dict[str, Any]:
+        if extra is None:
+            return {name: None for name in CONTENT}
+        return {name: getattr(extra, name) for name in CONTENT}
+
+    def versions(self, company_id: str, campaign_id: str) -> list[dict[str, Any]]:
+        with self.engine.connect() as conn:
+            rows = conn.execute(select(campaign_versions).where(
+                campaign_versions.c.company_id == company_id, campaign_versions.c.campaign_id == campaign_id)
+                .order_by(campaign_versions.c.version)).all()
+        return [{"version": r.version, "published_at": r.published_at, "content": json.loads(r.content)} for r in rows]
+
+    def _publish_version(self, conn, user: str, company_id: str, campaign_id: str) -> int:
+        """Store what the staff sees now as the next version of the open campaign."""
+        key = (campaign_settings.c.company_id == company_id) & (campaign_settings.c.campaign_id == campaign_id)
+        extra = conn.execute(select(campaign_settings).where(key)).first()
+        last = conn.execute(select(func.max(campaign_versions.c.version)).where(
+            campaign_versions.c.company_id == company_id, campaign_versions.c.campaign_id == campaign_id)).scalar() or 0
+        conn.execute(insert(campaign_versions).values(company_id=company_id, campaign_id=campaign_id, version=last + 1,
+                                                      content=json.dumps(self._content(extra), ensure_ascii=False),
+                                                      published_at=self.review.clock()))
+        if last:
+            self.review._audit(conn, user, company_id, "publicar_version_encuesta", campaign=campaign_id, version=last + 1)
+        return last + 1
 
     @staticmethod
     def _custom(questions: list[Mapping[str, Any]]) -> str | None:
@@ -215,26 +270,55 @@ class PulseCampaigns:
         return json.dumps(ordered, ensure_ascii=False) if ordered else None
 
     def excluded(self, company_id: str, campaign_id: str) -> dict[str, str]:
-        """Official questions out of this campaign's figures: question id to «modificada» or «quitada»."""
+        """Official questions out of this campaign's figures, in any of its versions: id to «modificada» or «quitada».
+
+        A question rewritten in one version and removed in another counts as rewritten: it was asked differently.
+        """
         with self.engine.connect() as conn:
             stored = conn.execute(select(campaign_settings.c.base_changes).where(
                 campaign_settings.c.company_id == company_id, campaign_settings.c.campaign_id == campaign_id)).scalar()
-        return {q: REMOVED if v is None else MODIFIED for q, v in (json.loads(stored) if stored else {}).items()}
+        all_changes = [json.loads(stored) if stored else {}]
+        all_changes += [json.loads(v["content"]["base_changes"] or "{}") for v in self.versions(company_id, campaign_id)]
+        result: dict[str, str] = {}
+        for changes in all_changes:
+            for question, value in changes.items():
+                if value is not None or result.get(question) != MODIFIED:
+                    result[question] = MODIFIED if value is not None else REMOVED
+        return {q: result[q] for q in self.questionnaire.question_ids if q in result}
 
-    def asked(self, company_id: str, campaign_id: str) -> Questionnaire:
-        """The questionnaire this campaign's staff answers: without the official questions it removed."""
-        removed = {q for q, reason in self.excluded(company_id, campaign_id).items() if reason == REMOVED}
+    def asked(self, company_id: str, campaign_id: str, version: int | None = None) -> Questionnaire:
+        """The questionnaire a version of this campaign asks (the current one by default): without its removed questions."""
+        if version is None:
+            changes = self.settings(company_id, campaign_id)["base_changes"]
+        else:
+            changes = json.loads(self._version(company_id, campaign_id, version)["base_changes"] or "{}")
+        removed = {q for q, value in changes.items() if value is None}
         if not removed:
             return self.questionnaire
         return replace_fields(self.questionnaire, questions=tuple(q for q in self.questionnaire.questions if q.id not in removed))
 
-    def custom_questions(self, company_id: str, campaign_id: str) -> list[dict[str, str]]:
+    def _version(self, company_id: str, campaign_id: str, version: int) -> dict[str, Any]:
+        match = next((v["content"] for v in self.versions(company_id, campaign_id) if v["version"] == version), None)
+        if match is None:
+            raise ReviewError(422, f"La versión {version} no existe en esta encuesta.")
+        return match
+
+    def custom_questions(self, company_id: str, campaign_id: str, version: int | None = None) -> list[dict[str, str]]:
+        if version is not None:
+            stored = self._version(company_id, campaign_id, version)["custom_questions"]
+            return json.loads(stored) if stored else []
         return self.settings(company_id, campaign_id)["custom_questions"]
 
     def personalise(self, user: str, company_id: str, campaign_id: str, label: str | None,
                     welcome: str | None, closes_on: str | None, texts: Mapping[str, str | None] | None = None,
                     custom: list[Mapping[str, Any]] | None = None,
-                    base_changes: Mapping[str, Any] | None = None) -> dict[str, Any]:
+                    base_changes: Mapping[str, Any] | None = None,
+                    expected_version: int | None = None) -> dict[str, Any]:
+        """Change a draft, or publish a new version of an open campaign.
+
+        On an open campaign ``expected_version`` must be the version the consultant edited: if another one was
+        published meanwhile the change is refused, so nobody overwrites a version they have not seen.
+        """
         values: dict[str, Any] = {}
         if custom is not None:
             values["custom_questions"] = self._custom(custom)
@@ -264,7 +348,20 @@ class PulseCampaigns:
                     raise ReviewError(422, "La fecha prevista de cierre no puede ser anterior a hoy.")
                 values["closes_on"] = planned.isoformat()
         with self.engine.begin() as conn:
-            self._draft(conn, company_id, campaign_id)
+            row = self._campaign(conn, company_id, campaign_id)
+            if row.status not in (DRAFT, OPEN):
+                raise ReviewError(409, "La campaña está cerrada: ya no se modifica.")
+            before = None
+            if row.status == OPEN:
+                current = conn.execute(select(func.max(campaign_versions.c.version)).where(
+                    campaign_versions.c.company_id == company_id, campaign_versions.c.campaign_id == campaign_id)).scalar()
+                if current is None:  # opened before versions existed: what it showed is version 1
+                    current = self._publish_version(conn, user, company_id, campaign_id)
+                if expected_version != current:
+                    raise ReviewError(409, f"Se ha publicado otra versión de la encuesta (versión {current}) mientras la "
+                                           "editabas. Recarga para ver los cambios antes de publicar los tuyos.")
+                before = self._content(conn.execute(select(campaign_settings).where(
+                    campaign_settings.c.company_id == company_id, campaign_settings.c.campaign_id == campaign_id)).first())
             if label is not None:
                 conn.execute(update(pilot.campaigns).where(
                     pilot.campaigns.c.company_id == company_id, pilot.campaigns.c.id == campaign_id
@@ -282,6 +379,11 @@ class PulseCampaigns:
                                    modified=[q for q, v in changed.items() if v is not None],
                                    removed=[q for q, v in changed.items() if v is None])
             self.review._audit(conn, user, company_id, "personalizar_campana", campaign=campaign_id)
+            if before is not None:
+                after = self._content(conn.execute(select(campaign_settings).where(
+                    campaign_settings.c.company_id == company_id, campaign_settings.c.campaign_id == campaign_id)).first())
+                if after != before:
+                    self._publish_version(conn, user, company_id, campaign_id)
         return self.settings(company_id, campaign_id)
 
     def discard(self, user: str, company_id: str, campaign_id: str) -> None:
@@ -312,6 +414,7 @@ class PulseCampaigns:
                                                               welcome="", link_code=code))
             else:
                 conn.execute(update(campaign_settings).where(key).values(link_code=code))
+            self._publish_version(conn, user, company_id, campaign_id)
             self.review._audit(conn, user, company_id, "abrir_campana", campaign=campaign_id)
         return self.settings(company_id, campaign_id)
 
@@ -380,11 +483,20 @@ class PulseCampaigns:
         """Store one anonymous response to the open campaign; nothing links it to a person."""
         response = dict(body)
         campaign_id = str(response.pop("campaign", "") or "")
+        seen = response.pop("version", None)
         campaign = self.open_campaign(company_id)
         if campaign is None or campaign.id != campaign_id:
             raise ReviewError(409, "Esta campaña no está abierta.")
+        # The version the person saw: a response started before a newer version is accepted as it was asked.
+        versions = [v["version"] for v in self.versions(company_id, campaign_id)]
+        if seen is None:
+            version = versions[-1] if versions else None
+        elif not isinstance(seen, int) or isinstance(seen, bool) or seen not in versions:
+            raise ReviewError(422, "Field 'version': not a version of this campaign.")
+        else:
+            version = seen
         own: dict[str, str] = {}
-        for question in self.custom_questions(company_id, campaign_id):
+        for question in self.custom_questions(company_id, campaign_id, version):
             value = str(response.pop(question["id"], "") or "")
             if question["kind"] == "escala":
                 value = value.strip()
@@ -395,7 +507,7 @@ class PulseCampaigns:
                 raise ReviewError(422, f"Field '{question['id']}': longer than {CUSTOM_OPEN_MAX} characters.")
             elif value.strip():
                 own[question["id"]] = value
-        asked = self.asked(company_id, campaign_id)
+        asked = self.asked(company_id, campaign_id, version)
         try:
             clean = validate_response(response, asked, self.areas(company_id, campaign_id))
         except PulseError as error:
@@ -407,6 +519,8 @@ class PulseCampaigns:
             conn.execute(insert(pilot.answers), [
                 {"response_id": result.inserted_primary_key[0], "question_id": q, "value": clean[q]}
                 for q in asked.question_ids])
+            if version is not None:
+                conn.execute(insert(response_versions).values(response_id=result.inserted_primary_key[0], version=version))
             if own:
                 conn.execute(insert(custom_answers), [
                     {"response_id": result.inserted_primary_key[0], "question_id": q, "value": v} for q, v in own.items()])
@@ -426,10 +540,19 @@ class PulseCampaigns:
                 .where(pilot.responses.c.company_id == company_id, pilot.responses.c.campaign_id == campaign_id)).all()
             received = conn.execute(select(func.count()).select_from(pilot.responses).where(
                 pilot.responses.c.company_id == company_id, pilot.responses.c.campaign_id == campaign_id)).scalar_one()
+        asked_as = {}
+        for version in self.versions(company_id, campaign_id):
+            for q in json.loads(version["content"]["custom_questions"] or "[]"):
+                asked_as.setdefault(q["id"], set()).add((q["text"], q["kind"]))
         out = []
         for question in questions:
             values = [r.value for r in rows if r.question_id == question["id"]]
             item: dict[str, Any] = {**question, "protected": True}
+            if len(asked_as.get(question["id"], set()) | {(question["text"], question["kind"])}) > 1:
+                # Changed while open: its answers mix different questions, so it shows no result.
+                item["changed"] = True
+                out.append(item)
+                continue
             if question["kind"] == "escala":
                 valid = [v for v in values if v in VALID_VALUES]
                 if len(valid) >= minimum:
