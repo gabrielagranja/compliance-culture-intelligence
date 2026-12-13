@@ -1034,7 +1034,6 @@ html:has(.review-dialog[open]) { overflow: hidden; }
 .review-comments label { display: grid; gap: .25rem; width: 100%; }
 .review-comments textarea { box-sizing: border-box; width: 100%; min-height: 5.5rem; resize: vertical; }
 .review-history { margin-top: 1rem; }
-.review-scope { margin: 0; color: var(--secondary); font-size: var(--text-sm); font-weight: 600; }
 .review-meta { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; margin: .4rem 0; font-size: var(--text-sm); }
 .review-chip { padding: .15rem .55rem; border: 1px solid var(--border); border-radius: 999px; }
 .review-versions { color: var(--secondary); }
@@ -1083,3 +1082,19 @@ html:has(.review-dialog[open]) { overflow: hidden; }
   .review-decision-form .ws-button { width: 100%; min-height: 44px; }
   .review-dialog-close { min-height: 44px; }
 }
+
+/* Review panel head: «Tipo · Dimensión», then «Pregunta 6 · Toda la empresa», then what the staff answered. */
+.review-subtitle { margin: .1rem 0 .3rem; color: var(--secondary); font-size: var(--text-md); font-weight: 600; }
+.review-asked { display: grid; gap: .4rem; margin: .6rem 0 .9rem; padding: .8rem 1rem; border: 1px solid var(--border); border-left: 3px solid var(--green); border-radius: 6px; background: #f7f9f3; }
+.review-asked-label { margin: 0; color: var(--secondary); font-size: var(--text-sm); font-weight: 600; }
+.review-asked blockquote { margin: 0; color: var(--navy); font-size: 1.05rem; line-height: 1.45; }
+.review-asked ul { display: grid; gap: .3rem; margin: 0; padding-left: 1.1rem; color: var(--navy); }
+.review-asked-id { color: var(--secondary); font-weight: 700; }
+.review-method { margin-top: .9rem; }
+.review-method summary { cursor: pointer; color: var(--green-text); font-weight: 700; font-size: var(--text-md); }
+.review-method-list { display: grid; gap: .35rem; margin: .6rem 0 0; padding: .7rem .8rem; border: 1px solid var(--border); border-radius: 6px; }
+.review-method-list div { display: grid; grid-template-columns: minmax(9rem, 13rem) 1fr; gap: .8rem; }
+.review-method-list dt { color: var(--secondary); font-size: var(--text-sm); }
+.review-method-list dd { margin: 0; font-size: var(--text-sm); }
+@media (max-width: 640px) { .review-method-list div { grid-template-columns: 1fr; gap: .1rem; } }
+.review-asked-unknown { margin: 0; color: var(--warning-text); font-size: var(--text-sm); }

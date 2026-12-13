@@ -63,8 +63,10 @@ function displayTitle(item: { title: string; type: string; origin: string; indic
 }
 // Traceability: the question or block it rests on, and for whom. An area only appears when the insight is about one,
 // which the statistical analysis only proposes for areas whose results are published.
+/** «P06» → «6»: the number the staff saw; anything else is shown as it is. */
+const questionNumber = (id: string) => (/^P0*(\d+)$/.exec(id)?.[1] ?? id);
 function scopeOf(indicator?: InsightIndicator | null, population?: InsightPopulation | null) {
-  const what = indicator ? (indicator.type === "pregunta" ? `Pregunta ${indicator.id}` : `Bloque ${dimensionLabel(indicator.id)}`) : "";
+  const what = indicator ? (indicator.type === "pregunta" ? `Pregunta ${questionNumber(indicator.id)}` : `Bloque ${dimensionLabel(indicator.id)}`) : "";
   const who = population?.type === "area" ? `Área ${population.label.replace(/^el área /, "")}` : population ? "Toda la empresa" : "";
   return [what, who].filter(Boolean).join(" · ");
 }
@@ -374,14 +376,14 @@ function InsightPanel({ me, company, id, onChanged, focusPlan = false }: { me: M
   const states = ["propuesto", "en_revision", "requiere_investigacion", "descarte_propuesto", ...(approver ? ["descartado"] : [])];
   const content = insight.content;
   // The original proposal (version 1) tells whether a person rewrote the title.
-  const title = displayTitle({ ...insight, indicator: content.indicator, title_edited: insight.original ? content.title !== insight.original.title : true });
-  const scope = scopeOf(content.indicator, content.population);
+  const title = displayTitle({ origin: insight.origin, type: content.type ?? "", title: content.title, indicator: content.indicator, title_edited: insight.original ? content.title !== insight.original.title : true });
   const open = insight.status !== "aprobado" && insight.status !== "descartado";
+  const subtitle = scopeOf(content.indicator, content.population);
   const context = content.context ?? [];
   return (
     <article className="review-panel" aria-labelledby="insight-title">
-      {scope && <p className="review-scope">{scope}</p>}
       <h3 id="insight-title" tabIndex={-1}>{title}</h3>
+      {subtitle && <p className="review-subtitle">{subtitle}</p>}
       <p className="review-meta">
         <span className="ws-status">{label(insight.status)}</span>
         <span className="review-chip">{publication(insight.published_version)}</span>
@@ -391,7 +393,7 @@ function InsightPanel({ me, company, id, onChanged, focusPlan = false }: { me: M
           {insight.approved_version ? ` · aprobada la ${insight.approved_version}` : ""}
         </span>
       </p>
-      {title !== content.title && <p className="ws-note">Denominación metodológica: {content.title}</p>}
+      <Asked insight={insight} />
 
       <section className="review-section" aria-labelledby={`heard-${insight.id}`}>
         <h4 id={`heard-${insight.id}`}>Lo que hemos escuchado</h4>
@@ -399,6 +401,7 @@ function InsightPanel({ me, company, id, onChanged, focusPlan = false }: { me: M
       </section>
 
       <Support insight={insight} />
+      <Method insight={insight} />
 
       <section className="review-section" aria-labelledby={`analysis-${insight.id}`}>
         <h4 id={`analysis-${insight.id}`}>Análisis</h4>
@@ -842,6 +845,66 @@ const number = (value: unknown, digits = 1) =>
 const signed = (value: unknown) => (typeof value === "number" ? `${value > 0 ? "+" : ""}${number(value)}` : null);
 
 // The engine's own figures for the observation, as stored with it: nothing is recomputed here.
+// What the staff answered, at the head of the panel: the question of an individual observation, or the questions
+// of the dimension when it is about the whole block. The text is the one of the questionnaire version the
+// campaign records, as the server gives it; when that version is not available here no text is shown.
+function Asked({ insight }: { insight: InsightDetail }) {
+  const { indicator } = insight.content;
+  const survey = insight.survey;
+  if (!indicator) return null;
+  const block = indicator.type === "bloque";
+  return (
+    <section className="review-asked" aria-label={block ? "Preguntas de esta dimensión" : "Pregunta"}>
+      {survey?.certain && survey.questions.length > 0 ? (
+        block ? (
+          <>
+            <p className="review-asked-label">Preguntas de esta dimensión</p>
+            <ul>{survey.questions.map((q) => <li key={q.id}><span className="review-asked-id">{questionNumber(q.id)}.</span> {q.text}</li>)}</ul>
+          </>
+        ) : (
+          <>
+            <p className="review-asked-label">Pregunta {questionNumber(indicator.id)}</p>
+            <blockquote>{survey.questions[0].text}</blockquote>
+          </>
+        )
+      ) : (
+        <p className="review-asked-unknown" role="note">
+          No se puede mostrar con certeza el texto {block ? "de las preguntas de esta dimensión" : "de la pregunta"}
+          {survey?.questionnaire_version
+            ? `: la campaña registra el cuestionario ${survey.questionnaire_version} y aquí solo está disponible el ${survey.available_version}.`
+            : ": la campaña no registra la versión del cuestionario."}
+        </p>
+      )}
+    </section>
+  );
+}
+
+// «Ver datos y método»: the details kept for traceability, folded so they do not compete with the reading.
+function Method({ insight }: { insight: InsightDetail }) {
+  const { indicator } = insight.content;
+  const survey = insight.survey;
+  return (
+    <details className="review-method">
+      <summary>Ver datos y método</summary>
+      <dl className="review-method-list">
+        {indicator && <div><dt>Identificador</dt><dd>{indicator.type === "bloque" ? `Bloque ${indicator.id}` : indicator.id}</dd></div>}
+        <div><dt>Denominación técnica</dt><dd>{insight.content.title}</dd></div>
+        {survey && (
+          <div>
+            <dt>Versión del cuestionario</dt>
+            <dd>
+              {survey.questionnaire_version
+                ? `${survey.questionnaire_version}, la registrada en esta campaña${survey.certain ? "" : ` (no disponible aquí: solo lo está ${survey.available_version})`}`
+                : "La campaña no la registra"}
+              {survey.certain && ". Las preguntas oficiales no se personalizan."}
+            </dd>
+          </div>
+        )}
+      </dl>
+    </details>
+  );
+}
+
 function Support({ insight }: { insight: InsightDetail }) {
   const stats = (insight.content.statistics ?? {}) as Record<string, unknown>;
   const interval = Array.isArray(stats.interval95) && stats.interval95.length === 2 ? stats.interval95 as number[] : null;

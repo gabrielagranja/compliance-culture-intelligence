@@ -243,6 +243,7 @@ export type ActionPlan = {
 export type InsightDetail = InsightSummary & {
   content: {
     title: string;
+    type?: string;
     observation: string;
     evidence: string[];
     indicator?: InsightIndicator | null;
@@ -258,6 +259,15 @@ export type InsightDetail = InsightSummary & {
   versions: { version: number; change_kind: string; author: string; created_at: string; note: string }[];
   comments: { id: number; author: string; created_at: string; text: string }[];
   actions: ActionPlan[];
+  /** What the staff read, in the campaign's questionnaire version; no text when it cannot be known for certain. */
+  survey?: InsightSurvey | null;
+};
+export type InsightSurvey = {
+  questionnaire_version: string | null;
+  available_version: string;
+  certain: boolean;
+  dimension: { id: string; label: string } | null;
+  questions: { id: string; text: string; options: string[] }[];
 };
 export type InsightEdit = {
   base_version: number;

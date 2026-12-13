@@ -178,6 +178,44 @@ test("las explicaciones metodológicas se abren con el icono, indican su origen 
   expect(screen.queryByRole("region", { name: "Explicación: Fuerza" })).toBeNull();
 });
 
+test("el panel empieza por la observación, su pregunta y su ámbito, con el texto que vio la plantilla", async () => {
+  const base = freshInsight();
+  insight = {
+    ...base, type: "oportunidad",
+    content: { ...base.content, type: "oportunidad", title: "Oportunidad de mejora en P06 (Viabilidad)",
+      indicator: { type: "pregunta", id: "P06", label: "P06 (Viabilidad)" }, population: { type: "empresa", id: "empresa", label: "la empresa" } },
+    original: { title: "Oportunidad de mejora en P06 (Viabilidad)" },
+    survey: { questionnaire_version: "pulse-v2", available_version: "pulse-v2", certain: true, dimension: { id: "viabilidad", label: "Viabilidad" },
+      questions: [{ id: "P06", text: "¿Cómo valoras el tiempo y los medios?", options: [] }] },
+  };
+  const user = userEvent.setup();
+  render(<App />);
+  await signIn(user, "alejandro");
+  await user.click(await screen.findByRole("button", { name: "Revisar", description: /Viabilidad/ }));
+  expect(await screen.findByRole("heading", { name: "Oportunidad de mejora · Viabilidad" })).toBeTruthy();
+  expect(screen.getAllByText("Pregunta 6 · Toda la empresa").length).toBeGreaterThan(0);
+  expect(screen.getByText("¿Cómo valoras el tiempo y los medios?")).toBeTruthy();
+  expect(screen.getByText("Pregunta 6")).toBeTruthy(); // an individual observation shows only its question
+  expect(screen.queryByText("Preguntas de esta dimensión")).toBeNull();
+  // Version, identifier and technical name stay for traceability, folded under «Ver datos y método».
+  const method = screen.getByText("Ver datos y método").closest("details")!;
+  expect(within(method).getByText("Oportunidad de mejora en P06 (Viabilidad)")).toBeTruthy();
+  expect(within(method).getByText("P06")).toBeTruthy();
+  expect(within(method).getByText(/pulse-v2, la registrada en esta campaña/)).toBeTruthy();
+  expect(screen.queryByText(/Denominación metodológica/)).toBeNull();
+});
+
+test("si no se conoce con certeza el texto de la pregunta se indica y no se inventa", async () => {
+  const base = freshInsight();
+  insight = {
+    ...base, content: { ...base.content, indicator: { type: "pregunta", id: "P06", label: "P06 (Viabilidad)" } },
+    survey: { questionnaire_version: "pulse-v1", available_version: "pulse-v2", certain: false, dimension: null, questions: [] },
+  };
+  await open("alejandro");
+  expect(screen.getByText(/No se puede mostrar con certeza el texto de la pregunta: la campaña registra el cuestionario pulse-v1/)).toBeTruthy();
+  expect(screen.queryByRole("blockquote")).toBeNull();
+});
+
 test("la colaboradora revisa y propone un descarte justificado, sin aprobar ni publicar", async () => {
   const user = await open("consultora");
   expect(screen.queryByRole("button", { name: "Aprobar" })).toBeNull();

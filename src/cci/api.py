@@ -21,7 +21,7 @@ not production authentication and every response says so.
 import json
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Annotated, Any, Literal
+from typing import Annotated, Any, Literal, Mapping
 
 from fastapi import Body, Depends, FastAPI, Header, HTTPException, Request
 from fastapi.responses import JSONResponse, Response
@@ -449,9 +449,38 @@ def create_app(database: Path, rules: PrivacyRules = PRIVACY_RULES, generator: A
         campaign_for(company_id, campaign_id, user)
         return {"id": store.group(user.id, company_id, campaign_id, body.title, body.insight_ids)}
 
+    def survey_wording(company_id: str, campaign_id: str, indicator: Mapping[str, Any] | None) -> dict[str, Any] | None:
+        """What the staff read for the insight's question or block, in its campaign's questionnaire version.
+
+        The twelve official questions are never personalised (only the welcome, introduction, open question,
+        closing text and the company's own questions are, and those never feed findings), so the campaign's
+        questionnaire version decides the wording. Only the version loaded here is known: for any other the
+        text is left out rather than guessed."""
+        if not indicator or indicator.get("type") not in ("pregunta", "bloque"):
+            return None
+        with engine.connect() as conn:
+            row = conn.execute(select(pilot.campaigns.c.questionnaire_version).where(
+                pilot.campaigns.c.company_id == company_id, pilot.campaigns.c.id == campaign_id)).first()
+        version = row.questionnaire_version if row else None
+        if indicator["type"] == "pregunta":
+            asked = [q for q in questionnaire.questions if q.id == indicator["id"]]
+        else:
+            asked = list(questionnaire.questions_of(str(indicator["id"])))
+        dimension = asked[0].dimension if asked else (indicator["id"] if indicator["type"] == "bloque" else None)
+        certain = bool(version) and version == questionnaire.version and bool(asked)
+        return {
+            "questionnaire_version": version,
+            "available_version": questionnaire.version,
+            "certain": certain,
+            "dimension": {"id": dimension, "label": questionnaire.dimensions.get(dimension, "")} if dimension else None,
+            "questions": [{"id": q.id, "text": q.text, "options": list(q.options)} for q in asked] if certain else [],
+        }
+
     @app.get(insight_path)
     def get_insight(company_id: str, insight_id: int, user: Consultant) -> dict[str, Any]:
-        return {**store.detail(company_id, insight_id), "actions": plans.list(company_id, insight_id)["actions"]}
+        detail = store.detail(company_id, insight_id)
+        return {**detail, "actions": plans.list(company_id, insight_id)["actions"],
+                "survey": survey_wording(company_id, detail["campaign_id"], detail["content"].get("indicator"))}
 
     @app.post(f"{insight_path}/versions", status_code=201)
     def edit_insight(company_id: str, insight_id: int, body: InsightEdit, user: Consultant) -> dict[str, Any]:
