@@ -221,6 +221,12 @@ PORTAL_NOTICE = "Contenido revisado y publicado por Ethical Strategists."
 SIMULATED_NOTICE = "Datos simulados: no corresponden a ninguna empresa real."
 
 
+class PublishBody(BaseModel):
+    """The flagged recommendations the publisher confirms having reviewed, as their exact texts."""
+
+    reviewed_recommendations: list[str] = Field(default_factory=list, max_length=50)
+
+
 class ResultsSelection(BaseModel):
     dimensions: list[str] = Field(min_length=1)
     include_areas: bool = False
@@ -490,6 +496,7 @@ def create_app(database: Path, rules: PrivacyRules = PRIVACY_RULES, generator: A
     def get_insight(company_id: str, insight_id: int, user: Consultant) -> dict[str, Any]:
         detail = store.detail(company_id, insight_id)
         return {**detail, "actions": plans.list(company_id, insight_id)["actions"],
+                "publish_check": store.publish_check(company_id, insight_id),
                 "survey": survey_wording(company_id, detail["campaign_id"], detail["content"].get("indicator")),
                 **backing(company_id, detail)}
 
@@ -540,8 +547,9 @@ def create_app(database: Path, rules: PrivacyRules = PRIVACY_RULES, generator: A
         return store.detail(company_id, insight_id)
 
     @app.post(f"{insight_path}/publish")
-    def publish_insight(company_id: str, insight_id: int, user: Consultant) -> dict[str, Any]:
-        store.publish(user.reviewer(), company_id, insight_id)
+    def publish_insight(company_id: str, insight_id: int, user: Consultant,
+                        body: Annotated[PublishBody | None, Body()] = None) -> dict[str, Any]:
+        store.publish(user.reviewer(), company_id, insight_id, (body or PublishBody()).reviewed_recommendations)
         return store.detail(company_id, insight_id)
 
     @app.post(f"{insight_path}/withdraw")

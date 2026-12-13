@@ -300,3 +300,66 @@ def test_audit_log_records_user_date_action_and_version(client, imported):
         assert entry["user"] and entry["at"].endswith("+00:00") and entry["action"]
     approvals = [e for e in log if e["action"] in ("aprobar", "publicar")]
     assert approvals and all(e["user"] == APPROVER and e["version"] for e in approvals)
+
+
+# --- recommendations naming groups without area backing (#94) -----------------------------
+
+GROUP_RECOMMENDATION = "Revisar con los mandos los recursos y plazos de los equipos con menor valoración."
+
+
+def _company_level(client, imported):
+    """An untouched insight whose evidence is about the whole company only."""
+    for index in reversed(range(len(imported["created"]))):
+        insight = _insight(client, imported, index)
+        populations = [e["population"]["type"] for e in insight["evidence_detail"] if e.get("population")]
+        if insight["status"] == "propuesto" and populations and set(populations) == {"empresa"}:
+            return insight
+    pytest.fail("No company-level insight to test with.")
+
+
+def test_a_flagged_recommendation_is_published_only_after_the_publisher_confirms_it(client, imported):
+    insight = _company_level(client, imported)
+    edited = call(client, "POST", _path(insight["id"], "versions"), COLLABORATOR, {
+        "base_version": insight["current_version"], "recommendations": [GROUP_RECOMMENDATION, "Formar en el canal de consultas."]}).json()
+    call(client, "POST", _path(insight["id"], "approve"), APPROVER, {"version": edited["current_version"]})
+    check = call(client, "GET", _path(insight["id"]), APPROVER).json()["publish_check"]
+    # Only the recommendation naming a group is flagged, and the check says it is orientative, not a guarantee.
+    assert check["flagged_recommendations"] == [GROUP_RECOMMENDATION]
+    assert "orientativo" in check["notice"] and "no es una garantía de privacidad" in check["notice"].lower()
+    # Without the confirmation (or confirming another text) nothing is published.
+    refused = call(client, "POST", _path(insight["id"], "publish"), APPROVER)
+    assert refused.status_code == 409 and refused.json()["reasons"] == [GROUP_RECOMMENDATION]
+    other = call(client, "POST", _path(insight["id"], "publish"), APPROVER, {"reviewed_recommendations": ["Otro texto"]})
+    assert other.status_code == 409
+    assert insight["id"] not in {p["insight_id"] for p in _published(client)}
+    # Permissions do not change: a collaborator cannot publish, even confirming.
+    assert call(client, "POST", _path(insight["id"], "publish"), COLLABORATOR,
+                {"reviewed_recommendations": [GROUP_RECOMMENDATION]}).status_code == 403
+    # Confirmed: published as approved, with the text untouched, and the confirmation in the audit log.
+    done = call(client, "POST", _path(insight["id"], "publish"), APPROVER, {"reviewed_recommendations": [GROUP_RECOMMENDATION]})
+    assert done.status_code == 200
+    [snapshot] = [p for p in _published(client) if p["insight_id"] == insight["id"]]
+    assert snapshot["recommendations"] == [GROUP_RECOMMENDATION, "Formar en el canal de consultas."]
+    assert "flagged" not in json.dumps(snapshot) and "orientativo" not in json.dumps(snapshot, ensure_ascii=False)
+    log = [a for a in call(client, "GET", "/companies/empresa-1/audit", APPROVER).json() if a["insight_id"] == insight["id"]]
+    [confirmed] = [a for a in log if a["action"] == "confirmar_recomendaciones_senaladas"]
+    assert confirmed["user"] == APPROVER and confirmed["version"] == edited["current_version"]
+    assert confirmed["detail"] == {"recommendations": [GROUP_RECOMMENDATION], "detector": "orientativo"}
+    assert log.index(confirmed) < log.index(next(a for a in log if a["action"] == "publicar"))
+    call(client, "POST", _path(insight["id"], "withdraw"), APPROVER)
+
+
+def test_the_group_detector_matches_whole_words_and_trusts_only_published_area_results():
+    from cci.findings import Catalog, Evidence, Population
+    from cci.group_scope import flagged_recommendations
+
+    def evidence(population_type, kind="indicador_pulse"):
+        return Evidence(id="e", kind=kind, measure="porcentaje_favorable",
+                        population=Population(type=population_type, id="x", label="x"))
+
+    texts = ["Hablar con los equipos.", "Revisar las Áreas comerciales.", "Mejorar el equipamiento.", "Revisar los objetivos."]
+    content = {"evidence": ["e"], "recommendations": [{"text": t} for t in texts]}
+    assert flagged_recommendations(content, Catalog({"e": evidence("empresa")}, {})) == texts[:2]
+    assert flagged_recommendations(content, Catalog({"e": evidence("area")}, {})) == []
+    # External sources never back a statement about the company's own groups.
+    assert flagged_recommendations(content, Catalog({"e": evidence("area", "indicador_publico")}, {})) == texts[:2]
