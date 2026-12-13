@@ -10,7 +10,7 @@
     },
     "oportunidad": {
       "title": "Oportunidad de mejora en {indicator}",
-      "observation": "En {population}, solo {value} de las respuestas válidas (n = {denominator}) son favorables en {indicator}, campaña {campaign}.",
+      "observation": "En {population}, {value} de las respuestas válidas (n = {denominator}) son favorables en {indicator}, campaña {campaign}.",
       "limitations": ["El indicador describe percepciones declaradas, no hechos ni incumplimientos."]
     },
     "mejora": {

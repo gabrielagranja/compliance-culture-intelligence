@@ -10,8 +10,8 @@
 
 ## 2. Pendiente de decisión (véase `design.md`)
 
-- [ ] 2.1 «Prefiero no indicarlo» en el área: aprobar la regla de agregación y protección antes de implementarla.
-- [ ] 2.2 Guardar y retomar más tarde: elegir la alternativa antes de implementarla.
+- [x] 2.1 «Prefiero no indicarlo» en el área. Aprobada por Gabriela el 13-12-2026 con la regla recomendada: una celda «Sin indicar» dentro de la partición de áreas, contada en el total de la empresa y en la supresión complementaria, nunca publicada como grupo. Implementada: la respuesta se guarda con el marcador `sin_indicar` (un registro técnico en `areas`, sin plantilla ni listado) y el cálculo la trata como celda oculta desde el principio, de modo que un grupo pequeño de personas sin área oculta una área más en lugar de poder deducirse por diferencia (también en preguntas y comentarios). Pruebas de propiedades en `tests/test_unspecified_area.py`. Limitación: los cruces demográficos siguen deshabilitados; antes de habilitarlos, el cruce debe incluir esta celda.
+- [x] 2.2 Guardar y retomar más tarde. Aprobada el 13-12-2026 la alternativa recomendada, en su versión mínima: las respuestas se guardan en la sesión de la pestaña (`sessionStorage`), solo para el enlace de una campaña, sin identidad, se borran al enviar y desaparecen al cerrar la pestaña; no hay guardado en el servidor. Queda pendiente, y no se implementa, el guardado en el dispositivo con consentimiento y caducidad.
 - [ ] 2.3 Condiciones antes de uso real del enlace y del QR.
 
 ## 3. Pendiente de verificación

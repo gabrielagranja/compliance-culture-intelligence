@@ -100,6 +100,62 @@ test("the link asks the campaign's questionnaire: rewritten wording, without the
   expect(Object.keys(body).filter((k) => /^P\d\d$/.test(k))).toHaveLength(11);
 }, 20000);
 
+test("a campaign's answers are saved in the tab and resumed, and cleared once sent", async () => {
+  server();
+  sessionStorage.clear();
+  const user = userEvent.setup();
+  const first = render(<Pulse link="codigo" />);
+  await screen.findByText("Tu respuesta es anónima.");
+  await user.selectOptions(screen.getByLabelText("Tu área"), "comercial");
+  await user.click(screen.getByRole("button", { name: /Empezar la encuesta/ }));
+  expect(screen.getByText(/Tus respuestas se guardan solo en esta pestaña de tu navegador, sin tu nombre/)).toBeTruthy();
+  await user.click(screen.getAllByRole("radio", { name: "No lo sé" })[0]);
+  const stored = JSON.parse(sessionStorage.getItem("cci.pulse.answers.codigo")!);
+  expect(stored).toMatchObject({ step: 1, area: "comercial" });
+  expect(Object.values(stored.answers)).toEqual(["dont_know"]);
+  expect(JSON.stringify(stored)).not.toMatch(/nombre|correo|user/i); // nothing that identifies the person
+  first.unmount();
+  // Coming back to the same link in the same tab continues where it was.
+  render(<Pulse link="codigo" />);
+  expect(await screen.findByText(/Has retomado la encuesta donde la dejaste/)).toBeTruthy();
+  expect(screen.getByText("1 de 13 preguntas respondidas")).toBeTruthy();
+  expect((screen.getAllByRole("radio", { name: "No lo sé" })[0] as HTMLInputElement).checked).toBe(true);
+  // Sending clears it.
+  for (const radio of screen.getAllByRole("radio", { name: "No lo sé" })) await user.click(radio);
+  await user.click(screen.getByRole("button", { name: "Siguiente" }));
+  for (const radio of screen.getAllByRole("radio", { name: "No lo sé" })) await user.click(radio);
+  await user.click(screen.getByRole("button", { name: "Siguiente" }));
+  for (const radio of screen.getAllByRole("radio", { name: "No lo sé" })) await user.click(radio);
+  await user.click(screen.getByRole("button", { name: "Revisar y enviar" }));
+  await user.click(screen.getByText("Enviar respuesta anónima"));
+  expect(await screen.findByText(/Tu respuesta se ha enviado de forma anónima/)).toBeTruthy();
+  expect(sessionStorage.getItem("cci.pulse.answers.codigo")).toBeNull();
+}, 30000);
+
+test("the practice and the consultancy preview save nothing", async () => {
+  server();
+  sessionStorage.clear();
+  const user = userEvent.setup();
+  render(<Pulse />);
+  await user.selectOptions(screen.getByLabelText("Tu área"), "operaciones");
+  await user.click(screen.getByRole("button", { name: /Empezar la encuesta/ }));
+  await user.click(screen.getAllByRole("radio", { name: "No lo sé" })[0]);
+  expect(sessionStorage.length).toBe(0);
+  expect(screen.queryByText(/se guardan solo en esta pestaña/)).toBeNull();
+});
+
+test("«Prefiero no indicarlo» sends the answers with no area and says what that means", async () => {
+  const requests = server();
+  const user = userEvent.setup();
+  render(<Pulse link="codigo" />);
+  expect(await screen.findByText(/cuentan en el total de la empresa pero no en ningún área/)).toBeTruthy();
+  await user.selectOptions(screen.getByLabelText("Tu área"), "Prefiero no indicarlo");
+  await answerAll(user);
+  await user.click(screen.getByText("Enviar respuesta anónima"));
+  expect(await screen.findByText(/Tu respuesta se ha enviado de forma anónima/)).toBeTruthy();
+  expect(requests.find((r) => r.method === "POST")!.body!.area).toBe("sin_indicar");
+}, 30000);
+
 test("the public Pulse is a practice: with a campaign open it asks nothing, sends nothing and says so", async () => {
   const requests = server(); // an open campaign is there to be found: the practice must not look for it
   const user = userEvent.setup();

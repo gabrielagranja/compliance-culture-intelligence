@@ -16,7 +16,8 @@ export type Photo = {
   credit: string; // provenance, as recorded in the authorisation register
 };
 
-const GENERATED = "Imagen generada para el piloto · escena ficticia";
+// The caption says what the image is, as agreed on 13-12-2026: generated with AI. No «escena ficticia» nor «piloto».
+const GENERATED = "Imagen generada con IA";
 // The access screen's photo: its generation with ChatGPT is recorded in the authorisation register.
 const AI_GENERATED = "Imagen generada con IA";
 

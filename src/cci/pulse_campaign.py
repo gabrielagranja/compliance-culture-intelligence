@@ -50,7 +50,7 @@ from sqlalchemy import Column, Integer, MetaData, String, Table, Text, delete, f
 from cci import pilot
 from dataclasses import replace as replace_fields
 
-from cci.pulse import DONT_KNOW, MODIFIED, REMOVED, VALID_VALUES, Area, PulseError, Questionnaire, validate_response
+from cci.pulse import DONT_KNOW, MODIFIED, REMOVED, UNSPECIFIED, VALID_VALUES, Area, PulseError, Questionnaire, validate_response
 from cci.review import ReviewError, ReviewStore
 from cci.storage import Origin
 
@@ -513,6 +513,11 @@ class PulseCampaigns:
         except PulseError as error:
             raise ReviewError(422, str(error)) from error
         with self.engine.begin() as conn:
+            if clean["area"] == UNSPECIFIED and conn.execute(select(pilot.areas.c.id).where(
+                    pilot.areas.c.company_id == company_id, pilot.areas.c.id == UNSPECIFIED)).first() is None:
+                # Not an area of the company: a marker so the response keeps no area. It has no headcount and is
+                # never listed, calculated or published as a group.
+                conn.execute(insert(pilot.areas).values(company_id=company_id, id=UNSPECIFIED, label="Sin indicar", position=9999))
             result = conn.execute(insert(pilot.responses).values(
                 company_id=company_id, campaign_id=campaign_id, area_id=clean["area"],
                 origin=Origin.PULSE_SIMULATED.value, comment=clean["comment"]))

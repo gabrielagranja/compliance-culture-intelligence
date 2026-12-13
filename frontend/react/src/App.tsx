@@ -8,7 +8,7 @@ import EditorialPhoto from "./EditorialPhoto";
 import { Router } from "wouter";
 import { useHashLocation } from "wouter/use-hash-location";
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { answerValues, areas, type BaseChanges, campaignQuestions, DONT_KNOW, questionnaire, SENT_TEXT } from "./pulseData";
+import { answerValues, areas, type BaseChanges, campaignQuestions, DONT_KNOW, questionnaire, SENT_TEXT, UNSPECIFIED_AREA } from "./pulseData";
 import { api, ApiError, type CustomQuestion, type PulseCampaign } from "./consultancyApi";
 
 // The scale of the company's own questions; strength, as in the official ones, is options 3 and 4.
@@ -236,6 +236,38 @@ export function Pulse({
     };
     // Only when the Pulse is shown; never mid-questionnaire.
   }, [visible]);
+  // Save and resume (#70): only for a campaign's link, in this browser tab (sessionStorage), never on the server and
+  // never tied to a person. It is cleared on sending and disappears when the tab closes, so a shared device keeps nothing.
+  const storageKey = link && !preview ? `cci.pulse.answers.${link}` : null;
+  const [restored, setRestored] = useState(false);
+  const [resumed, setResumed] = useState(false);
+  useEffect(() => {
+    if (!storageKey || !live || restored) return;
+    try {
+      const saved = JSON.parse(sessionStorage.getItem(storageKey) ?? "null");
+      const strings = (o: unknown): Record<string, string> =>
+        Object.fromEntries(Object.entries((o ?? {}) as Record<string, unknown>).filter(([, v]) => typeof v === "string")) as Record<string, string>;
+      if (saved && typeof saved.step === "number" && saved.step >= 1 && saved.step <= 4) {
+        setArea(typeof saved.area === "string" ? saved.area : "");
+        setAnswers(strings(saved.answers));
+        setOwnAnswers(strings(saved.own));
+        setComment(typeof saved.comment === "string" ? saved.comment : "");
+        setStep(saved.step);
+        setResumed(true);
+      }
+    } catch {
+      // A damaged or blocked storage just means starting over.
+    }
+    setRestored(true);
+  }, [live]);
+  useEffect(() => {
+    if (!storageKey || !restored || step < 1 || step > 4) return;
+    try {
+      sessionStorage.setItem(storageKey, JSON.stringify({ step, area, answers, own: ownAnswers, comment }));
+    } catch {
+      // Blocked storage: the journey still works, it just cannot be resumed.
+    }
+  }, [step, area, answers, ownAnswers, comment, restored]);
   const areaOptions = live ? live.data.areas : areas;
   // Texts the consultancy rewrote for this campaign; otherwise the official ones.
   const custom = live?.data ?? preview;
@@ -254,7 +286,7 @@ export function Pulse({
     error = useRef<HTMLDivElement>(null);
   const questions = base.filter((q) => q.part === step);
   const missing = questions.filter((q) => !valid(answers[q.id]));
-  const invalidArea = !areaOptions.some((a) => a.id === area);
+  const invalidArea = area !== UNSPECIFIED_AREA && !areaOptions.some((a) => a.id === area);
   // Progress over the real total of this campaign: the base questions, the company's own ones and the
   // optional open question. An open answer counts once something is written.
   const totalQuestions = base.length + own.length + 1;
@@ -342,6 +374,13 @@ export function Pulse({
           setSending(false);
         }
       }
+      if (storageKey) {
+        try {
+          sessionStorage.removeItem(storageKey);
+        } catch {
+          // Nothing saved, nothing to clear.
+        }
+      }
       setSent(Boolean(live));
       setArea("");
       setAnswers({});
@@ -382,6 +421,12 @@ export function Pulse({
         aria-label="Preguntas respondidas"
         aria-valuetext={step === 5 ? undefined : progressText}
       />
+      {storageKey && step >= 1 && step <= 4 && (
+        <p className="fine-print pulse-saved-note">
+          {resumed ? "Has retomado la encuesta donde la dejaste. " : ""}
+          Tus respuestas se guardan solo en esta pestaña de tu navegador, sin tu nombre. Se borran al enviar o al cerrar la pestaña.
+        </p>
+      )}
       {/* The journey's steps: the area comes first, then the three parts and the last step. */}
       {step >= 1 && step <= 4 && (
         <ol className="pulse-steps" aria-label="Pasos de la encuesta">
@@ -476,7 +521,9 @@ export function Pulse({
               </p>
             )}
             <label htmlFor={`${ids}area`}>Tu área</label>
-            <p className="pulse-area-help" id={`${ids}area-help`}>Solo sirve para comparar resultados entre áreas.</p>
+            <p className="pulse-area-help" id={`${ids}area-help`}>
+              Solo sirve para comparar resultados entre áreas. Si prefieres no indicarla, tus respuestas cuentan en el total de la empresa pero no en ningún área.
+            </p>
             <select
               id={`${ids}area`}
               aria-describedby={`${ids}area-help`}
@@ -490,6 +537,7 @@ export function Pulse({
                   {a.label}
                 </option>
               ))}
+              <option value={UNSPECIFIED_AREA}>Prefiero no indicarlo</option>
             </select>
             <button type="submit" className="button-primary" disabled={sending}>Empezar la encuesta <span aria-hidden="true">→</span></button>
             </div>

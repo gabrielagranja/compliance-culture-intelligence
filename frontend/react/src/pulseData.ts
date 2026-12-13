@@ -5,6 +5,8 @@ import demoAreasJson from "../../../shared/pulse/demo-areas.json";
 import aggregatedJson from "../../../shared/pulse/demo-aggregated.json";
 
 export const DONT_KNOW = "dont_know";
+// «Prefiero no indicarlo»: the answers count in the company total but in no area (#70).
+export const UNSPECIFIED_AREA = "sin_indicar";
 
 export type Question = {
   id: string;
