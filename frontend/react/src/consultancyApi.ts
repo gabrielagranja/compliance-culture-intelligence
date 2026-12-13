@@ -294,13 +294,16 @@ export type InsightEdit = {
   title?: string;
   observation?: string;
   limitations?: string[];
+  hypotheses?: string[];
   recommendations?: string[];
 };
 export type LlmRun = {
+  run_id: number;
   mode: "llm" | "determinista";
   reason: string;
   created_insight_id: number | null;
-  claims?: { text: string; accepted: boolean; reasons: string[] }[];
+  abstained?: boolean;
+  claims?: { text: string; accepted: boolean; reasons: string[]; evidence?: string[]; evidence_detail?: InsightEvidence[] }[];
 };
 
 const company = (id: string) => `/companies/${encodeURIComponent(id)}`;
@@ -324,6 +327,9 @@ export const review = {
   publish: (user: string, c: string, id: number) => apiPost(`${company(c)}/insights/${id}/publish`, user),
   withdraw: (user: string, c: string, id: number) => apiPost(`${company(c)}/insights/${id}/withdraw`, user),
   llm: (user: string, c: string, id: number) => apiPost<LlmRun>(`${company(c)}/insights/${id}/llm-hypotheses`, user),
+  /** Adds one verified idea of a recorded run to the insight (a new version); the server takes the text from the run. */
+  adoptIdea: (user: string, c: string, id: number, run: number, claim: number, base_version: number) =>
+    apiPost<InsightDetail>(`${company(c)}/insights/${id}/llm-hypotheses/${run}/adopt`, user, { claim, base_version }),
   createAction: (
     user: string,
     c: string,

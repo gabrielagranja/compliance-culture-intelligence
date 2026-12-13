@@ -139,6 +139,11 @@ class StatusChange(BaseModel):
     note: str = ""
 
 
+class AdoptIdea(BaseModel):
+    claim: int
+    base_version: int
+
+
 class Approval(BaseModel):
     version: int
     note: str = ""
@@ -533,10 +538,16 @@ def create_app(database: Path, rules: PrivacyRules = PRIVACY_RULES, generator: A
 
     @app.post(f"{insight_path}/llm-hypotheses")
     def llm_hypotheses(company_id: str, insight_id: int, user: Consultant) -> dict[str, Any]:
-        """Model hypotheses for one insight, verified and stored as a new draft for review."""
+        """Model ideas for one insight, verified and recorded; the insight changes only when a person adds one."""
         detail = store.detail(company_id, insight_id)
         catalog = catalog_for(company_id, detail["campaign_id"])
         return hypotheses.propose(store, user.id, company_id, insight_id, catalog, questionnaire, generator, judge)
+
+    @app.post(f"{insight_path}/llm-hypotheses/{{run_id}}/adopt", status_code=201)
+    def adopt_llm_hypothesis(company_id: str, insight_id: int, run_id: int, body: AdoptIdea, user: Consultant) -> dict[str, Any]:
+        """Add one verified idea of a recorded run to the insight's ideas to contrast (a new version)."""
+        store.adopt_hypothesis(user.id, company_id, insight_id, body.base_version, run_id, body.claim)
+        return store.detail(company_id, insight_id)
 
     @app.post(f"{insight_path}/actions", status_code=201)
     def create_action(company_id: str, insight_id: int, body: ActionIn, user: Consultant) -> dict[str, Any]:

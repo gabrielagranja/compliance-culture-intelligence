@@ -72,6 +72,7 @@ function scopeOf(indicator?: InsightIndicator | null, population?: InsightPopula
 }
 const changeKinds: Record<string, string> = {
   propuesta_automatica: "propuesta del análisis estadístico", creacion_manual: "creación manual", edicion_manual: "edición",
+  hipotesis_llm: "idea del modelo de lenguaje añadida", propuesta_llm: "propuesta del modelo de lenguaje",
 };
 const contextKinds: Record<string, string> = {
   publico: "Fuentes públicas", modelo: "Modelo entrenado con datos públicos", independiente: "Fuente independiente",
@@ -259,6 +260,7 @@ function InsightEditor({ me, company, insight, notice, onSaved }: { me: Me; comp
     title: original.title,
     observation: original.observation,
     limitations: original.limitations,
+    hypotheses: original.hypotheses.map((h) => h.text),
     recommendations: original.recommendations.map((r) => r.text),
   };
   const [open, setOpen] = useState(false);
@@ -269,6 +271,7 @@ function InsightEditor({ me, company, insight, notice, onSaved }: { me: Me; comp
   if (form.title.trim() !== original.title) changes.title = form.title.trim();
   if (form.observation.trim() !== original.observation) changes.observation = form.observation.trim();
   if (!same(clean(form.limitations), original.limitations)) changes.limitations = clean(form.limitations);
+  if (!same(clean(form.hypotheses), initial.hypotheses)) changes.hypotheses = clean(form.hypotheses);
   if (!same(clean(form.recommendations), initial.recommendations)) changes.recommendations = clean(form.recommendations);
   const changed = Object.keys(changes).length > 0;
   useUnsaved(`edit-${insight.id}`, open && (changed || Boolean(note.trim())));
@@ -314,6 +317,8 @@ function InsightEditor({ me, company, insight, notice, onSaved }: { me: Me; comp
             <textarea required rows={4} value={form.observation} onChange={(e) => setForm({ ...form, observation: e.target.value })} />
           </label>
           <ListField legend="Limitaciones" item="Limitación" values={form.limitations} onChange={(limitations) => setForm({ ...form, limitations })} />
+          <ListField legend="Ideas por contrastar" item="Idea" values={form.hypotheses} onChange={(hypotheses) => setForm({ ...form, hypotheses })} />
+          <p className="ws-note">Una idea que edites pasa a figurar como escrita por el equipo. Debe formularse como posibilidad («podría…») y sin atribuir causas.</p>
           <ListField legend="Recomendaciones" item="Recomendación" values={form.recommendations} onChange={(recommendations) => setForm({ ...form, recommendations })} />
           {orphaned.length > 0 && (
             <p className="ws-note" role="note">
@@ -353,7 +358,6 @@ function InsightPanel({ me, company, id, onChanged, focusPlan = false }: { me: M
   const [status, setStatus] = useState("en_revision");
   const [note, setNote] = useState("");
   const [comment, setComment] = useState("");
-  const [llm, setLlm] = useState<LlmRun | null>(null);
   const [editNotice, setEditNotice] = useState("");
   const [discardNote, setDiscardNote] = useState("");
   const [panel, setPanel] = useState<"discard" | "states" | null>(null);
@@ -398,34 +402,7 @@ function InsightPanel({ me, company, id, onChanged, focusPlan = false }: { me: M
       <Heard insight={insight} />
 
       <Analysis insight={insight}>
-        <details className="review-llm">
-          <summary>Proponer hipótesis con un modelo de lenguaje</summary>
-          <p className="fine-print">
-            Función opcional, en evaluación y no validada: en la prueba con el modelo local, 5 de 18 afirmaciones superaron la
-            verificación y 4 de ellas atribuían causas, por lo que la verificación se endureció. Se ejecuta en diferido (varios
-            minutos por observación con Ollama) y lo aceptado queda como borrador para tu revisión. Es distinta del modelo
-            entrenado con datos públicos.
-          </p>
-          <button
-            type="button"
-            className="ws-button ws-button-secondary"
-            disabled={busy}
-            onClick={() =>
-              run(async () => setLlm(await review.llm(me.id, company, insight.id)), "Ejecución del modelo de lenguaje registrada.")
-            }
-          >
-            Proponer hipótesis
-          </button>
-          {llm && (
-            <p role="note">
-              {llm.mode === "determinista"
-                ? `Sin modelo de lenguaje: ${llm.reason}`
-                : llm.created_insight_id
-                  ? `Borrador nuevo n.º ${llm.created_insight_id} con ${llm.claims?.filter((c) => c.accepted).length} hipótesis verificadas; requiere revisión.`
-                  : `Ninguna hipótesis superó la verificación (${llm.claims?.length ?? 0} rechazadas).`}
-            </p>
-          )}
-        </details>
+        <Ideas me={me} company={company} insight={insight} onAdded={(text) => { setEditNotice(text); reload(); }} />
       </Analysis>
 
       <section className="review-section" aria-labelledby={`context-${insight.id}`}>
@@ -883,6 +860,127 @@ function evidenceLine(e: EvidenceItem) {
   return `${e.source ?? e.id}${typeof e.value === "number" ? `: ${pct(e.value)}` : ""}.`;
 }
 
+// «Ideas para investigar · BETA»: the optional language-model function, unfolded inside the panel. A run only
+// records verified proposals; a person adds the one they want, which becomes an idea to contrast in a new
+// version of this same observation, with its origin. Nothing is approved, published or turned into a conclusion,
+// and no idea is shown that did not pass the verification.
+function Ideas({ me, company, insight, onAdded }: { me: Me; company: string; insight: InsightDetail; onAdded: (text: string) => void }) {
+  const [open, setOpen] = useState(false);
+  const [state, setState] = useState<{ phase: "idle" | "loading" | "done" | "error"; run?: LlmRun; error?: string }>({ phase: "idle" });
+  const [seconds, setSeconds] = useState(0);
+  const [adding, setAdding] = useState<number | null>(null);
+  const [message, setMessage] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
+  const toggle = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (state.phase !== "loading") return;
+    setSeconds(0);
+    const timer = window.setInterval(() => setSeconds((s) => s + 1), 1000);
+    return () => window.clearInterval(timer);
+  }, [state.phase]);
+  const generate = async () => {
+    setMessage(null);
+    setState({ phase: "loading" });
+    try {
+      setState({ phase: "done", run: await review.llm(me.id, company, insight.id) });
+    } catch (error) {
+      setState({ phase: "error", error: error instanceof ApiError ? error.message : "No se ha podido contactar con el servidor." });
+    }
+  };
+  const add = async (index: number) => {
+    if (!state.run) return;
+    setAdding(index);
+    setMessage(null);
+    try {
+      const updated = await review.adoptIdea(me.id, company, insight.id, state.run.run_id, index, insight.current_version);
+      onAdded(`Idea añadida a «Ideas por contrastar» como versión ${updated.current_version}, en revisión. No se ha aprobado ni publicado nada.`);
+    } catch (error) {
+      setMessage({ kind: "error", text: error instanceof ApiError ? error.message : "No se ha podido añadir la idea." });
+    } finally {
+      setAdding(null);
+    }
+  };
+  const present = new Set(insight.content.hypotheses.map((h) => h.text));
+  const run = state.run;
+  const claims = (run?.claims ?? []).map((claim, index) => ({ claim, index }));
+  const accepted = claims.filter(({ claim }) => claim.accepted).slice(0, 3);
+  const rejected = claims.filter(({ claim }) => !claim.accepted).length;
+  const discarded = insight.status === "descartado";
+  return (
+    <section className="review-ideas" aria-labelledby={`ideas-${insight.id}`}>
+      <div className="review-ideas-head">
+        <h5 id={`ideas-${insight.id}`}>Ideas para investigar <span className="review-beta">BETA</span></h5>
+        <button ref={toggle} type="button" className="ws-link-button" aria-expanded={open} aria-controls={`ideas-body-${insight.id}`} onClick={() => setOpen(!open)}>
+          {open ? "Ocultar ideas" : <>Ver ideas <span aria-hidden="true">→</span></>}
+        </button>
+      </div>
+      {open && (
+        <div id={`ideas-body-${insight.id}`} className="review-ideas-body">
+          <p className="review-warning" role="note">
+            Función en evaluación. Las ideas pueden contener errores o sugerir relaciones no demostradas. Revísalas y contrástalas antes de utilizarlas.
+          </p>
+          <p className="fine-print">
+            Un modelo de lenguaje propone hasta tres ideas a partir de los datos publicados de esta observación. Cada propuesta se
+            verifica (cita un resultado de la empresa, no atribuye causas ni predice) y solo se muestran las que superan esa
+            verificación. En la prueba con el modelo local, 5 de 18 afirmaciones la superaron y 4 de ellas atribuían causas, por lo
+            que se endureció. Puede tardar varios minutos. Es distinto del modelo entrenado con datos públicos.
+          </p>
+          {state.phase === "idle" && (
+            <button type="button" className="ws-button ws-button-secondary" disabled={discarded} onClick={() => void generate()}>Generar ideas</button>
+          )}
+          {state.phase === "loading" && (
+            <p role="status" className="review-ideas-status">
+              Generando ideas… {seconds >= 10 ? `Sigue en curso (${seconds} s); con el modelo local puede tardar varios minutos.` : ""}
+            </p>
+          )}
+          {state.phase === "error" && <p role="alert">No se han podido generar ideas: {state.error}</p>}
+          {state.phase === "done" && run && (
+            run.mode === "determinista" ? (
+              <p role="status" className="review-ideas-status">El modelo de lenguaje no está disponible: {run.reason} No se muestran ideas.</p>
+            ) : accepted.length === 0 ? (
+              <p role="status" className="review-ideas-status">
+                {run.abstained
+                  ? `El modelo no ha propuesto ideas${run.reason ? `: ${run.reason}` : "."}`
+                  : `Ninguna propuesta ha superado la verificación${rejected ? ` (${rejected === 1 ? "1 rechazada" : `${rejected} rechazadas`})` : ""}, así que no se muestra ninguna.`}
+              </p>
+            ) : (
+              <>
+                <ul className="review-idea-cards">
+                  {accepted.map(({ claim, index }) => {
+                    const added = present.has(claim.text);
+                    return (
+                      <li key={index} className="review-idea-card">
+                        <p className="review-idea-text">{claim.text}</p>
+                        <p className="review-idea-origin">Origen: modelo de lenguaje · superó la verificación automática · sin contrastar</p>
+                        {(claim.evidence_detail ?? []).length > 0 && (
+                          <details>
+                            <summary>Ver evidencia ({claim.evidence_detail!.length})</summary>
+                            <ul>{claim.evidence_detail!.map((e) => <li key={e.id}>{evidenceLine(e)}</li>)}</ul>
+                          </details>
+                        )}
+                        <button type="button" className="ws-button" disabled={added || adding !== null || discarded} onClick={() => void add(index)}>
+                          {added ? "Añadida" : adding === index ? "Añadiendo…" : "Añadir"}
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+                {rejected > 0 && <p className="ws-note">{rejected === 1 ? "1 propuesta no superó" : `${rejected} propuestas no superaron`} la verificación y no se muestra{rejected === 1 ? "" : "n"}.</p>}
+              </>
+            )
+          )}
+          {message && <p role={message.kind === "error" ? "alert" : "status"}>{message.text}</p>}
+          {(state.phase === "done" || state.phase === "error") && (
+            <div className="ws-buttons">
+              <button type="button" className="ws-button ws-button-secondary" disabled={discarded} onClick={() => void generate()}>{accepted.length > 0 ? "Generar otras ideas" : "Volver a intentar"}</button>
+              <button type="button" className="ws-link-button" onClick={() => { setOpen(false); setState({ phase: "idle" }); toggle.current?.focus(); }}>Cerrar ideas</button>
+            </div>
+          )}
+        </div>
+      )}
+    </section>
+  );
+}
+
 function Heard({ insight }: { insight: InsightDetail }) {
   const content = insight.content;
   const main = (insight.evidence_detail ?? []).find((e) => e.kind === "indicador_pulse");
@@ -964,8 +1062,8 @@ function Analysis({ insight, children }: { insight: InsightDetail; children?: Re
       )}
       <p className="review-warning" role="note">Describe percepciones agregadas de la plantilla: no establece causas ni incumplimientos.</p>
       {content.hypotheses.length > 0 && <>
-        <h5>Hipótesis por contrastar</h5>
-        <p className="ws-note">Posibles explicaciones para investigar, no causas detectadas en los datos.</p>
+        <h5>Ideas por contrastar</h5>
+        <p className="ws-note">Posibles explicaciones para investigar, no causas detectadas en los datos. Se editan con «Editar observación y recomendaciones».</p>
         <ul className="review-hypotheses">
           {content.hypotheses.map((h) => (
             <li key={h.text}>
@@ -973,7 +1071,7 @@ function Analysis({ insight, children }: { insight: InsightDetail; children?: Re
               <small>
                 {h.origin === "motor_estadistico"
                   ? `Origen: hipótesis de partida de la metodología para la dimensión ${dimension ?? ""}, no deducida de estas respuestas.`
-                  : h.origin === "llm" ? "Origen: modelo de lenguaje (borrador por revisar)." : "Origen: añadida por el equipo consultor."}
+                  : h.origin === "llm" ? "Origen: modelo de lenguaje, añadida por el equipo; sin contrastar." : "Origen: escrita o editada por el equipo consultor."}
               </small>
             </li>
           ))}

@@ -13,6 +13,7 @@ const users = [
 ];
 const permissions: Record<string, string[]> = { consultora: [], alejandro: ["aprobar", "publicar"] };
 let insight: Record<string, unknown>;
+let llmRun: Record<string, unknown>;
 const posts: { url: string; user: string | null; body: unknown }[] = [];
 
 function freshInsight(status = "propuesto") {
@@ -43,6 +44,12 @@ beforeEach(() => {
   location.hash = "#/consultoria/empresa-fixture/2026-11/revision";
   posts.length = 0;
   insight = freshInsight();
+  llmRun = { run_id: 3, mode: "llm", reason: "", created_insight_id: null, claims: [
+    { text: "Podría haber objetivos poco realistas.", accepted: true, reasons: [], evidence_detail: [
+      { id: "pulse:x", kind: "indicador_pulse", campaign_ids: ["2026-11"], population: { type: "empresa", id: "empresa", label: "la empresa" },
+        indicator: null, measure: "fortaleza_porcentaje", value: 43.3, denominator: 203, denominator_unit: "respuestas válidas" }] },
+    { text: "Esto se debe a represalias.", accepted: false, reasons: ["atribuye causas"] },
+  ] };
   vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
     const user = (init?.headers as Record<string, string> | undefined)?.["X-Demo-User"] ?? null;
     const json = (status: number, body: unknown) =>
@@ -64,6 +71,13 @@ beforeEach(() => {
       }
       if (url.endsWith("/approve") && url.includes("/insights/")) {
         insight = { ...insight, status: "aprobado", approved_version: insight.current_version };
+      }
+      if (url.endsWith("/llm-hypotheses")) return json(200, llmRun);
+      if (url.endsWith("/adopt")) {
+        const content = insight.content as { hypotheses: unknown[] };
+        insight = { ...insight, status: "en_revision", current_version: (insight.current_version as number) + 1,
+          content: { ...content, hypotheses: [...content.hypotheses, { text: "Podría haber objetivos poco realistas.", origin: "llm" }] } };
+        return json(201, insight);
       }
       if (url.endsWith("/actions")) {
         (insight.actions as unknown[]).push({
@@ -318,12 +332,33 @@ test("la edición avisa de que un hallazgo aprobado vuelve a revisión y de las 
   expect(reviewPosts()).toHaveLength(0);
 });
 
-test("las hipótesis del modelo se presentan como borrador pendiente de revisión", async () => {
+test("las ideas BETA se generan dentro del panel, muestran solo las verificadas y se añaden sin aprobar ni publicar", async () => {
   const user = await open("consultora");
-  await user.click(screen.getByText("Proponer hipótesis con un modelo de lenguaje"));
-  await user.click(screen.getByRole("button", { name: "Proponer hipótesis" }));
-  expect(posts.at(-1)!.url).toMatch(/\/insights\/5\/llm-hypotheses$/);
-  expect(await screen.findByText(/Ninguna hipótesis superó la verificación|Sin modelo de lenguaje|Borrador nuevo/)).toBeTruthy();
+  await user.click(screen.getByRole("button", { name: /Ver ideas/ }));
+  expect(screen.getByText(/Función en evaluación. Las ideas pueden contener errores/)).toBeTruthy();
+  await user.click(screen.getByRole("button", { name: "Generar ideas" }));
+  expect(await screen.findByText("Podría haber objetivos poco realistas.")).toBeTruthy();
+  expect(screen.queryByText("Esto se debe a represalias.")).toBeNull(); // a rejected proposal is never shown
+  expect(screen.getByText(/1 propuesta no superó la verificación/)).toBeTruthy();
+  expect(screen.getByText(/Origen: modelo de lenguaje/)).toBeTruthy();
+  await user.click(screen.getByRole("button", { name: "Añadir" }));
+  const adopt = posts.at(-1)!;
+  expect(adopt.url).toBe("/api/v1/companies/empresa-fixture/insights/5/llm-hypotheses/3/adopt");
+  expect(adopt.body).toEqual({ claim: 0, base_version: 1 }); // the server takes the text from the recorded run
+  expect(await screen.findByText(/Idea añadida a «Ideas por contrastar» como versión 2/)).toBeTruthy();
+  expect(reviewPosts().some((p) => /\/(approve|publish)$/.test(p.url))).toBe(false);
+  expect(await screen.findByRole("button", { name: "Añadida" })).toBeTruthy(); // never twice
+});
+
+test("sin modelo disponible las ideas lo dicen y no muestran contenido", async () => {
+  llmRun = { run_id: 4, mode: "determinista", reason: "No hay ningún modelo configurado.", created_insight_id: null };
+  const user = await open("consultora");
+  await user.click(screen.getByRole("button", { name: /Ver ideas/ }));
+  await user.click(screen.getByRole("button", { name: "Generar ideas" }));
+  expect((await screen.findByText(/El modelo de lenguaje no está disponible/)).textContent).toContain("No se muestran ideas");
+  expect(screen.queryByRole("button", { name: "Añadir" })).toBeNull();
+  await user.click(screen.getByRole("button", { name: "Cerrar ideas" }));
+  expect(screen.queryByText(/Función en evaluación/)).toBeNull();
 });
 
 async function openReports(identity: string) {
