@@ -5,7 +5,7 @@ import { Link } from "wouter";
 import AnalysisHeader from "./AnalysisHeader";
 import ResultsPublication from "./ResultsPublication";
 import { useWorkspace } from "./workspaceContext";
-import { confirmDiscard, useUnsaved } from "./unsaved";
+import { confirmDiscard, hasUnsaved, useUnsaved } from "./unsaved";
 import { overviewHref } from "./sections";
 import { dimensionLabel, questionnaire } from "./pulseData";
 import {
@@ -608,144 +608,126 @@ function History({ insight }: { insight: InsightDetail }) {
   );
 }
 
-const STATE_EFFECTS: Record<string, string> = {
-  propuesto: "Vuelve a «Pendiente de revisión».",
-  en_revision: "Indica que la observación se está revisando.",
-  requiere_investigacion: "Señala que hace falta investigar antes de decidir.",
-  descarte_propuesto: "Propone descartarla; Alejandro decide. Requiere motivo.",
-  descartado: "La retira de la revisión: no podrá aprobarse ni publicarse mientras siga descartada. Solo quien aprueba puede reabrirla.",
-};
+type Move = "propuesto" | "en_revision" | "requiere_investigacion" | "descarte_propuesto" | "descartado" | "withdraw";
 
-// The decision footer: the real state, the main action that applies and, under «Más opciones», only the
-// actions this profile may take in this state, each explaining its effect before it is confirmed.
+/** «Pendiente de revisión · Sin publicar», «Aprobada (versión 2) · Publicada (versión 2)». */
+function footerState(insight: InsightDetail) {
+  const review = insight.status === "aprobado" && insight.approved_version ? `Aprobada (versión ${insight.approved_version})` : label(insight.status);
+  return `${review} · ${insight.published_version !== null ? `Publicada (versión ${insight.published_version})` : "Sin publicar"}`;
+}
+
+// The decision footer: the real state, the one main action that applies and, under «Otras acciones», the concrete
+// actions this profile may take in this state. Each explains its real effect and asks for a reason when required.
+// The server checks every transition anyway; nothing here changes what is allowed.
 function DecisionBar({ me, company, insight, onDone }: { me: Me; company: string; insight: InsightDetail; onDone: () => void }) {
   const approver = me.permissions.includes("aprobar");
   const publisher = me.permissions.includes("publicar");
   const { message, busy, run } = useAction(onDone);
-  const [more, setMore] = useState(false);
-  const [choice, setChoice] = useState<"states" | "discard" | "withdraw" | null>(null);
-  const [status, setStatus] = useState("en_revision");
+  const [menu, setMenu] = useState(false);
+  const [choice, setChoice] = useState<Move | null>(null);
   const [note, setNote] = useState("");
+  const toggle = useRef<HTMLButtonElement>(null);
   useUnsaved(`decision-${insight.id}`, Boolean(note.trim()));
   const s = insight.status;
   const open = s !== "aprobado" && s !== "descartado";
   const published = insight.published_version !== null;
+  const canApprove = approver && open;
   const canPublish = publisher && s === "aprobado" && insight.published_version !== insight.approved_version;
-  const primary = approver && open ? "approve" : canPublish ? "publish" : null;
-  const options: { key: "states" | "discard" | "withdraw"; label: string }[] = [];
-  if (approver || open) options.push({ key: "states", label: "Cambiar estado de revisión" });
-  if (s !== "descartado" && (approver || (open && s !== "descarte_propuesto"))) options.push({ key: "discard", label: approver ? "Descartar" : "Proponer descarte" });
-  if (publisher && published) options.push({ key: "withdraw", label: "Retirar publicación" });
-  const states = ["propuesto", "en_revision", "requiere_investigacion", "descarte_propuesto", ...(approver ? ["descartado"] : [])].filter((x) => x !== s);
-  const pick = (key: typeof choice) => { setChoice(key); setNote(""); setStatus(states[0] ?? "en_revision"); };
-  const close = () => { setChoice(null); setNote(""); };
-  const afterApproval = insight.approved_version ? " Pierde la aprobación de la versión vigente: habrá que aprobarla de nuevo." : "";
-  const keepsPublication = published ? " La publicación actual se mantiene hasta que se retire." : "";
+  const reopening = s === "aprobado" || s === "descartado";
+  const names: Record<Move, string> = {
+    en_revision: reopening ? "Reabrir en revisión" : "Dejar en revisión",
+    requiere_investigacion: "Marcar que requiere investigación",
+    propuesto: "Devolver a pendiente de revisión",
+    descarte_propuesto: "Proponer descarte",
+    descartado: "Descartar",
+    withdraw: "Retirar publicación",
+  };
+  // Who may do what, as the server enforces it: a non-approver only moves open observations and never discards.
+  const moves: Move[] = [];
+  if (approver || open) {
+    for (const m of ["en_revision", "requiere_investigacion", "propuesto"] as const) if (m !== s) moves.push(m);
+    if (s !== "descarte_propuesto" && s !== "descartado") moves.push("descarte_propuesto");
+  }
+  if (approver && s !== "descartado") moves.push("descartado");
+  if (publisher && published) moves.push("withdraw");
+  const lostApproval = insight.approved_version ? ` Se retira la aprobación de la versión ${insight.approved_version}: habrá que aprobarla de nuevo.` : "";
+  const keepsPublication = published ? ` Lo publicado (versión ${insight.published_version}) sigue visible para la empresa hasta que se retire.` : "";
+  const effects: Record<Move, string> = {
+    en_revision: `Pasa a «En revisión».${lostApproval}${keepsPublication}`,
+    requiere_investigacion: `Queda señalada como pendiente de investigar antes de decidir.${lostApproval}${keepsPublication}`,
+    propuesto: `Vuelve a «Pendiente de revisión».${lostApproval}${keepsPublication}`,
+    descarte_propuesto: `Propone descartarla; la decisión corresponde a quien aprueba.${lostApproval}${keepsPublication}`,
+    descartado: `Sale de la revisión: no podrá aprobarse ni publicarse mientras siga descartada, ni editarse. Solo quien aprueba puede reabrirla.${lostApproval}`,
+    withdraw: "La empresa deja de ver esta observación en su portal. La aprobación se mantiene y podrá publicarse de nuevo.",
+  };
+  const required = choice === "descarte_propuesto";
+  const blocked = choice === "descartado" && published;
+  const pick = (m: Move) => { setChoice(m); setNote(""); setMenu(false); };
+  const close = () => { setChoice(null); setNote(""); toggle.current?.focus(); };
+  const confirm = () => {
+    if (!choice) return;
+    const done = (ok: boolean) => { if (ok) { setChoice(null); setNote(""); } };
+    if (choice === "withdraw") void run(() => review.withdraw(me.id, company, insight.id), "Publicación retirada.").then(done);
+    else void run(() => review.status(me.id, company, insight.id, { status: choice, base_version: insight.current_version, note: note.trim() }),
+      choice === "descartado" ? "Observación descartada." : choice === "descarte_propuesto" ? "Descarte propuesto." : "Estado actualizado.").then(done);
+  };
+  const approve = () => {
+    // What is approved is the saved version: text still being written elsewhere in the panel is not part of it.
+    if (hasUnsaved() && !window.confirm(`Hay cambios sin guardar en esta observación. Se aprobará la versión ${insight.current_version} tal como está guardada, sin ellos. ¿Quieres continuar?`)) return;
+    void run(() => review.approve(me.id, company, insight.id, insight.current_version), `Versión ${insight.current_version} aprobada. Publicar es un paso aparte.`);
+  };
   return (
     <section className="review-decision" aria-labelledby={`decide-${insight.id}`}>
+      <h4 id={`decide-${insight.id}`} className="workspace-sr-only">Decisión</h4>
       <div className="review-decision-row">
-        <div className="review-decision-state">
-          <h4 id={`decide-${insight.id}`}>Decisión</h4>
-          <span className="ws-status">{statusLine(insight)}</span>
-        </div>
+        <p className="review-decision-state"><span className="ws-status">{footerState(insight)}</span></p>
         <div className="review-decision-group">
-          {primary === "approve" && (
-            <button type="button" className="ws-button" disabled={busy}
-              onClick={() => run(() => review.approve(me.id, company, insight.id, insight.current_version), `Versión ${insight.current_version} aprobada. Publicar es un paso aparte.`)}>
-              Aprobar versión {insight.current_version}
-            </button>
-          )}
-          {primary === "publish" && (
-            <button type="button" className="ws-button" disabled={busy}
-              onClick={() => run(() => review.publish(me.id, company, insight.id), "Observación publicada.")}>
+          {canApprove && <button type="button" className="ws-button" disabled={busy} onClick={approve}>Aprobar versión {insight.current_version}</button>}
+          {!canApprove && canPublish && (
+            <button type="button" className="ws-button" disabled={busy} onClick={() => run(() => review.publish(me.id, company, insight.id), `Versión ${insight.approved_version} publicada.`)}>
               Publicar versión {insight.approved_version}
             </button>
           )}
-          {options.length > 0 && (
-            <button type="button" className="ws-button ws-button-secondary" aria-expanded={more} aria-controls={`more-${insight.id}`}
-              onClick={() => { setMore(!more); close(); }}>
-              Más opciones
-            </button>
-          )}
-        </div>
-      </div>
-      <p className="ws-note">
-        {primary === "approve" && `Aprobar fija la versión ${insight.current_version} tal como está. Publicar es un paso aparte.`}
-        {primary === "publish" && `Publicar muestra a la empresa la versión aprobada ${insight.approved_version}, congelada tal como está${published ? `; sustituye a la versión ${insight.published_version} publicada` : ""}.`}
-        {!primary && !approver && open && "La aprobación y la publicación corresponden a Alejandro."}
-        {!primary && s === "aprobado" && !publisher && "Aprobada. La publicación corresponde a quien tiene permiso para publicar."}
-        {!primary && s === "aprobado" && publisher && insight.published_version === insight.approved_version && "La versión aprobada ya está publicada."}
-        {!primary && s === "descartado" && (approver ? "Descartada. Para reabrirla, cambia su estado en «Más opciones»." : "Descartada. Solo Alejandro puede reabrirla.")}
-      </p>
-      {more && (
-        <div id={`more-${insight.id}`} className="review-more">
-          {choice === null && (
-            <ul className="review-more-list">
-              {options.map((o) => <li key={o.key}><button type="button" className="ws-link-button" onClick={() => pick(o.key)}>{o.label}</button></li>)}
-            </ul>
-          )}
-          {choice === "states" && (
-            <form className="review-decision-form" onSubmit={(e: FormEvent) => {
-              e.preventDefault();
-              void run(() => review.status(me.id, company, insight.id, { status, base_version: insight.current_version, note }), "Estado actualizado.")
-                .then((done) => { if (done) { close(); setMore(false); } });
-            }}>
-              <label>
-                Nuevo estado
-                <select value={status} onChange={(e) => setStatus(e.target.value)}>
-                  {states.map((x) => <option key={x} value={x}>{label(x)}</option>)}
-                </select>
-              </label>
-              <label>
-                {status === "descarte_propuesto" ? "Motivo (obligatorio)" : "Nota o justificación (opcional)"}
-                <input value={note} required={status === "descarte_propuesto"} onChange={(e) => setNote(e.target.value)} />
-              </label>
-              <p className="ws-note review-effect" role="note">{STATE_EFFECTS[status]}{afterApproval}{status !== "descartado" ? keepsPublication : ""}</p>
-              {status === "descartado" && published && <p className="ws-note" role="note">Está publicada: retira la publicación antes de descartarla.</p>}
-              <div className="ws-buttons">
-                <button className="ws-button" disabled={busy || (status === "descarte_propuesto" && !note.trim()) || (status === "descartado" && published)}>Cambiar estado</button>
-                <button type="button" className="ws-link-button" onClick={close}>Volver</button>
-              </div>
-            </form>
-          )}
-          {choice === "discard" && (
-            <form className="review-decision-form" onSubmit={(e: FormEvent) => {
-              e.preventDefault();
-              const next = approver ? "descartado" : "descarte_propuesto";
-              void run(() => review.status(me.id, company, insight.id, { status: next, base_version: insight.current_version, note }),
-                approver ? "Observación descartada." : "Descarte propuesto.").then((done) => { if (done) { close(); setMore(false); } });
-            }}>
-              <label>
-                {approver ? "Motivo del descarte (opcional)" : "Motivo del descarte (obligatorio)"}
-                <input value={note} required={!approver} onChange={(e) => setNote(e.target.value)} />
-              </label>
-              <p className="ws-note review-effect" role="note">
-                {approver ? `${STATE_EFFECTS.descartado}${afterApproval}` : "Propones a Alejandro descartarla; no cambia nada publicado."}
-              </p>
-              {approver && published && <p className="ws-note" role="note">Está publicada: retira la publicación antes de descartarla.</p>}
-              <div className="ws-buttons">
-                <button className="ws-button" disabled={busy || (!approver && !note.trim()) || (approver && published)}>
-                  {approver ? "Confirmar descarte" : "Enviar propuesta de descarte"}
-                </button>
-                <button type="button" className="ws-link-button" onClick={close}>Volver</button>
-              </div>
-            </form>
-          )}
-          {choice === "withdraw" && (
-            <div className="review-decision-form">
-              <p className="ws-note review-effect" role="note">
-                La empresa dejará de ver esta observación en su portal. La aprobación se mantiene y podrá publicarse de nuevo.
-              </p>
-              <div className="ws-buttons">
-                <button type="button" className="ws-button" disabled={busy}
-                  onClick={() => void run(() => review.withdraw(me.id, company, insight.id), "Publicación retirada.").then((done) => { if (done) { close(); setMore(false); } })}>
-                  Confirmar retirada
-                </button>
-                <button type="button" className="ws-link-button" onClick={close}>Volver</button>
-              </div>
+          {moves.length > 0 && (
+            <div className="review-menu">
+              <button ref={toggle} type="button" className="ws-button ws-button-secondary" aria-expanded={menu} aria-controls={`more-${insight.id}`}
+                onClick={() => { setMenu(!menu); setChoice(null); }}
+                onKeyDown={(e) => { if (e.key === "Escape" && menu) { e.preventDefault(); setMenu(false); } }}>
+                Otras acciones <span aria-hidden="true">▾</span>
+              </button>
+              {menu && (
+                <ul id={`more-${insight.id}`} className="review-menu-list" onKeyDown={(e) => { if (e.key === "Escape") { e.preventDefault(); setMenu(false); toggle.current?.focus(); } }}>
+                  {moves.map((m) => <li key={m}><button type="button" onClick={() => pick(m)}>{names[m]}</button></li>)}
+                </ul>
+              )}
             </div>
           )}
         </div>
+      </div>
+      {!choice && (
+        <p className="ws-note">
+          {canApprove && `Se aprobará la versión ${insight.current_version} tal como está guardada. Publicar es un paso separado.`}
+          {!canApprove && canPublish && `Publicar muestra a la empresa la versión aprobada ${insight.approved_version}, congelada tal como está${published ? `, en lugar de la versión ${insight.published_version}` : ""}.`}
+          {!canApprove && !canPublish && open && "La aprobación y la publicación corresponden a Alejandro."}
+          {s === "aprobado" && !canPublish && (published ? "La versión aprobada está publicada." : publisher ? "" : "La publicación corresponde a quien tiene permiso para publicar.")}
+          {s === "descartado" && (approver ? "Descartada. Para reabrirla, usa «Otras acciones»." : "Descartada. Solo Alejandro puede reabrirla.")}
+        </p>
+      )}
+      {choice && (
+        <form className="review-decision-form" aria-label={names[choice]} onSubmit={(e: FormEvent) => { e.preventDefault(); confirm(); }}>
+          <p className="review-effect"><strong>{names[choice]}.</strong> {effects[choice]}</p>
+          {blocked && <p className="ws-note" role="note">Está publicada: retira antes la publicación para poder descartarla.</p>}
+          {choice !== "withdraw" && !blocked && (
+            <label>
+              {required ? "Motivo (obligatorio)" : "Motivo (opcional)"}
+              <input value={note} required={required} onChange={(e) => setNote(e.target.value)} autoFocus />
+            </label>
+          )}
+          <div className="ws-buttons">
+            <button className="ws-button" disabled={busy || blocked || (required && !note.trim())}>{choice === "withdraw" ? "Confirmar retirada" : `Confirmar: ${names[choice].toLowerCase()}`}</button>
+            <button type="button" className="ws-link-button" onClick={close}>Cancelar</button>
+          </div>
+        </form>
       )}
       <Feedback message={message} />
     </section>
@@ -996,6 +978,26 @@ type Rules = NonNullable<InsightDetail["rules"]>;
 type EvidenceItem = NonNullable<InsightDetail["evidence_detail"]>[number];
 const pct = (value: number | null | undefined) => (typeof value === "number" ? `${number(value)} %` : "");
 const pendingRules = (rules?: Rules) => rules?.status === "pendiente_de_decision";
+// The engine classifies with the unrounded percentage. The figure shown keeps one decimal unless that rounding would
+// put it on the other side of the threshold (49,96 % shown as «50,0 %» for an opportunity below 50 %).
+function precise(value: unknown, limit?: number) {
+  if (typeof value !== "number" || limit === undefined) return number(value);
+  for (let digits = 1; digits < 4; digits++) {
+    const shown = Math.round(value * 10 ** digits) / 10 ** digits;
+    if ((value < limit) === (shown < limit)) return number(value, digits);
+  }
+  return number(value, 4);
+}
+const limitOf = (insight: InsightDetail) =>
+  insight.content.type === "fortaleza" ? insight.rules?.strength_min_percent : insight.content.type === "oportunidad" ? insight.rules?.opportunity_max_percent : undefined;
+// What a denominator counts: a block adds up the valid answers to each of its questions, so it counts answers, not people.
+function denominatorText(insight: InsightDetail, e: EvidenceItem) {
+  if (e.indicator?.type === "bloque") {
+    const n = insight.survey?.certain && insight.content.indicator?.id === e.indicator.id ? insight.survey.questions.length : 0;
+    return `${e.denominator} respuestas válidas sumando ${n ? `las ${n} preguntas` : "las preguntas"} del bloque`;
+  }
+  return `${e.denominator} ${e.denominator_unit ?? "respuestas válidas"}`;
+}
 const synthetic = (insight: InsightDetail) => (insight.data_origins ?? []).length > 0 && (insight.data_origins ?? []).every((o) => o === "pulse_simulated");
 // Template sentences replaced by what applies to this observation: the generic threshold note (it names every
 // threshold) and the synthetic-data note (shown once, from the real origin of the answers).
@@ -1145,18 +1147,17 @@ function Heard({ insight }: { insight: InsightDetail }) {
   // An engine proposal nobody rewrote says the same as the figures: the result is shown once, from the data.
   const rewritten = insight.origin !== "motor_estadistico" || insight.original?.observation !== content.observation;
   const result = content.type === "divergencia" && main
-    ? <><strong>{pct(main.value)}</strong> de respuestas favorables · {main.denominator} respuestas válidas · {who}{typeof stats.difference_vs_rest_points === "number" && <> · <strong>{signed(stats.difference_vs_rest_points)} puntos</strong> frente al resto de la empresa</>}</>
+    ? <><strong>{pct(main.value)}</strong> de respuestas favorables · {denominatorText(insight, main)} · {who}{typeof stats.difference_vs_rest_points === "number" && <> · <strong>{signed(stats.difference_vs_rest_points)} puntos</strong> frente al resto de la empresa</>}</>
     : change && typeof change.value === "number"
       ? <><strong>{signed(change.value)} puntos</strong> de respuestas favorables entre {change.campaign_ids[0]} y {change.campaign_ids[1]} · {who}</>
       : main
-        ? <><strong>{pct(main.value)}</strong> de respuestas favorables · {main.denominator} respuestas válidas · {who}</>
+        ? <><strong>{precise(main.value, limitOf(insight))} %</strong> de respuestas favorables · {denominatorText(insight, main)} · {who}</>
         : null;
   return (
     <section className="review-section" aria-labelledby={`heard-${insight.id}`}>
       <h4 id={`heard-${insight.id}`}>Lo que hemos escuchado</h4>
       {result && <p className="review-heard">{result} <Info concept={CONCEPTS.favorables} /></p>}
       {(rewritten || !result) && <p>{content.observation}</p>}
-      {synthetic(insight) && <p className="review-warning" role="note">Datos sintéticos de un escenario diseñado: no describen ninguna organización real ni validan la metodología.</p>}
     </section>
   );
 }
@@ -1165,7 +1166,7 @@ function whyFlagged(insight: InsightDetail): string | null {
   const rules = insight.rules;
   const stats = (insight.content.statistics ?? {}) as Record<string, unknown>;
   if (!rules || insight.origin !== "motor_estadistico") return null;
-  const value = number(stats.strength_percent);
+  const value = precise(stats.strength_percent, limitOf(insight));
   const alpha = number(rules.alpha, 2);
   switch (insight.content.type) {
     case "fortaleza":
@@ -1184,10 +1185,10 @@ function whyFlagged(insight: InsightDetail): string | null {
   }
 }
 
-function thresholdApplied(insight: InsightDetail): string | null {
+function thresholdApplied(insight: InsightDetail, withStatus = true): string | null {
   const rules = insight.rules;
   if (!rules) return null;
-  const pending = pendingRules(rules) ? " · propuesta pendiente de ratificar" : "";
+  const pending = withStatus && pendingRules(rules) ? " · propuesta pendiente de ratificar" : "";
   switch (insight.content.type) {
     case "fortaleza": return `Fortaleza: ${number(rules.strength_min_percent, 0)} % o más de respuestas favorables${pending}`;
     case "oportunidad": return `Oportunidad de mejora: menos del ${number(rules.opportunity_max_percent, 0)} % de respuestas favorables${pending}`;
@@ -1203,18 +1204,37 @@ function Analysis({ insight }: { insight: InsightDetail }) {
   const stats = (content.statistics ?? {}) as Record<string, unknown>;
   const interval = Array.isArray(stats.interval95) ? (stats.interval95 as number[]) : null;
   const why = whyFlagged(insight);
-  const limit = content.type === "fortaleza" ? insight.rules?.strength_min_percent : content.type === "oportunidad" ? insight.rules?.opportunity_max_percent : undefined;
+  const limit = limitOf(insight);
+  const threshold = thresholdApplied(insight, false);
+  const test = typeof stats.test === "string" ? stats.test : "";
+  const method = /^Wilson/.test(test) ? "Wilson" : /Newcombe/.test(test) ? "Newcombe" : test;
+  const unit = typeof stats.strength_percent === "number" ? " %" : " puntos";
+  const evidence = insight.evidence_detail ?? [];
+  const main = evidence.find((e) => e.kind === "indicador_pulse");
+  // One caution block, most important first: where the data come from, then how far the result can be read.
+  const cautions: ReactNode[] = [];
+  if (synthetic(insight)) cautions.push(<><strong>Datos sintéticos</strong> de un escenario diseñado: no describen ninguna organización real ni validan la metodología.</>);
+  if (stats.crosses_threshold === true && interval && limit !== undefined) {
+    cautions.push(<><strong>Resultado cerca del umbral:</strong> el intervalo del 95 % ({number(interval[0])} a {number(interval[1])} %) incluye el {number(limit, 0)} %; no puede descartarse que el valor real quede al otro lado. <Info concept={CONCEPTS.intervalo} /></>);
+  }
+  if (threshold && pendingRules(insight.rules)) cautions.push(<><strong>Umbral pendiente de ratificar:</strong> el criterio aplicado es una propuesta de trabajo.</>);
+  cautions.push(<>Describe percepciones agregadas de la plantilla: <strong>no establece causas ni incumplimientos</strong>.</>);
   return (
     <section className="review-section" aria-labelledby={`analysis-${insight.id}`}>
       <h4 id={`analysis-${insight.id}`}>Análisis</h4>
-      {why && <p>{why}{pendingRules(insight.rules) && " El umbral es una propuesta pendiente de ratificar."}</p>}
-      {stats.crosses_threshold === true && interval && limit !== undefined && (
-        <p className="review-warning" role="note">
-          <strong>Cautela:</strong> el intervalo de confianza del 95 % ({number(interval[0])} a {number(interval[1])} %) incluye el umbral del {number(limit, 0)} %.
-          Con estas respuestas no puede descartarse que el valor real quede al otro lado del umbral. <Info concept={CONCEPTS.intervalo} />
-        </p>
-      )}
-      <p className="review-warning" role="note">Describe percepciones agregadas de la plantilla: no establece causas ni incumplimientos.</p>
+      {why && <p>{why}</p>}
+      <div className="review-warning review-cautions" role="note" aria-label="Antes de interpretar">
+        <p className="review-cautions-title">Antes de interpretar</p>
+        <ul>{cautions.map((c, i) => <li key={i}>{c}</li>)}</ul>
+      </div>
+      {/* The key method facts stay on screen; «Ver datos y método» holds the full detail. */}
+      <dl className="review-facts">
+        {main && <div><dt>Base</dt><dd>{denominatorText(insight, main)}</dd></div>}
+        {interval && <div><dt>Intervalo del 95 %</dt><dd>{number(interval[0])} a {number(interval[1])}{unit}{method && ` · método ${method}`}</dd></div>}
+        {typeof stats.p_value_holm === "number" && <div><dt>Probabilidad ajustada (Holm)</dt><dd>{number(stats.p_value_holm, 3)}</dd></div>}
+        {threshold && <div><dt>Umbral</dt><dd>{threshold}{pendingRules(insight.rules) ? " · pendiente de ratificar" : " · ratificado"}</dd></div>}
+        <div><dt>Evidencia</dt><dd>{content.evidence.length === 1 ? "1 dato publicado, comprobado" : `${content.evidence.length} datos publicados, comprobados`}</dd></div>
+      </dl>
       <Method insight={insight} />
     </section>
   );
@@ -1239,13 +1259,12 @@ function Method({ insight }: { insight: InsightDetail }) {
     <details className="review-method">
       <summary>Ver datos y método</summary>
       <dl className="review-method-list">
-        {interval && <div><dt>Intervalo de confianza del 95 % <Info concept={CONCEPTS.intervalo} /></dt><dd>{number(interval[0])} a {number(interval[1])}{unit}</dd></div>}
-        {method && <div><dt>Método del intervalo</dt><dd>{method}</dd></div>}
+        {method && <div><dt>Método del intervalo <Info concept={CONCEPTS.intervalo} /></dt><dd>{method}: intervalo de confianza del 95 %{interval ? `, de ${number(interval[0])} a ${number(interval[1])}${unit}` : ""}{insight.content.indicator?.type === "bloque" ? ", calculado con la media de respuestas por pregunta del bloque" : ""}.</dd></div>}
         {typeof stats.p_value_holm === "number" && (
           <div><dt>Probabilidad ajustada (Holm) <Info concept={CONCEPTS.holm} /></dt>
             <dd>{number(stats.p_value_holm, 3)}{typeof stats.family_size === "number" ? `, entre ${stats.family_size} comparaciones` : ""}{/Holm/.test(test) ? ` · ${test}` : ""}</dd></div>
         )}
-        {threshold && <div><dt>Umbral aplicado <Info concept={CONCEPTS.umbral} /></dt><dd>{threshold}</dd></div>}
+        {threshold && <div><dt>Umbral aplicado <Info concept={CONCEPTS.umbral} /></dt><dd>{threshold}. Se compara con el valor sin redondear.</dd></div>}
         {limitations.length > 0 && <div><dt>Limitaciones</dt><dd><ul>{limitations.map((l) => <li key={l}>{l}</li>)}</ul></dd></div>}
         <div>
           <dt>Datos comprobados <Info concept={CONCEPTS.minimo} /></dt>

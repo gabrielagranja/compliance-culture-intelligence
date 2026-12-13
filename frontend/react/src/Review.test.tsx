@@ -158,7 +158,7 @@ test("cada observación se revisa en su propio panel, con empresa y evaluación,
   const panel = screen.getByRole("dialog", { name: "Viabilidad en descenso" });
   expect(within(panel).getByText(/Empresa:/)).toBeTruthy();
   expect(within(panel).getByText(/Evaluación:/)).toBeTruthy();
-  expect(within(panel).getByRole("heading", { name: "Lo que hemos escuchado" })).toBeTruthy();
+  expect(within(panel).getByRole("heading", { name: "Lo que hemos escuchado" })).toBeTruthy();
   expect(within(panel).getByRole("heading", { name: "Análisis" })).toBeTruthy();
   await user.click(within(panel).getByRole("button", { name: "Cerrar" }));
   expect(screen.queryByRole("heading", { name: "Viabilidad en descenso" })).toBeNull();
@@ -191,11 +191,19 @@ test("las explicaciones metodológicas se abren con el icono, indican su origen 
   expect(screen.queryByText(/\bsolo\b/)).toBeNull();
   // Why it is flagged, the threshold and its status, the caution, and the synthetic origin stay visible.
   expect(screen.getByText(/quedan por debajo del umbral de oportunidad de mejora: menos del 50 %/)).toBeTruthy();
-  expect(screen.getByText(/incluye el umbral del 50 %/)).toBeTruthy();
-  expect(screen.getByText(/Datos sintéticos de un escenario diseñado/)).toBeTruthy();
+  // One caution block, synthetic origin first and said once; the key method facts stay on screen.
+  const cautions = screen.getByRole("note", { name: "Antes de interpretar" });
+  expect(cautions.textContent).toMatch(/^Antes de interpretarDatos sintéticos de un escenario diseñado/);
+  expect(cautions.textContent).toContain("incluye el 50 %");
+  expect(cautions.textContent).toContain("Umbral pendiente de ratificar");
+  expect(screen.getAllByText(/Datos sintéticos/)).toHaveLength(1);
+  const facts = document.querySelector(".review-facts")!;
+  expect(facts.textContent).toContain("203 respuestas válidas");
+  expect(facts.textContent).toContain("método Wilson");
+  expect(facts.textContent).toContain("pendiente de ratificar");
   // Method and the checked data, folded; the check is described without confirming causes.
   const method = screen.getByText("Ver datos y método").closest("details")!;
-  expect(within(method).getByText("Wilson")).toBeTruthy();
+  expect(within(method).getByText(/^Wilson: intervalo de confianza del 95 %/)).toBeTruthy();
   expect(within(method).getByText(/propuesta pendiente de ratificar/)).toBeTruthy();
   expect(within(method).getByText(/no confirma la conclusión ni sus causas/)).toBeTruthy();
   expect(within(method).getByText(/campaña 2026-11: 42,5 % de respuestas favorables, 203 respuestas válidas/)).toBeTruthy();
@@ -255,25 +263,27 @@ test("la colaboradora revisa y propone un descarte justificado, sin aprobar ni p
   expect(screen.queryByRole("button", { name: /^Aprobar/ })).toBeNull();
   expect(screen.queryByRole("button", { name: /^Publicar/ })).toBeNull();
   expect(screen.getByText("La aprobación y la publicación corresponden a Alejandro.")).toBeTruthy();
-  // Secondary actions live under «Más opciones», only those this profile may take: no withdrawal, no final discard.
-  await user.click(screen.getByRole("button", { name: "Más opciones" }));
-  expect(screen.queryByRole("button", { name: "Retirar publicación" })).toBeNull();
-  await user.click(screen.getByRole("button", { name: "Cambiar estado de revisión" }));
-  const state = screen.getByLabelText("Nuevo estado");
-  expect(within(state).queryByRole("option", { name: "Descartado" })).toBeNull();
-  await user.selectOptions(state, "descarte_propuesto");
-  expect(screen.getByText(/Propone descartarla; Alejandro decide. Requiere motivo./)).toBeTruthy();
-  expect((screen.getByRole("button", { name: "Cambiar estado" }) as HTMLButtonElement).disabled).toBe(true);
+  expect(within(document.querySelector(".review-decision")!).getByText("Pendiente de revisión · Sin publicar")).toBeTruthy();
+  // «Otras acciones» lists the concrete actions this profile may take: no withdrawal, no final discard.
+  await user.click(screen.getByRole("button", { name: "Otras acciones" }));
+  const menu = document.querySelector(".review-menu-list")!;
+  expect([...menu.querySelectorAll("button")].map((b) => b.textContent)).toEqual([
+    "Dejar en revisión", "Marcar que requiere investigación", "Proponer descarte",
+  ]);
+  await user.click(screen.getByRole("button", { name: "Proponer descarte" }));
+  expect(screen.getByText(/Propone descartarla; la decisión corresponde a quien aprueba./)).toBeTruthy();
+  expect((screen.getByRole("button", { name: "Confirmar: proponer descarte" }) as HTMLButtonElement).disabled).toBe(true);
   await user.type(screen.getByLabelText("Motivo (obligatorio)"), "Duplica otro hallazgo.");
-  await user.click(screen.getByRole("button", { name: "Cambiar estado" }));
-  expect(await screen.findByText("Estado actualizado.")).toBeTruthy();
+  await user.click(screen.getByRole("button", { name: "Confirmar: proponer descarte" }));
+  expect(await screen.findByText("Descarte propuesto.")).toBeTruthy();
   const last = posts.at(-1)!;
   expect(last.user).toBe("consultora");
   expect(last.body).toEqual({ status: "descarte_propuesto", base_version: 1, note: "Duplica otro hallazgo." });
-  // The short way: «Proponer descarte» needs a reason before it can be sent.
-  await user.click(screen.getByRole("button", { name: "Más opciones" }));
-  await user.click(screen.getByRole("button", { name: "Proponer descarte" }));
-  expect((screen.getByRole("button", { name: "Enviar propuesta de descarte" }) as HTMLButtonElement).disabled).toBe(true);
+  // Leaving it under review is a direct action with an optional reason.
+  await user.click(screen.getByRole("button", { name: "Otras acciones" }));
+  await user.click(screen.getByRole("button", { name: "Dejar en revisión" }));
+  expect(screen.getByText(/Pasa a «En revisión»./)).toBeTruthy();
+  expect(screen.getByLabelText("Motivo (opcional)")).toBeTruthy();
   expect(screen.getByText("Las acciones se planifican cuando la observación está aprobada.")).toBeTruthy();
 }, 15000);
 
@@ -287,7 +297,7 @@ test("el panel se organiza en tres secciones; Resultado abierta y lo escrito se 
   const parts = document.querySelectorAll<HTMLDetailsElement>("details.review-part");
   expect([...parts].map((d) => d.querySelector(".review-part-title")!.textContent)).toEqual(["Resultado", "Interpretación", "Recomendación y decisión"]);
   expect([...parts].map((d) => d.open)).toEqual([true, false, false]);
-  expect(screen.getAllByText("Aprobada (versión 1) · Publicada (versión 1)").length).toBeGreaterThan(0);
+  expect(within(document.querySelector(".review-decision")!).getByText("Aprobada (versión 1) · Publicada (versión 1)")).toBeTruthy();  // the footer, from the real publication
   // Comments: where they are visible, and the typed text survives closing and reopening the section.
   await user.click(within(parts[1]).getByText("Interpretación"));
   expect(screen.getByText(/la empresa no tiene acceso y nunca se publican/)).toBeTruthy();
@@ -302,7 +312,7 @@ test("el panel se organiza en tres secciones; Resultado abierta y lo escrito se 
   expect(screen.getByText(/Pendiente de validar: mapa 2026-12-04/)).toBeTruthy();
   // History in singular, without invented events; the publisher's secondary action explains its real effect.
   expect(screen.getByText("Historial (1 versión · sin comentarios)")).toBeTruthy();
-  await user.click(screen.getByRole("button", { name: "Más opciones" }));
+  await user.click(screen.getByRole("button", { name: "Otras acciones" }));
   await user.click(screen.getByRole("button", { name: "Retirar publicación" }));
   expect(screen.getByText(/La aprobación se mantiene y podrá publicarse de nuevo/)).toBeTruthy();
   expect(reviewPosts().some((p) => p.url.endsWith("/withdraw"))).toBe(false);  // nothing happens before confirming
