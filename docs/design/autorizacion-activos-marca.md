@@ -47,3 +47,5 @@
 **Nota del 12-12-2026 (Gabriela):** el banner superior de la bienvenida del Pulse usa `photos/pulse.webp` sin pie de foto y, por ahora, sin Dot. El resto de las fotografías conserva su pie.
 
 **Pendiente:** autorización para cualquier uso fuera del piloto (presentación pública, repositorio público), y el arte final del logotipo y de Dot.
+
+**Nota del 13-12-2026 (#94):** el portal del cliente no usa Dot. Ninguna autorización registrada lo cubre, y el portal muestra resultados, donde el manifiesto lo prohíbe. Pendiente de decidir si Dot puede aparecer, de forma discreta, en la bienvenida o en un estado vacío del portal.
