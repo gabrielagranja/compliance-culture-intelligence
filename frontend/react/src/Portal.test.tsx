@@ -124,30 +124,29 @@ async function enter() {
   const user = userEvent.setup();
   render(<App />);
   await signIn(user, "corporativo");
-  await screen.findByRole("heading", { name: "Visión general" });
+  await screen.findByRole("heading", { name: "Resultados de tu evaluación" });
   return user;
 }
 
 test("la empresa consulta en solo lectura lo publicado: visión general, resultados, conclusiones, plan e informe", async () => {
-  await enter();
+  const user = await enter();
   // The client company enters its own portal directly: no portfolio, no analysis menu.
   expect(location.hash).toBe("#/consultoria/empresa-fixture/portal");
   const nav = screen.getByRole("navigation", { name: "Navegación del portal" });
   expect(within(nav).getAllByRole("link").map((a) => a.textContent?.trim())).toEqual(["Portal de tu empresa", "Copilot IA"]);
   // From the general to the detail, reachable from the in-page navigation.
   const page = screen.getByRole("navigation", { name: "En esta página" });
-  expect(within(page).getAllByRole("button").map((b) => b.textContent)).toEqual(["Visión general", "Resultados", "Lo que hemos escuchado", "Lo que vamos a hacer", "Informe"]);
-  expect([...document.querySelectorAll(".workspace-portal > section h3")].map((h) => h.textContent)).toEqual(["Visión general", "Resultados", "Lo que hemos escuchado", "Lo que vamos a hacer", "Informe"]);
+  expect(within(page).getAllByRole("button").map((b) => b.textContent)).toEqual(["Resumen", "Resultados", "Conclusiones", "Próximos pasos", "Informe", "Copilot"]);
+  expect([...document.querySelectorAll(".workspace-portal > section h3")].map((h) => h.textContent)).toEqual([
+    "Empresa de prueba · junio de 2026", "Resultados de la evaluación", "Conclusiones de Ethical Strategists", "Recomendaciones y próximos pasos", "Informe",
+  ]);
   // Overview: company as the client knows it, the evaluation, and only published figures.
-  expect(document.querySelector(".portal-company")!.textContent).toBe("Empresa de prueba");
-  expect(screen.getByText("Evaluación de junio de 2026")).toBeTruthy();
   expect(screen.getByText("Una visión de lo que ha compartido tu plantilla y de las próximas acciones acordadas.")).toBeTruthy();
   const kpis = [...document.querySelectorAll(".portal-kpis > div")].map((d) => d.textContent);
   expect(kpis).toEqual([
     "Participación80 % 120 personas respondieron de 150 convocadas",
-    "Resultados disponibles1 de 8 dimensiones de la cultura ética publicadas",
-    "Observaciones revisadas1 revisadas y publicadas por Ethical Strategists",
-    "Acciones en marcha1 de 1 acción publicada",
+    "Resultados disponibles1 dimensión de las 8 de la cultura ética, publicadas",
+    "Acciones publicadas1 acción 1 en marcha",
   ]);
   // Results: chart with a table alternative and the observed variation, never live data.
   expect(screen.getByText(/Selecciona una dimensión para explorar las preguntas que la componen/)).toBeTruthy();
@@ -160,7 +159,7 @@ test("la empresa consulta en solo lectura lo publicado: visión general, resulta
   // Answers summed over a block's questions are not people.
   expect(screen.getByText(/Calculado sobre 235 respuestas válidas sumadas de sus 2 preguntas/).textContent).toContain("no son personas");
   // What we heard: the approver's title, the conclusion, its published backing; the rest in a disclosure.
-  expect(screen.getByText(/no son una conclusión profesional sobre la empresa/)).toBeTruthy();
+  expect(screen.getByText(/son observaciones revisadas, no una conclusión profesional sobre la empresa/)).toBeTruthy();
   const card = screen.getByRole("listitem", { name: "Viabilidad en descenso" });
   expect(within(card).getByText("Descenso respecto a la evaluación anterior")).toBeTruthy();
   // What is shown is the reviewed observation, never presented as a professional conclusion.
@@ -169,7 +168,7 @@ test("la empresa consulta en solo lectura lo publicado: visión general, resulta
   // The publication records the pooled method: the card explains that answers are not people.
   expect(within(card).getByText(/el denominador son respuestas, no personas/)).toBeTruthy();
   expect(within(card).getByText("Variación observada de -6,5 puntos entre enero de 2026 y junio de 2026 · Toda la empresa")).toBeTruthy();
-  expect(within(card).getByText("Ver resultado y contexto")).toBeTruthy();
+  expect(within(card).getByText("Ver el resultado que lo respalda")).toBeTruthy();
   expect(within(card).getByText("Posibles explicaciones para contrastar")).toBeTruthy();
   expect(within(card).getByText(/No son conclusiones/)).toBeTruthy();
   const external = within(card).getByRole("group", { name: "Contexto de fuentes externas" });
@@ -199,10 +198,20 @@ test("la empresa consulta en solo lectura lo publicado: visión general, resulta
   const header = content.querySelector<HTMLElement>(".ws-page-header")!;
   expect(within(header).getAllByRole("button").map((b) => b.textContent)).toEqual(["← Regresar"]);
   const buttons = within(content).getAllByRole("button").filter((b) => !header.contains(b) && !page.contains(b) && !b.classList.contains("ws-plot-label"));
-  expect(buttons.map((b) => b.textContent)).toEqual(["Descargar informe en PDF", "Preguntar"]);
+  expect(buttons.map((b) => b.getAttribute("aria-label") ?? b.textContent)).toEqual(["Descargar informe en PDF", "Preguntar", "Más información sobre el Copilot"]);
   // The copilot is labelled as an experimental function with its limitation.
   expect(screen.getByRole("heading", { name: /Compliance Intelligence Copilot BETA/ })).toBeTruthy();
-  expect(screen.getByText(/Función en evaluación\. Puede equivocarse u omitir información\. Comprueba sus respuestas con las fuentes; no sustituye las conclusiones ni el informe\./)).toBeTruthy();
+  // Compact version for the company: one line, the field and a short notice; the detail behind an information button.
+  expect(screen.getByText("Consulta las políticas disponibles y los resultados publicados de tu empresa.")).toBeTruthy();
+  expect(screen.getByText("El Copilot puede cometer errores. Revisa las fuentes de sus respuestas.")).toBeTruthy();
+  const info = screen.getByRole("button", { name: "Más información sobre el Copilot" });
+  const detail = document.getElementById(info.getAttribute("aria-controls")!)!;
+  expect(info.getAttribute("aria-expanded")).toBe("false");
+  expect(detail.hidden).toBe(true);
+  await user.click(info);
+  expect(info.getAttribute("aria-expanded")).toBe("true");
+  expect(within(detail).getByText(/Función en evaluación\. Puede equivocarse u omitir información/)).toBeTruthy();
+  expect(within(detail).getByText(/No accede a respuestas individuales, grupos protegidos ni contenido sin publicar/)).toBeTruthy();
 });
 
 test("solo se pueden consultar las áreas publicadas; las protegidas no aparecen y los grupos pequeños llevan aviso", async () => {

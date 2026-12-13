@@ -53,11 +53,12 @@ const titleNouns: Record<string, string> = {
 };
 
 const SECTIONS = [
-  { id: "portal-overview", label: "Visión general" },
+  { id: "portal-overview", label: "Resumen" },
   { id: "portal-results", label: "Resultados" },
-  { id: "portal-heard", label: "Lo que hemos escuchado" },
-  { id: "portal-plan", label: "Lo que vamos a hacer" },
+  { id: "portal-heard", label: "Conclusiones" },
+  { id: "portal-plan", label: "Próximos pasos" },
   { id: "portal-report", label: "Informe" },
+  { id: "copilot", label: "Copilot" },
 ];
 
 // In-page navigation: buttons, because the router owns the hash. Focus goes to the section heading.
@@ -74,13 +75,8 @@ function PageNav() {
   );
 }
 
-function SectionTitle({ id, eyebrow, children }: { id: string; eyebrow?: string; children: string }) {
-  return (
-    <>
-      {eyebrow && <p className="eyebrow portal-eyebrow">{eyebrow}</p>}
-      <h3 id={`${id}-title`} tabIndex={-1}>{children}</h3>
-    </>
-  );
+function SectionTitle({ id, children }: { id: string; children: string }) {
+  return <h3 id={`${id}-title`} tabIndex={-1}>{children}</h3>;
 }
 
 function Kpi({ term, value, note }: { term: string; value: string; note: string }) {
@@ -109,12 +105,11 @@ function Overview({ data, results, campaignId, campaigns, onCampaign, insights, 
   ].filter(Boolean).join(" · ");
   return (
     <section className="portal-overview" aria-labelledby="portal-overview-title">
-      {/* Welcome band, in the Home's navy and green. */}
-      <div className="portal-welcome">
-        <h3 id="portal-overview-title" tabIndex={-1} className="eyebrow">Visión general</h3>
-        <p className="portal-company">{companyName(data.company)}</p>
-        {campaignId && <p className="portal-evaluation">Evaluación de {lower(campaignName(campaignId))}</p>}
-        <p className="portal-welcome-lead">Una visión de lo que ha compartido tu plantilla y de las próximas acciones acordadas.</p>
+      {/* Executive summary: who, which evaluation, and the published figures only. */}
+      <div className="portal-summary-head">
+        <h3 id="portal-overview-title" tabIndex={-1} className="portal-summary-title">
+          {companyName(data.company)}{campaignId ? ` · ${campaignName(campaignId)}` : ""}
+        </h3>
         {campaigns.length > 1 && (
           <label className="portal-filter">
             Cambiar de evaluación
@@ -123,8 +118,9 @@ function Overview({ data, results, campaignId, campaigns, onCampaign, insights, 
             </select>
           </label>
         )}
-        {originNotice(data, campaignId) && <p className="portal-origin" role="note">{originNotice(data, campaignId)}</p>}
       </div>
+      <p className="portal-lead">Una visión de lo que ha compartido tu plantilla y de las próximas acciones acordadas.</p>
+      {originNotice(data, campaignId) && <p className="portal-origin" role="note">{originNotice(data, campaignId)}</p>}
       {preview && <p className="ws-note">Vista previa de la consultora: así lo ve la empresa.</p>}
       {!campaignId ? (
         <p role="status" className="portal-empty">
@@ -140,14 +136,11 @@ function Overview({ data, results, campaignId, campaigns, onCampaign, insights, 
                 : plural(company.responses ?? 0, "persona respondió", "personas respondieron")
               : results ? "No se publica para proteger el anonimato" : "Pendiente de publicar"} />
           <Kpi term="Resultados disponibles"
-            value={results ? `${dimensions} de ${questionnaire.dimensions.length}` : "—"}
-            note={results ? "dimensiones de la cultura ética publicadas" : "Pendiente de publicar"} />
-          <Kpi term="Observaciones revisadas"
-            value={insights.length ? String(insights.length) : "—"}
-            note={insights.length ? "revisadas y publicadas por Ethical Strategists" : "Todavía no hay observaciones publicadas"} />
-          <Kpi term="Acciones en marcha"
-            value={actions.length ? String(inProgress) : "—"}
-            note={actions.length ? `de ${plural(actions.length, "acción publicada", "acciones publicadas")}` : "Todavía no hay acciones publicadas"} />
+            value={results ? plural(dimensions, "dimensión", "dimensiones") : "—"}
+            note={results ? `de las ${questionnaire.dimensions.length} de la cultura ética, publicadas` : "Pendiente de publicar"} />
+          <Kpi term="Acciones publicadas"
+            value={actions.length ? plural(actions.length, "acción", "acciones") : "Sin acciones"}
+            note={actions.length ? `${inProgress} en marcha` : "Todavía no se han publicado acciones"} />
         </dl>
       )}
       {campaignId && <p className="portal-meta">{meta}.</p>}
@@ -215,7 +208,7 @@ function Results({ results }: { results?: PortalResults }) {
   if (!results) {
     return (
       <section className="workspace-card" aria-labelledby="portal-results-title">
-        <SectionTitle id="portal-results">Resultados</SectionTitle>
+        <SectionTitle id="portal-results">Resultados de la evaluación</SectionTitle>
         {lead}
         <p role="status" className="portal-empty">Los resultados de esta evaluación todavía no se han publicado.</p>
       </section>
@@ -239,12 +232,11 @@ function Results({ results }: { results?: PortalResults }) {
   const basis = selected && population ? dimensionBasis(population, selected.id, results.dimension_method) : "";
   return (
     <section className="workspace-card portal-results" aria-labelledby="portal-results-title">
-      <SectionTitle id="portal-results" eyebrow="Las ocho dimensiones">Resultados</SectionTitle>
-      {lead}
-      {/* One filter row scopes every chart and table below. */}
-      <div className="portal-filters">
+      {/* One scope control, beside the title, filters every chart and table below. */}
+      <div className="portal-card-head">
+        <SectionTitle id="portal-results">Resultados de la evaluación</SectionTitle>
         {visibleAreas.length > 0 ? (
-          <label className="portal-filter">
+          <label className="portal-filter portal-scope">
             Ámbito
             <select value={scope} onChange={(e) => { setScope(e.target.value); }}>
               <option value="empresa">Toda la empresa</option>
@@ -252,6 +244,9 @@ function Results({ results }: { results?: PortalResults }) {
             </select>
           </label>
         ) : <p className="portal-filter-static">Ámbito: <strong>Toda la empresa</strong></p>}
+      </div>
+      {lead}
+      <div className="portal-filters">
         <p className="portal-filter-note">
           {results.areas === undefined
             ? "Esta publicación no incluye resultados por área."
@@ -319,6 +314,11 @@ function Results({ results }: { results?: PortalResults }) {
               <aside className="ws-side portal-side" aria-labelledby="portal-dimension-title" aria-live="polite">
                 <h4 id="portal-dimension-title">{dimensionLabel(selected.id)}</h4>
                 <p className="ws-big">{selected.status === "published" ? percent(selected.strength_percent) : "No publicado"}</p>
+                {selected.status === "published" && typeof selected.strength_percent === "number" && (
+                  <div className="portal-bar portal-bar-big" aria-hidden="true">
+                    <span style={{ width: `${Math.max(0, Math.min(100, selected.strength_percent))}%` }} />
+                  </div>
+                )}
                 <p className="ws-side-sub">de respuestas favorables · {lower(results.campaign.label)}</p>
                 {basis && <p className="ws-note">{basis}</p>}
                 {typeof change === "number" && (
@@ -398,11 +398,11 @@ function questionsOf(e: PortalEvidence): string[] {
 function Heard({ insights, data, wordingKnown }: { insights: PortalInsight[]; data: PortalContent; wordingKnown: (campaign?: string) => boolean }) {
   return (
     <section className="workspace-card portal-feature" aria-labelledby="portal-heard-title">
-      <SectionTitle id="portal-heard" eyebrow="Observaciones revisadas por Ethical Strategists">Lo que hemos escuchado</SectionTitle>
+      <SectionTitle id="portal-heard">Conclusiones de Ethical Strategists</SectionTitle>
       <p className="portal-lead">
-        Estas observaciones han sido revisadas por Ethical Strategists a partir de las respuestas de la plantilla. Describen lo
-        que muestran los resultados publicados: reflejan percepciones, no son una conclusión profesional sobre la empresa y no
-        establecen por sí solas las causas de un resultado.
+        Contenido revisado y publicado por Ethical Strategists a partir de las respuestas de la plantilla. Por ahora son
+        observaciones revisadas, no una conclusión profesional sobre la empresa: reflejan percepciones y no establecen por sí
+        solas las causas de un resultado.
       </p>
       {insights.length === 0 ? (
         <p role="status" className="portal-empty">Las observaciones de esta evaluación todavía no se han publicado.</p>
@@ -433,14 +433,14 @@ function InsightCard({ insight, data, wordingKnown, pooled }: { insight: PortalI
       <h4 id={titleId}>{title}</h4>
       <p className="portal-insight-label">Observación revisada</p>
       <p className="portal-observation">{insight.observation}</p>
-      {evidence.length > 0 && (
-        <div className="portal-backing">
-          <p className="portal-insight-label">Resultado en que se apoya</p>
-          <ul>{evidence.map((e) => <li key={e.id}>{backing(e)}</li>)}</ul>
-        </div>
-      )}
       <details className="portal-details">
-        <summary>Ver resultado y contexto</summary>
+        <summary>Ver el resultado que lo respalda</summary>
+        {evidence.length > 0 && (
+          <>
+            <h5>Resultado en que se apoya</h5>
+            <ul className="portal-backing">{evidence.map((e) => <li key={e.id}>{backing(e)}</li>)}</ul>
+          </>
+        )}
         {questions.length > 0 && (
           <>
             <h5>{questions.length === 1 ? "Pregunta" : "Preguntas"}</h5>
@@ -510,7 +510,7 @@ function Plan({ insights, actions, preview }: { insights: PortalInsight[]; actio
   const counts = Object.entries(statusLabels).map(([key, label]) => [label, actions.filter((a) => a.status === key).length] as const).filter(([, n]) => n > 0);
   return (
     <section className="workspace-card portal-feature" aria-labelledby="portal-plan-title">
-      <SectionTitle id="portal-plan" eyebrow="Recomendaciones y acciones">Lo que vamos a hacer</SectionTitle>
+      <SectionTitle id="portal-plan">Recomendaciones y próximos pasos</SectionTitle>
       <p className="portal-lead">Aquí encontrarás las recomendaciones y acciones publicadas para dar continuidad a los resultados.</p>
       <h4 className="portal-subtitle">Recomendaciones</h4>
       {recommended.length === 0 ? (
@@ -598,13 +598,16 @@ function Report({ data, user, campaignId, lastPublished }: { data: PortalContent
           <div className="portal-report">
             <p>
               <strong>Informe de resultados · {campaignName(current.campaign_id)}</strong>
-              <span className="portal-report-meta">Versión {current.version} · aprobado el {date(current.approved_at)}</span>
+              <span className="portal-report-meta">
+                Versión {current.version} · <span className="portal-chip">Aprobado el {date(current.approved_at)}</span>
+              </span>
             </p>
             <button type="button" className="ws-button" onClick={() => download(current)}>Descargar informe en PDF</button>
           </div>
           {older && (
-            <p className="ws-note">
-              Este informe se generó el {date(current.created_at)}. Lo publicado en este portal después de esa fecha puede no estar incluido.
+            <p className="review-warning" role="note">
+              Puede estar desactualizado: este informe se generó el {date(current.created_at)} y lo publicado en este portal
+              después de esa fecha puede no estar incluido.
             </p>
           )}
         </>
@@ -647,7 +650,7 @@ export default function Portal({ data, preview, user }: { data: PortalContent; p
     data.results.find((r) => r.campaign.id === campaign)?.questionnaire_version === questionnaire.version;
   return (
     <div className="workspace-portal ws-page">
-      <AnalysisHeader title="Portal del cliente" context="company" />
+      <AnalysisHeader title="Resultados de tu evaluación" context="company" />
       <PageNav />
       <Overview data={data} results={results} campaignId={campaignId} campaigns={campaigns} onCampaign={setCampaignId}
         insights={insights} actions={actions} preview={preview} />
