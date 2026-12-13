@@ -93,15 +93,31 @@ export type PortalResults = {
     areas?: PortalSeries[];
   };
   synthetic_notice: string;
+  /** How a dimension's percentage was computed; "pooled": answers summed across the block's questions. */
+  dimension_method?: string | null;
   published_at: string;
 };
-export type PortalEvidence = { id: string; kind: string; source?: string; scope?: string; value?: number; denominator?: number; denominator_unit?: string };
+export type PortalEvidence = {
+  id: string;
+  kind: string;
+  source?: string;
+  scope?: string;
+  value?: number;
+  denominator?: number;
+  denominator_unit?: string;
+  indicator?: { id: string; label: string; type: string };
+  population?: { id: string; label: string; type: string };
+  interval95?: [number, number];
+  campaign_ids?: string[];
+};
 export type PortalInsight = {
   insight_id: number;
   version: number;
   campaign_id?: string;
   type?: string;
   title: string;
+  /** True when nobody rewrote the engine's methodological title; absent in older snapshots. */
+  title_methodological?: boolean;
   observation: string;
   /** External context: never a comparison with the company. */
   context?: { kind: string; statement: string; evidence: string[] }[];
@@ -138,6 +154,11 @@ export type PortalContent = {
   actions: PortalAction[];
   read_only: true;
   notice: string;
+  data_origin?: string;
+  /** One notice about where the data come from, only when they are not a real company's. */
+  origin_notice?: string | null;
+  /** The client questions map that relates external context to the questionnaire. */
+  context_map?: { version: string; status: string };
 };
 
 export class ApiError extends Error {

@@ -52,13 +52,13 @@ export default function CopilotPanel({
     <section className="portal-block" aria-labelledby="copilot-title">
       <h3 id="copilot-title">Compliance Intelligence Copilot <span className="review-beta">BETA</span></h3>
       <p className="review-warning" role="note">
-        Función en evaluación: puede equivocarse u omitir información. Comprueba cada respuesta con su fuente; no sustituye
-        las conclusiones publicadas ni el informe.
+        Función en evaluación. Puede equivocarse u omitir información. Comprueba sus respuestas con las fuentes; no sustituye
+        las conclusiones ni el informe.
       </p>
       <p className="source">
         {audience === "consultora"
           ? "Consulta las políticas de la empresa y lo que ya está publicado mientras analizas. Las cifras se copian de la última publicación; los resultados en análisis no salen de esta pantalla. Sin respuestas individuales ni grupos protegidos."
-          : "Responde con las políticas autorizadas y con los resultados publicados de tu empresa. No accede a respuestas individuales ni a grupos protegidos."}
+          : "Responde con el corpus de políticas autorizado y con los resultados publicados de tu empresa. No accede a respuestas individuales, grupos protegidos ni contenido sin publicar."}
       </p>
       <form onSubmit={submit}>
         <label htmlFor="copilot-question">Pregunta</label>

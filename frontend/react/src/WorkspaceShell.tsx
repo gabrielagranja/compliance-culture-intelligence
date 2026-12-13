@@ -2,6 +2,7 @@ import { Link, useLocation } from "wouter";
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import type { Campaign, Company, DemoUser } from "./consultancyApi";
 import { NO_PASSWORD_NOTICE, profileName } from "./profileName";
+import { companyName } from "./portfolioJourney";
 import { inOverview, sectionHref, type SectionId } from "./sections";
 import logo from "../../assets/logos/wordmark-positive.png";
 import CopilotPanel from "./CopilotPanel";
@@ -110,7 +111,7 @@ function Search({ user, companies }: { user: DemoUser; companies: Company[] }) {
         value={query}
         onChange={(e) => { setQuery(e.target.value); setMessage(""); }}
       />
-      <datalist id="workspace-search-options">{companies.map((c) => <option key={c.id} value={c.name} />)}</datalist>
+      <datalist id="workspace-search-options">{companies.map((c) => <option key={c.id} value={companyName(c)} />)}</datalist>
       {message && <p className="workspace-search-message" role="status">{message}</p>}
     </form>
   );
@@ -160,7 +161,7 @@ function Notices({ company, campaigns }: { company?: Company; campaigns: Campaig
     <Popover id="workspace-notices" label={open.length ? `Avisos: ${open.length} pendientes` : "Avisos"} icon="avisos" badge={open.length > 0}>
       <h2>Avisos</h2>
       {open.length && company ? (
-        <ul>{open.map((c) => <li key={c.id}><a href={`#/consultoria/${company.id}/campanas`}>Campaña de {c.label.toLowerCase()} abierta en {company.name}: recogiendo respuestas</a></li>)}</ul>
+        <ul>{open.map((c) => <li key={c.id}><a href={`#/consultoria/${company.id}/campanas`}>Campaña de {c.label.toLowerCase()} abierta en {companyName(company)}: recogiendo respuestas</a></li>)}</ul>
       ) : <p role="status">No tienes avisos pendientes.</p>}
     </Popover>
   );
@@ -297,7 +298,7 @@ export default function WorkspaceShell({ users, user, companies = [], company, c
           {!company && <label className="workspace-copilot-company">Empresa sobre la que preguntas
             <select value={askCompany} onChange={(e) => setAskCompany(e.target.value)}>
               <option value="">Elige una empresa</option>
-              {companies.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+              {companies.map((c) => <option key={c.id} value={c.id}>{companyName(c)}</option>)}
             </select>
           </label>}
           {(company?.id ?? askCompany) ? <CopilotPanel key={company?.id ?? askCompany} user={user.id} company={company?.id ?? askCompany} audience={user.role === "consultor" ? "consultora" : "empresa"} /> : <p className="ws-note">El Copilot responde sobre las políticas y los resultados publicados de una empresa de tu cartera.</p>}
