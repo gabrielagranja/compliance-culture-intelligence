@@ -255,12 +255,31 @@ export type InsightDetail = InsightSummary & {
     /** The engine's figures as stored with the proposal (strength, interval, adjusted probability…). */
     statistics?: Record<string, unknown>;
   };
-  original?: { title: string };
+  original?: { title: string; observation?: string };
+  /** Each cited value as the verification catalog holds it: published values only. */
+  evidence_detail?: InsightEvidence[];
+  /** The engine's thresholds and whether they are ratified. */
+  rules?: { strength_min_percent: number; opportunity_max_percent: number; relevant_change_points: number; stability_margin_points: number; alpha: number; status: string };
+  /** Origin of the campaign's answers (e.g. «pulse_simulated»). */
+  data_origins?: string[];
   versions: { version: number; change_kind: string; author: string; created_at: string; note: string }[];
   comments: { id: number; author: string; created_at: string; text: string }[];
   actions: ActionPlan[];
   /** What the staff read, in the campaign's questionnaire version; no text when it cannot be known for certain. */
   survey?: InsightSurvey | null;
+};
+export type InsightEvidence = {
+  id: string;
+  kind: "indicador_pulse" | "cambio_pulse" | "indicador_publico" | "factor_modelo";
+  campaign_ids: string[];
+  population?: InsightPopulation | null;
+  indicator?: InsightIndicator | null;
+  measure: string;
+  value?: number | null;
+  denominator?: number | null;
+  denominator_unit?: string | null;
+  interval95?: [number, number] | null;
+  source?: string | null;
 };
 export type InsightSurvey = {
   questionnaire_version: string | null;

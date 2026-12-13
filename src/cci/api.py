@@ -30,7 +30,7 @@ from sqlalchemy import Engine, select
 
 from cci import pilot
 from cci.analytics import campaign_evolution
-from cci.findings import Resources, build_catalog, findings_report
+from cci.findings import FINDING_RULES, Resources, build_catalog, findings_report
 from cci.review import ReviewError, Reviewer, ReviewStore
 from cci import hypotheses
 from cci.actions import ActionStore
@@ -480,7 +480,24 @@ def create_app(database: Path, rules: PrivacyRules = PRIVACY_RULES, generator: A
     def get_insight(company_id: str, insight_id: int, user: Consultant) -> dict[str, Any]:
         detail = store.detail(company_id, insight_id)
         return {**detail, "actions": plans.list(company_id, insight_id)["actions"],
-                "survey": survey_wording(company_id, detail["campaign_id"], detail["content"].get("indicator"))}
+                "survey": survey_wording(company_id, detail["campaign_id"], detail["content"].get("indicator")),
+                **backing(company_id, detail)}
+
+    def backing(company_id: str, detail: Mapping[str, Any]) -> dict[str, Any]:
+        """What stands behind an insight, for the reviewer: each cited value as the verification catalog holds it
+        (published values only, so nothing below the privacy minimum), the engine's thresholds with their
+        ratification status, and where the campaign's answers come from."""
+        catalog = catalog_for(company_id, detail["campaign_id"])
+        cited = [e for e in detail["content"].get("evidence", []) if e in catalog]
+        with engine.connect() as conn:
+            origins = sorted(conn.execute(select(pilot.responses.c.origin).distinct().where(
+                pilot.responses.c.company_id == company_id,
+                pilot.responses.c.campaign_id == detail["campaign_id"])).scalars())
+        return {
+            "evidence_detail": [catalog.evidence[e].model_dump(mode="json") for e in cited],
+            "rules": FINDING_RULES.to_dict(),
+            "data_origins": origins,
+        }
 
     @app.post(f"{insight_path}/versions", status_code=201)
     def edit_insight(company_id: str, insight_id: int, body: InsightEdit, user: Consultant) -> dict[str, Any]:

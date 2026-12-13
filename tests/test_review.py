@@ -100,6 +100,16 @@ def test_detail_gives_the_wording_the_staff_read_only_when_it_is_certain(client,
                                                        pilot.campaigns.c.id == "2026-11").values(questionnaire_version=survey["questionnaire_version"]))
 
 
+def test_detail_resolves_cited_values_thresholds_and_data_origin(client, imported):
+    detail = call(client, "GET", _path(imported["created"][0]), COLLABORATOR).json()
+    cited = detail["content"]["evidence"]
+    assert [e["id"] for e in detail["evidence_detail"]] == cited  # only what the insight cites, as published
+    first = detail["evidence_detail"][0]
+    assert first["company_id"] == "empresa-1" and first["denominator"] >= 5
+    assert detail["rules"]["status"] == "pendiente_de_decision" and detail["rules"]["opportunity_max_percent"] == 50.0
+    assert detail["data_origins"] == ["pulse_simulated"]
+
+
 def test_manual_insight_uses_the_same_evidence_check(client):
     body = {"title": "Lectura conjunta de viabilidad", "observation": "P05 y P06 se leen juntos en la revisión.",
             "evidence": ["pulse:empresa-1:2026-11:empresa:P05", "pulse:empresa-1:2026-11:empresa:P06"],

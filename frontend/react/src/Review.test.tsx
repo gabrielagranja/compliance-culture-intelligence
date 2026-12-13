@@ -144,7 +144,8 @@ test("cada observación se revisa en su propio panel, con empresa y evaluación,
   const panel = screen.getByRole("dialog", { name: "Viabilidad en descenso" });
   expect(within(panel).getByText(/Empresa:/)).toBeTruthy();
   expect(within(panel).getByText(/Evaluación:/)).toBeTruthy();
-  expect(within(panel).getByRole("heading", { name: "Resultados que la respaldan" })).toBeTruthy();
+  expect(within(panel).getByRole("heading", { name: "Lo que hemos escuchado" })).toBeTruthy();
+  expect(within(panel).getByRole("heading", { name: "Análisis" })).toBeTruthy();
   await user.click(within(panel).getByRole("button", { name: "Cerrar" }));
   expect(screen.queryByRole("heading", { name: "Viabilidad en descenso" })).toBeNull();
   await vi.waitFor(() => expect(document.activeElement?.getAttribute("data-review")).toBe("5"));
@@ -162,20 +163,39 @@ test("al cerrar el panel con texto sin guardar se pide confirmación", async () 
 });
 
 test("las explicaciones metodológicas se abren con el icono, indican su origen y se cierran con Escape", async () => {
-  insight = { ...freshInsight(), content: { ...freshInsight().content, statistics: { strength_percent: 42.5, interval95: [38.1, 47], test: "Wilson 95 %" } } };
+  insight = {
+    ...freshInsight(),
+    content: { ...freshInsight().content, type: "oportunidad", population: { type: "empresa", id: "empresa", label: "la empresa" }, statistics: { strength_percent: 42.5, interval95: [38.1, 51], test: "Wilson 95 %", crosses_threshold: true } },
+    evidence_detail: [{ id: "pulse:x", kind: "indicador_pulse", campaign_ids: ["2026-11"], population: { type: "empresa", id: "empresa", label: "la empresa" },
+      indicator: null, measure: "fortaleza_porcentaje", value: 42.5, denominator: 203, denominator_unit: "respuestas válidas", interval95: [38.1, 51] }],
+    rules: { strength_min_percent: 70, opportunity_max_percent: 50, relevant_change_points: 5, stability_margin_points: 5, alpha: 0.05, status: "pendiente_de_decision" },
+    data_origins: ["pulse_simulated"],
+  };
   const user = await open("alejandro");
-  expect(screen.getByText("42,5 %")).toBeTruthy();
-  const info = screen.getByRole("button", { name: "Qué significa «Fuerza»" });
+  // The result once, from the data, with no judgement added.
+  expect(screen.getByText(/de respuestas favorables · 203 respuestas válidas · Toda la empresa/)).toBeTruthy();
+  expect(screen.queryByText(/\bsolo\b/)).toBeNull();
+  // Why it is flagged, the threshold and its status, the caution, and the synthetic origin stay visible.
+  expect(screen.getByText(/quedan por debajo del umbral de oportunidad de mejora: menos del 50 %/)).toBeTruthy();
+  expect(screen.getByText(/incluye el umbral del 50 %/)).toBeTruthy();
+  expect(screen.getByText(/Datos sintéticos de un escenario diseñado/)).toBeTruthy();
+  // Method and the checked data, folded; the check is described without confirming causes.
+  const method = screen.getByText("Ver datos y método").closest("details")!;
+  expect(within(method).getByText("Wilson")).toBeTruthy();
+  expect(within(method).getByText(/propuesta pendiente de ratificar/)).toBeTruthy();
+  expect(within(method).getByText(/no confirma la conclusión ni sus causas/)).toBeTruthy();
+  expect(within(method).getByText(/campaña 2026-11: 42,5 % de respuestas favorables, 203 respuestas válidas/)).toBeTruthy();
+  const info = screen.getAllByRole("button", { name: "Qué significa «Respuestas favorables»" })[0];
   await user.click(info);
-  const note = screen.getByRole("region", { name: "Explicación: Fuerza" });
+  const note = screen.getByRole("region", { name: "Explicación: Respuestas favorables" });
   expect(note.textContent).toContain("Origen:");
   await user.keyboard("{Escape}");
-  expect(screen.queryByRole("region", { name: "Explicación: Fuerza" })).toBeNull();
+  expect(screen.queryByRole("region", { name: "Explicación: Respuestas favorables" })).toBeNull();
   expect(document.activeElement).toBe(info);
   expect(screen.getByRole("heading", { name: "Viabilidad en descenso" })).toBeTruthy(); // Escape closed only the explanation
   await user.click(info);
   await user.click(screen.getByRole("button", { name: "Cerrar explicación" }));
-  expect(screen.queryByRole("region", { name: "Explicación: Fuerza" })).toBeNull();
+  expect(screen.queryByRole("region", { name: "Explicación: Respuestas favorables" })).toBeNull();
 });
 
 test("el panel empieza por la observación, su pregunta y su ámbito, con el texto que vio la plantilla", async () => {
@@ -303,7 +323,7 @@ test("las hipótesis del modelo se presentan como borrador pendiente de revisió
   await user.click(screen.getByText("Proponer hipótesis con un modelo de lenguaje"));
   await user.click(screen.getByRole("button", { name: "Proponer hipótesis" }));
   expect(posts.at(-1)!.url).toMatch(/\/insights\/5\/llm-hypotheses$/);
-  expect(await screen.findByRole("note")).toBeTruthy();
+  expect(await screen.findByText(/Ninguna hipótesis superó la verificación|Sin modelo de lenguaje|Borrador nuevo/)).toBeTruthy();
 });
 
 async function openReports(identity: string) {

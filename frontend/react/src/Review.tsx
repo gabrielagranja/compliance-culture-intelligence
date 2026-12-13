@@ -1,6 +1,6 @@
 // Professional review of insights and their action plans (add-consultancy-mvp 4.2, 4.4 and 5.1).
 // The interface only offers what the identity may do; the server checks every action anyway.
-import { useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Link } from "wouter";
 import AnalysisHeader from "./AnalysisHeader";
 import ResultsPublication from "./ResultsPublication";
@@ -395,33 +395,9 @@ function InsightPanel({ me, company, id, onChanged, focusPlan = false }: { me: M
       </p>
       <Asked insight={insight} />
 
-      <section className="review-section" aria-labelledby={`heard-${insight.id}`}>
-        <h4 id={`heard-${insight.id}`}>Lo que hemos escuchado</h4>
-        <p>{content.observation}</p>
-      </section>
+      <Heard insight={insight} />
 
-      <Support insight={insight} />
-      <Method insight={insight} />
-
-      <section className="review-section" aria-labelledby={`analysis-${insight.id}`}>
-        <h4 id={`analysis-${insight.id}`}>Análisis</h4>
-        <h5>Limitaciones</h5>
-        <ul>
-          {content.limitations.map((l) => (
-            <li key={l}>{l}</li>
-          ))}
-        </ul>
-        {content.hypotheses.length > 0 && <>
-          <h5>Hipótesis por contrastar</h5>
-          <p className="ws-note">Son posibles explicaciones, no conclusiones: hay que contrastarlas antes de presentarlas.</p>
-          <ul>
-            {content.hypotheses.map((h) => (
-              <li key={h.text}>
-                {h.text} <small>({originLabels[h.origin]})</small>
-              </li>
-            ))}
-          </ul>
-        </>}
+      <Analysis insight={insight}>
         <details className="review-llm">
           <summary>Proponer hipótesis con un modelo de lenguaje</summary>
           <p className="fine-print">
@@ -450,7 +426,7 @@ function InsightPanel({ me, company, id, onChanged, focusPlan = false }: { me: M
             </p>
           )}
         </details>
-      </section>
+      </Analysis>
 
       <section className="review-section" aria-labelledby={`context-${insight.id}`}>
         <h4 id={`context-${insight.id}`}>Contexto de investigación</h4>
@@ -713,24 +689,24 @@ function CampaignReport({ me, company, campaign }: { me: Me; company: string; ca
 type Concept = { term: string; text: string; source: string };
 
 const CONCEPTS = {
-  fuerza: {
-    term: "Fuerza",
+  favorables: {
+    term: "Respuestas favorables",
     text: "Porcentaje de respuestas válidas que eligen las opciones 3 o 4 de la escala. «No lo sé» no cuenta como respuesta válida.",
     source: "Cuestionario Pulse v2, criterios de cálculo del indicador.",
   },
   intervalo: {
     term: "Intervalo de confianza del 95 %",
     text: "Margen en el que es razonable situar el valor real con el número de respuestas recibido. Cuanto menos respuestas, más amplio es.",
-    source: "Motor estadístico de observaciones: intervalo de Wilson para un valor y de Newcombe para un cambio.",
+    source: "Motor estadístico de observaciones: método de Wilson para un valor y de Newcombe para un cambio.",
   },
   umbral: {
     term: "Umbral de la observación",
-    text: "Una pregunta o un bloque se propone como fortaleza desde el 70 % de fuerza y como oportunidad de mejora por debajo del 50 %. Si el intervalo cruza el umbral, la lectura es menos firme.",
-    source: "Reglas del motor estadístico de observaciones: propuesta de trabajo pendiente de ratificar.",
+    text: "Valor a partir del cual el análisis propone una observación. El valor aplicado a esta observación figura junto al icono. Si el intervalo de confianza incluye el umbral, la lectura es menos firme.",
+    source: "Reglas del motor estadístico de observaciones, tal como las envía el servidor con su estado de ratificación.",
   },
   holm: {
     term: "Probabilidad ajustada (Holm)",
-    text: "Al comparar muchos indicadores a la vez, alguno parecería distinto por azar. La corrección de Holm lo compensa: la diferencia se propone solo si la probabilidad ajustada es menor que 0,05 y el cambio es de al menos 5 puntos.",
+    text: "Al comparar muchos indicadores a la vez, alguno parecería distinto por azar. La corrección de Holm lo compensa ajustando la probabilidad de cada comparación.",
     source: "Reglas del motor estadístico de observaciones: propuesta de trabajo pendiente de ratificar.",
   },
   minimo: {
@@ -879,16 +855,178 @@ function Asked({ insight }: { insight: InsightDetail }) {
   );
 }
 
-// «Ver datos y método»: the details kept for traceability, folded so they do not compete with the reading.
+// --- «Lo que hemos escuchado», «Análisis» and «Ver datos y método» ---------------------------------------------
+// Everything here is read from what the server stores or resolves: the cited values from the verification
+// catalog (published values only), the engine's thresholds with their status, and the origin of the answers.
+// Nothing is recalculated and no judgement («solo», «preocupante») is added.
+
+type Rules = NonNullable<InsightDetail["rules"]>;
+type EvidenceItem = NonNullable<InsightDetail["evidence_detail"]>[number];
+const pct = (value: number | null | undefined) => (typeof value === "number" ? `${number(value)} %` : "");
+const pendingRules = (rules?: Rules) => rules?.status === "pendiente_de_decision";
+const synthetic = (insight: InsightDetail) => (insight.data_origins ?? []).length > 0 && (insight.data_origins ?? []).every((o) => o === "pulse_simulated");
+// Template sentences replaced by what applies to this observation: the generic threshold note (it names every
+// threshold) and the synthetic-data note (shown once, from the real origin of the answers).
+const GENERIC_THRESHOLDS = "Los umbrales de fortaleza, oportunidad y cambio relevante son una propuesta pendiente de ratificar.";
+const SYNTHETIC_NOTE = /^Datos sintéticos de un escenario diseñado/;
+
+function evidenceLine(e: EvidenceItem) {
+  const where = scopeOf(e.indicator ?? null, e.population ?? null);
+  if (e.kind === "indicador_pulse") {
+    const interval = e.interval95 ? `; intervalo del 95 %: ${number(e.interval95[0])} a ${number(e.interval95[1])} %` : "";
+    return `${where} · campaña ${e.campaign_ids.join(", ")}: ${pct(e.value)} de respuestas favorables, ${e.denominator ?? "?"} ${e.denominator_unit ?? "respuestas válidas"}${interval}.`;
+  }
+  if (e.kind === "cambio_pulse") {
+    const interval = e.interval95 ? `; intervalo del 95 %: ${signed(e.interval95[0])} a ${signed(e.interval95[1])} puntos` : "";
+    return `${where} · de ${e.campaign_ids[0]} a ${e.campaign_ids[1]}: ${signed(e.value)} puntos${interval}.`;
+  }
+  return `${e.source ?? e.id}${typeof e.value === "number" ? `: ${pct(e.value)}` : ""}.`;
+}
+
+function Heard({ insight }: { insight: InsightDetail }) {
+  const content = insight.content;
+  const main = (insight.evidence_detail ?? []).find((e) => e.kind === "indicador_pulse");
+  const change = (insight.evidence_detail ?? []).find((e) => e.kind === "cambio_pulse");
+  const stats = (content.statistics ?? {}) as Record<string, unknown>;
+  const who = content.population?.type === "area" ? `Área ${content.population.label.replace(/^el área /, "")}` : content.population ? "Toda la empresa" : "";
+  // An engine proposal nobody rewrote says the same as the figures: the result is shown once, from the data.
+  const rewritten = insight.origin !== "motor_estadistico" || insight.original?.observation !== content.observation;
+  const result = content.type === "divergencia" && main
+    ? <><strong>{pct(main.value)}</strong> de respuestas favorables · {main.denominator} respuestas válidas · {who}{typeof stats.difference_vs_rest_points === "number" && <> · <strong>{signed(stats.difference_vs_rest_points)} puntos</strong> frente al resto de la empresa</>}</>
+    : change && typeof change.value === "number"
+      ? <><strong>{signed(change.value)} puntos</strong> de respuestas favorables entre {change.campaign_ids[0]} y {change.campaign_ids[1]} · {who}</>
+      : main
+        ? <><strong>{pct(main.value)}</strong> de respuestas favorables · {main.denominator} respuestas válidas · {who}</>
+        : null;
+  return (
+    <section className="review-section" aria-labelledby={`heard-${insight.id}`}>
+      <h4 id={`heard-${insight.id}`}>Lo que hemos escuchado</h4>
+      {result && <p className="review-heard">{result} <Info concept={CONCEPTS.favorables} /></p>}
+      {(rewritten || !result) && <p>{content.observation}</p>}
+      {synthetic(insight) && <p className="review-warning" role="note">Datos sintéticos de un escenario diseñado: no describen ninguna organización real ni validan la metodología.</p>}
+    </section>
+  );
+}
+
+function whyFlagged(insight: InsightDetail): string | null {
+  const rules = insight.rules;
+  const stats = (insight.content.statistics ?? {}) as Record<string, unknown>;
+  if (!rules || insight.origin !== "motor_estadistico") return null;
+  const value = number(stats.strength_percent);
+  const alpha = number(rules.alpha, 2);
+  switch (insight.content.type) {
+    case "fortaleza":
+      return `Se señala porque las respuestas favorables (${value} %) alcanzan el umbral de fortaleza: ${number(rules.strength_min_percent, 0)} % o más.`;
+    case "oportunidad":
+      return `Se señala porque las respuestas favorables (${value} %) quedan por debajo del umbral de oportunidad de mejora: menos del ${number(rules.opportunity_max_percent, 0)} %.`;
+    case "mejora":
+    case "deterioro":
+      return `Se señala porque el cambio (${signed(stats.change_points)} puntos) supera el cambio relevante de ${number(rules.relevant_change_points, 0)} puntos y su probabilidad ajustada por Holm es menor que ${alpha}.`;
+    case "estabilidad":
+      return `Se señala porque el intervalo del 95 % del cambio queda dentro de ±${number(rules.stability_margin_points, 0)} puntos.`;
+    case "divergencia":
+      return `Se señala porque la diferencia con el resto de la empresa (${signed(stats.difference_vs_rest_points)} puntos) supera ${number(rules.relevant_change_points, 0)} puntos y su probabilidad ajustada por Holm es menor que ${alpha}.`;
+    default:
+      return null;
+  }
+}
+
+function thresholdApplied(insight: InsightDetail): string | null {
+  const rules = insight.rules;
+  if (!rules) return null;
+  const pending = pendingRules(rules) ? " · propuesta pendiente de ratificar" : "";
+  switch (insight.content.type) {
+    case "fortaleza": return `Fortaleza: ${number(rules.strength_min_percent, 0)} % o más de respuestas favorables${pending}`;
+    case "oportunidad": return `Oportunidad de mejora: menos del ${number(rules.opportunity_max_percent, 0)} % de respuestas favorables${pending}`;
+    case "mejora": case "deterioro": case "divergencia":
+      return `Cambio relevante: ${number(rules.relevant_change_points, 0)} puntos o más, con probabilidad ajustada (Holm) menor que ${number(rules.alpha, 2)}${pending}`;
+    case "estabilidad": return `Estabilidad: intervalo del cambio dentro de ±${number(rules.stability_margin_points, 0)} puntos${pending}`;
+    default: return null;
+  }
+}
+
+function Analysis({ insight, children }: { insight: InsightDetail; children?: ReactNode }) {
+  const content = insight.content;
+  const stats = (content.statistics ?? {}) as Record<string, unknown>;
+  const interval = Array.isArray(stats.interval95) ? (stats.interval95 as number[]) : null;
+  const why = whyFlagged(insight);
+  const limit = content.type === "fortaleza" ? insight.rules?.strength_min_percent : content.type === "oportunidad" ? insight.rules?.opportunity_max_percent : undefined;
+  const dimension = content.indicator ? (insight.survey?.certain && insight.survey.dimension ? insight.survey.dimension.label : dimensionOf(content.indicator)) : undefined;
+  return (
+    <section className="review-section" aria-labelledby={`analysis-${insight.id}`}>
+      <h4 id={`analysis-${insight.id}`}>Análisis</h4>
+      {why && <p>{why}{pendingRules(insight.rules) && " El umbral es una propuesta pendiente de ratificar."}</p>}
+      {stats.crosses_threshold === true && interval && limit !== undefined && (
+        <p className="review-warning" role="note">
+          <strong>Cautela:</strong> el intervalo de confianza del 95 % ({number(interval[0])} a {number(interval[1])} %) incluye el umbral del {number(limit, 0)} %.
+          Con estas respuestas no puede descartarse que el valor real quede al otro lado del umbral. <Info concept={CONCEPTS.intervalo} />
+        </p>
+      )}
+      <p className="review-warning" role="note">Describe percepciones agregadas de la plantilla: no establece causas ni incumplimientos.</p>
+      {content.hypotheses.length > 0 && <>
+        <h5>Hipótesis por contrastar</h5>
+        <p className="ws-note">Posibles explicaciones para investigar, no causas detectadas en los datos.</p>
+        <ul className="review-hypotheses">
+          {content.hypotheses.map((h) => (
+            <li key={h.text}>
+              {h.text}
+              <small>
+                {h.origin === "motor_estadistico"
+                  ? `Origen: hipótesis de partida de la metodología para la dimensión ${dimension ?? ""}, no deducida de estas respuestas.`
+                  : h.origin === "llm" ? "Origen: modelo de lenguaje (borrador por revisar)." : "Origen: añadida por el equipo consultor."}
+              </small>
+            </li>
+          ))}
+        </ul>
+      </>}
+      {children}
+      <Method insight={insight} />
+    </section>
+  );
+}
+
+// «Ver datos y método»: interval, method, threshold, limitations, the checked data and traceability.
 function Method({ insight }: { insight: InsightDetail }) {
-  const { indicator } = insight.content;
+  const content = insight.content;
+  const { indicator } = content;
   const survey = insight.survey;
+  const stats = (content.statistics ?? {}) as Record<string, unknown>;
+  const interval = Array.isArray(stats.interval95) ? (stats.interval95 as number[]) : null;
+  const unit = typeof stats.strength_percent === "number" ? " %" : " puntos";
+  const test = typeof stats.test === "string" ? stats.test : "";
+  const method = /^Wilson/.test(test) ? "Wilson" : /Newcombe/.test(test) ? "Newcombe" : test;
+  const threshold = thresholdApplied(insight);
+  const limitations = content.limitations
+    .filter((l) => !SYNTHETIC_NOTE.test(l))
+    .filter((l) => l !== GENERIC_THRESHOLDS);
+  const evidence = insight.evidence_detail ?? [];
   return (
     <details className="review-method">
       <summary>Ver datos y método</summary>
       <dl className="review-method-list">
+        {interval && <div><dt>Intervalo de confianza del 95 % <Info concept={CONCEPTS.intervalo} /></dt><dd>{number(interval[0])} a {number(interval[1])}{unit}</dd></div>}
+        {method && <div><dt>Método del intervalo</dt><dd>{method}</dd></div>}
+        {typeof stats.p_value_holm === "number" && (
+          <div><dt>Probabilidad ajustada (Holm) <Info concept={CONCEPTS.holm} /></dt>
+            <dd>{number(stats.p_value_holm, 3)}{typeof stats.family_size === "number" ? `, entre ${stats.family_size} comparaciones` : ""}{/Holm/.test(test) ? ` · ${test}` : ""}</dd></div>
+        )}
+        {threshold && <div><dt>Umbral aplicado <Info concept={CONCEPTS.umbral} /></dt><dd>{threshold}</dd></div>}
+        {limitations.length > 0 && <div><dt>Limitaciones</dt><dd><ul>{limitations.map((l) => <li key={l}>{l}</li>)}</ul></dd></div>}
+        <div>
+          <dt>Datos comprobados <Info concept={CONCEPTS.minimo} /></dt>
+          <dd>
+            <p className="review-method-note">
+              Antes de proponer la observación se comprobó que cada dato citado existe entre los resultados publicados de esta
+              empresa, con el mínimo de respuestas que exige la privacidad, y que la redacción no atribuye causas. La comprobación
+              no confirma la conclusión ni sus causas.
+            </p>
+            {evidence.length > 0
+              ? <ul>{evidence.map((e) => <li key={e.id}>{evidenceLine(e)}</li>)}</ul>
+              : <p className="review-method-note">No se ha podido recuperar el detalle de los datos citados ({content.evidence.length}).</p>}
+          </dd>
+        </div>
         {indicator && <div><dt>Identificador</dt><dd>{indicator.type === "bloque" ? `Bloque ${indicator.id}` : indicator.id}</dd></div>}
-        <div><dt>Denominación técnica</dt><dd>{insight.content.title}</dd></div>
+        <div><dt>Denominación técnica</dt><dd>{content.title}</dd></div>
         {survey && (
           <div>
             <dt>Versión del cuestionario</dt>
@@ -905,43 +1043,7 @@ function Method({ insight }: { insight: InsightDetail }) {
   );
 }
 
-function Support({ insight }: { insight: InsightDetail }) {
-  const stats = (insight.content.statistics ?? {}) as Record<string, unknown>;
-  const interval = Array.isArray(stats.interval95) && stats.interval95.length === 2 ? stats.interval95 as number[] : null;
-  const rows: [string, string, Concept | null][] = [];
-  const strength = number(stats.strength_percent);
-  if (strength) rows.push(["Fuerza", `${strength} %`, CONCEPTS.fuerza]);
-  const change = signed(stats.change_points);
-  if (change) rows.push(["Cambio respecto a la evaluación anterior", `${change} puntos`, null]);
-  const gap = signed(stats.difference_vs_rest_points);
-  if (gap) rows.push(["Diferencia con el resto de la empresa", `${gap} puntos`, null]);
-  if (interval) rows.push(["Intervalo de confianza del 95 %", `${number(interval[0])} a ${number(interval[1])}${strength ? " %" : " puntos"}`, CONCEPTS.intervalo]);
-  const holm = number(stats.p_value_holm, 3);
-  if (holm) rows.push(["Probabilidad ajustada (Holm)", `${holm}${typeof stats.family_size === "number" ? `, entre ${stats.family_size} comparaciones` : ""}`, CONCEPTS.holm]);
-  if (typeof stats.crosses_threshold === "boolean") rows.push(["Umbral de la observación", stats.crosses_threshold ? "El intervalo cruza el umbral: lectura menos firme" : "El intervalo no cruza el umbral", CONCEPTS.umbral]);
-  if (typeof stats.test === "string") rows.push(["Prueba", stats.test, null]);
-  return (
-    <section className="review-section" aria-labelledby={`support-${insight.id}`}>
-      <h4 id={`support-${insight.id}`}>Resultados que la respaldan</h4>
-      {rows.length > 0 ? (
-        <dl className="review-stats">
-          {rows.map(([term, value, concept]) => (
-            <div key={term}>
-              <dt>{term}{concept && <> <Info concept={concept} /></>}</dt>
-              <dd>{value}</dd>
-            </div>
-          ))}
-        </dl>
-      ) : (
-        <p className="ws-note">Esta observación no tiene cifras del análisis estadístico asociadas.</p>
-      )}
-      <p className="source">
-        {insight.content.evidence.length === 1 ? "1 evidencia verificada" : `${insight.content.evidence.length} evidencias verificadas`} de
-        los resultados publicables de la encuesta <Info concept={CONCEPTS.minimo} />
-      </p>
-    </section>
-  );
-}
+
 
 // The list is the main view. «Revisar» opens the observation in a modal dialog of its own (full screen on a
 // phone); closing it returns to the same place in the list, after asking when something is unsaved.
