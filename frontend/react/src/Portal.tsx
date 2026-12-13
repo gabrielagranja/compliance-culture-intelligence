@@ -5,6 +5,7 @@ import { useState } from "react";
 import AnalysisHeader from "./AnalysisHeader";
 import { DotPlot } from "./DimensionComparison";
 import { dimensionLabel, questionnaire, questionText } from "./pulseData";
+import { GROUP_REVIEW_NOTE, unbackedGroupMention } from "./groupScope";
 import { companyName } from "./portfolioJourney";
 import { campaignName } from "./workspaceContext";
 import {
@@ -30,6 +31,9 @@ const date = (stamp?: string | null) => (stamp ? new Date(stamp.length === 10 ? 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 const lower = (text: string) => text.charAt(0).toLowerCase() + text.slice(1);
 const questionNumber = (id: string) => id.replace(/^P0*/, "");
+/** The origin notice of one evaluation; older payloads without per-evaluation origins keep the company's. */
+const originNotice = (data: PortalContent, campaign?: string) =>
+  data.evaluation_origins ? (campaign ? data.evaluation_origins[campaign]?.origin_notice ?? null : null) : data.origin_notice ?? null;
 // The engine adds this limitation to every finding on simulated data; the portal states the origin once instead.
 const ORIGIN_LIMITATION = /^Datos sintéticos de un escenario diseñado/;
 
@@ -119,7 +123,7 @@ function Overview({ data, results, campaignId, campaigns, onCampaign, insights, 
             </select>
           </label>
         )}
-        {data.origin_notice && <p className="portal-origin" role="note">{data.origin_notice}</p>}
+        {originNotice(data, campaignId) && <p className="portal-origin" role="note">{originNotice(data, campaignId)}</p>}
       </div>
       {preview && <p className="ws-note">Vista previa de la consultora: así lo ve la empresa.</p>}
       {!campaignId ? (
@@ -138,9 +142,9 @@ function Overview({ data, results, campaignId, campaigns, onCampaign, insights, 
           <Kpi term="Resultados disponibles"
             value={results ? `${dimensions} de ${questionnaire.dimensions.length}` : "—"}
             note={results ? "dimensiones de la cultura ética publicadas" : "Pendiente de publicar"} />
-          <Kpi term="Conclusiones publicadas"
+          <Kpi term="Observaciones revisadas"
             value={insights.length ? String(insights.length) : "—"}
-            note={insights.length ? "revisadas por Ethical Strategists" : "Todavía no hay conclusiones publicadas"} />
+            note={insights.length ? "revisadas y publicadas por Ethical Strategists" : "Todavía no hay observaciones publicadas"} />
           <Kpi term="Acciones en marcha"
             value={actions.length ? String(inProgress) : "—"}
             note={actions.length ? `de ${plural(actions.length, "acción publicada", "acciones publicadas")}` : "Todavía no hay acciones publicadas"} />
@@ -373,15 +377,16 @@ function backing(e: PortalEvidence) {
   return `${percent(e.value)} de respuestas favorables${denominator} · ${scopeLabel(e.population)}${campaigns.length ? ` · ${campaigns[0]}` : ""}`;
 }
 
-function method(e: PortalEvidence) {
+/** How a published value was computed; the pooling of a block is said only when the publication records it. */
+function method(e: PortalEvidence, pooled: boolean) {
   const interval = e.interval95 ? `${number(e.interval95[0], 0)} a ${number(e.interval95[1], 0)}` : "";
   if (e.kind === "cambio_pulse") {
     return `Diferencia en puntos entre dos evaluaciones publicadas y comparables.${interval ? ` Intervalo de confianza del 95 %: de ${interval} puntos.` : ""}`;
   }
-  const pooled = e.indicator?.type === "bloque"
+  const block = pooled && e.indicator?.type === "bloque"
     ? " En una dimensión se suman las respuestas de todas sus preguntas: cada persona cuenta una vez por pregunta, así que el denominador son respuestas, no personas."
     : "";
-  return `Porcentaje de respuestas favorables sobre las respuestas válidas.${interval ? ` Intervalo de confianza del 95 %: de ${interval} %.` : ""}${pooled}`;
+  return `Porcentaje de respuestas favorables sobre ${e.denominator_unit ?? "las respuestas válidas"}.${interval ? ` Intervalo de confianza del 95 %: de ${interval} %.` : ""}${block}`;
 }
 
 function questionsOf(e: PortalEvidence): string[] {
@@ -393,26 +398,30 @@ function questionsOf(e: PortalEvidence): string[] {
 function Heard({ insights, data, wordingKnown }: { insights: PortalInsight[]; data: PortalContent; wordingKnown: (campaign?: string) => boolean }) {
   return (
     <section className="workspace-card portal-feature" aria-labelledby="portal-heard-title">
-      <SectionTitle id="portal-heard" eyebrow="Conclusiones de Ethical Strategists">Lo que hemos escuchado</SectionTitle>
+      <SectionTitle id="portal-heard" eyebrow="Observaciones revisadas por Ethical Strategists">Lo que hemos escuchado</SectionTitle>
       <p className="portal-lead">
-        Estas conclusiones han sido revisadas por Ethical Strategists a partir de las respuestas de la plantilla. Reflejan
-        percepciones y no establecen por sí solas las causas de un resultado.
+        Estas observaciones han sido revisadas por Ethical Strategists a partir de las respuestas de la plantilla. Describen lo
+        que muestran los resultados publicados: reflejan percepciones, no son una conclusión profesional sobre la empresa y no
+        establecen por sí solas las causas de un resultado.
       </p>
       {insights.length === 0 ? (
-        <p role="status" className="portal-empty">Las conclusiones de esta evaluación todavía no se han publicado.</p>
+        <p role="status" className="portal-empty">Las observaciones de esta evaluación todavía no se han publicado.</p>
       ) : (
         <ul className="portal-insights">
-          {insights.map((i) => <InsightCard key={i.insight_id} insight={i} data={data} wordingKnown={wordingKnown(i.campaign_id)} />)}
+          {insights.map((i) => (
+            <InsightCard key={i.insight_id} insight={i} data={data} wordingKnown={wordingKnown(i.campaign_id)}
+              pooled={data.results.find((r) => r.campaign.id === i.campaign_id)?.dimension_method === "pooled"} />
+          ))}
         </ul>
       )}
     </section>
   );
 }
 
-function InsightCard({ insight, data, wordingKnown }: { insight: PortalInsight; data: PortalContent; wordingKnown: boolean }) {
+function InsightCard({ insight, data, wordingKnown, pooled }: { insight: PortalInsight; data: PortalContent; wordingKnown: boolean; pooled: boolean }) {
   const evidence = companyEvidence(insight);
   const context = insight.context ?? [];
-  const limitations = data.origin_notice ? insight.limitations.filter((l) => !ORIGIN_LIMITATION.test(l)) : insight.limitations;
+  const limitations = originNotice(data, insight.campaign_id) ? insight.limitations.filter((l) => !ORIGIN_LIMITATION.test(l)) : insight.limitations;
   const questions = [...new Set(evidence.flatMap(questionsOf))];
   const mapPending = Boolean(data.context_map && /pendiente/i.test(data.context_map.status));
   const titleId = `portal-insight-${insight.insight_id}`;
@@ -422,7 +431,7 @@ function InsightCard({ insight, data, wordingKnown }: { insight: PortalInsight; 
       {/* The type tag only when the title does not already say it. */}
       {insight.type && !title.startsWith(titleNouns[insight.type] ?? "\u0000") && <p className="portal-insight-type">{typeLabels[insight.type] ?? insight.type}</p>}
       <h4 id={titleId}>{title}</h4>
-      <p className="portal-insight-label">Conclusión</p>
+      <p className="portal-insight-label">Observación revisada</p>
       <p className="portal-observation">{insight.observation}</p>
       {evidence.length > 0 && (
         <div className="portal-backing">
@@ -445,7 +454,7 @@ function InsightCard({ insight, data, wordingKnown }: { insight: PortalInsight; 
         {evidence.length > 0 && (
           <>
             <h5>Cómo se ha calculado</h5>
-            <ul>{evidence.map((e) => <li key={e.id}>{method(e)}</li>)}</ul>
+            <ul>{evidence.map((e) => <li key={e.id}>{method(e, pooled)}</li>)}</ul>
           </>
         )}
         {limitations.length > 0 && (
@@ -494,7 +503,7 @@ function nextAction(actions: PortalAction[]) {
   return actions.filter((a) => OPEN.has(a.status)).sort((a, b) => a.due_date.localeCompare(b.due_date))[0];
 }
 
-function Plan({ insights, actions }: { insights: PortalInsight[]; actions: PortalAction[] }) {
+function Plan({ insights, actions, preview }: { insights: PortalInsight[]; actions: PortalAction[]; preview: boolean }) {
   const recommended = insights.filter((i) => i.recommendations.length > 0);
   const next = nextAction(actions);
   const today = new Date().toISOString().slice(0, 10);
@@ -516,6 +525,9 @@ function Plan({ insights, actions }: { insights: PortalInsight[]; actions: Porta
                 <p className="portal-insight-label">Recomendación</p>
                 <p className="portal-recommendation-text">{r}</p>
                 <p className="source">A partir de: {insightTitle(insight)} · {scope}</p>
+                {preview && unbackedGroupMention(r, Object.values(insight.evidence ?? {})) && (
+                  <p className="review-warning" role="note">{GROUP_REVIEW_NOTE} La empresa no ve este aviso.</p>
+                )}
               </li>
             );
           }))}
@@ -641,7 +653,7 @@ export default function Portal({ data, preview, user }: { data: PortalContent; p
         insights={insights} actions={actions} preview={preview} />
       <Results key={campaignId} results={results} />
       <Heard insights={insights} data={data} wordingKnown={wordingKnown} />
-      <Plan insights={insights} actions={actions} />
+      <Plan insights={insights} actions={actions} preview={preview} />
       <Report data={data} user={user} campaignId={campaignId} lastPublished={lastPublished} />
     </div>
   );

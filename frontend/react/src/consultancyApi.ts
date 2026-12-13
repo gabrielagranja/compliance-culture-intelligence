@@ -157,6 +157,8 @@ export type PortalContent = {
   data_origin?: string;
   /** One notice about where the data come from, only when they are not a real company's. */
   origin_notice?: string | null;
+  /** The origin of each published evaluation's answers: its notice is shown with that evaluation only. */
+  evaluation_origins?: Record<string, { data_origin: string; origin_notice: string | null }>;
   /** The client questions map that relates external context to the questionnaire. */
   context_map?: { version: string; status: string };
 };

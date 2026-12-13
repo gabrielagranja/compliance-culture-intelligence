@@ -20,6 +20,7 @@ const portal = {
   notice: "Contenido publicado (fixture).",
   data_origin: "simulado",
   origin_notice: "Datos simulados: no corresponden a ninguna empresa real.",
+  evaluation_origins: { "2026-06": { data_origin: "simulado", origin_notice: "Datos simulados: no corresponden a ninguna empresa real." } },
   context_map: { version: "2026-12-04", status: "Propuesta de trabajo pendiente de validar con Ethical Strategists" },
   reports: [{ campaign_id: "2026-06", version: 2, status: "aprobado", sha256: "x", created_at: "2026-12-07T09:00:00+00:00", approved_at: "2026-12-07T10:00:00+00:00" }],
   results: [
@@ -71,9 +72,12 @@ const portal = {
       hypotheses: [{ text: "Podría faltar tiempo para seguir los procedimientos.", kind: "hipotesis" }],
       limitations: ["Con unas 120 respuestas el descenso no es concluyente.",
         "Datos sintéticos de un escenario diseñado: no describen ninguna organización real ni validan la metodología."],
-      recommendations: ["Revisar los objetivos con los mandos.", "Formar en el canal de consultas."],
+      recommendations: ["Revisar los objetivos con los mandos.", "Formar en el canal de consultas a los equipos con menor valoración."],
       evidence: { "pulse:x": { id: "pulse:x", kind: "cambio_pulse", value: -6.5, campaign_ids: ["2026-01", "2026-06"], interval95: [-14, 1],
-        indicator: { id: "viabilidad", label: "el bloque Viabilidad", type: "bloque" }, population: { id: "empresa", label: "la empresa", type: "empresa" } }, "publico:x": { id: "publico:x", kind: "indicador_publico", source: "Encuesta pública de referencia" } },
+        indicator: { id: "viabilidad", label: "el bloque Viabilidad", type: "bloque" }, population: { id: "empresa", label: "la empresa", type: "empresa" } },
+        "pulse:y": { id: "pulse:y", kind: "indicador_pulse", value: 55.5, denominator: 235, denominator_unit: "respuestas válidas a las preguntas del bloque",
+          campaign_ids: ["2026-06"], interval95: [49, 62], indicator: { id: "viabilidad", label: "el bloque Viabilidad", type: "bloque" },
+          population: { id: "empresa", label: "la empresa", type: "empresa" } }, "publico:x": { id: "publico:x", kind: "indicador_publico", source: "Encuesta pública de referencia" } },
       published_at: "2026-12-07T11:00:00+00:00",
     },
   ],
@@ -142,7 +146,7 @@ test("la empresa consulta en solo lectura lo publicado: visión general, resulta
   expect(kpis).toEqual([
     "Participación80 % 120 personas respondieron de 150 convocadas",
     "Resultados disponibles1 de 8 dimensiones de la cultura ética publicadas",
-    "Conclusiones publicadas1 revisadas por Ethical Strategists",
+    "Observaciones revisadas1 revisadas y publicadas por Ethical Strategists",
     "Acciones en marcha1 de 1 acción publicada",
   ]);
   // Results: chart with a table alternative and the observed variation, never live data.
@@ -156,9 +160,14 @@ test("la empresa consulta en solo lectura lo publicado: visión general, resulta
   // Answers summed over a block's questions are not people.
   expect(screen.getByText(/Calculado sobre 235 respuestas válidas sumadas de sus 2 preguntas/).textContent).toContain("no son personas");
   // What we heard: the approver's title, the conclusion, its published backing; the rest in a disclosure.
-  expect(screen.getByText(/Reflejan percepciones y no establecen por sí solas las causas de un resultado/)).toBeTruthy();
+  expect(screen.getByText(/no son una conclusión profesional sobre la empresa/)).toBeTruthy();
   const card = screen.getByRole("listitem", { name: "Viabilidad en descenso" });
   expect(within(card).getByText("Descenso respecto a la evaluación anterior")).toBeTruthy();
+  // What is shown is the reviewed observation, never presented as a professional conclusion.
+  expect(within(card).getByText("Observación revisada")).toBeTruthy();
+  expect(within(card).queryByText("Conclusión")).toBeNull();
+  // The publication records the pooled method: the card explains that answers are not people.
+  expect(within(card).getByText(/el denominador son respuestas, no personas/)).toBeTruthy();
   expect(within(card).getByText("Variación observada de -6,5 puntos entre enero de 2026 y junio de 2026 · Toda la empresa")).toBeTruthy();
   expect(within(card).getByText("Ver resultado y contexto")).toBeTruthy();
   expect(within(card).getByText("Posibles explicaciones para contrastar")).toBeTruthy();
@@ -170,7 +179,9 @@ test("la empresa consulta en solo lectura lo publicado: visión general, resulta
   // What we will do: recommendations apart from the published actions, with status and next action.
   expect(screen.getByText("Aquí encontrarás las recomendaciones y acciones publicadas para dar continuidad a los resultados.")).toBeTruthy();
   expect([...document.querySelectorAll(".portal-recommendation-text")].map((p) => p.textContent))
-    .toEqual(["Revisar los objetivos con los mandos.", "Formar en el canal de consultas."]);
+    .toEqual(["Revisar los objetivos con los mandos.", "Formar en el canal de consultas a los equipos con menor valoración."]);
+  // The flag for the approver never reaches the company.
+  expect(screen.queryByText(/Pendiente de revisión por Alejandro/)).toBeNull();
   expect(screen.getByText(/Próxima acción:/).parentElement!.textContent).toContain("Taller con mandos · Dirección de Operaciones · plazo 15/1/2027");
   const plan = screen.getByRole("region", { name: "Acciones publicadas" });
   expect(within(plan).getByText("En curso")).toBeTruthy();
@@ -226,7 +237,7 @@ test("sin nada publicado, el portal lo explica en cada apartado sin inventar dat
     await enter();
     expect(screen.getByText(/Aparecerán aquí en cuanto se publiquen/)).toBeTruthy();
     expect(screen.getByText("Los resultados de esta evaluación todavía no se han publicado.")).toBeTruthy();
-    expect(screen.getByText("Las conclusiones de esta evaluación todavía no se han publicado.")).toBeTruthy();
+    expect(screen.getByText("Las observaciones de esta evaluación todavía no se han publicado.")).toBeTruthy();
     expect(screen.getByText("Todavía no se han publicado recomendaciones para esta evaluación.")).toBeTruthy();
     expect(screen.getByText("Todavía no se han publicado acciones para esta evaluación.")).toBeTruthy();
     expect(screen.getByText("El informe de esta evaluación todavía no está disponible.")).toBeTruthy();
@@ -243,6 +254,27 @@ test("la consultora ve la vista previa del portal tal como la verá la empresa",
   await user.click(await screen.findByRole("link", { name: /^Ver resumen de Empresa de prueba/ }));
   await user.click(await screen.findByRole("link", { name: /^Vista previa del portal/ }));
   expect(await screen.findByText(/Vista previa de la consultora/)).toBeTruthy();
+  // A recommendation naming teams without a published area result is flagged for Alejandro, only here.
+  const flags = screen.getAllByText(/Pendiente de revisión por Alejandro/);
+  expect(flags).toHaveLength(1);
+  expect(flags[0].closest("li")!.textContent).toContain("equipos con menor valoración");
+});
+
+test("el método de una dimensión y el aviso de origen se muestran solo cuando la publicación de esa evaluación los confirma", async () => {
+  const [results] = portal.results as { dimension_method?: string }[];
+  delete results.dimension_method;
+  Object.assign(portal, { evaluation_origins: { "2026-06": { data_origin: "real", origin_notice: null } } });
+  try {
+    await enter();
+    // Without the method recorded, nothing is said about pooling, in the results or in the observation.
+    expect(screen.queryByText(/sumadas de sus/)).toBeNull();
+    expect(screen.queryByText(/no son personas/)).toBeNull();
+    expect(screen.getByText(/sobre respuestas válidas a las preguntas del bloque\. Intervalo de confianza del 95 %: de 49 a 62 %\./)).toBeTruthy();
+    // An evaluation with real answers carries no simulated-data notice, even if the company once had simulated ones.
+    expect(screen.queryByText(/Datos simulados/)).toBeNull();
+  } finally {
+    Object.assign(portal, structuredClone(original));
+  }
 });
 
 test("un título metodológico sin reescribir se muestra con palabras comprensibles; el redactado se respeta", () => {
