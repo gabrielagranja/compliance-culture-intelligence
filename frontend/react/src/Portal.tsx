@@ -1,7 +1,7 @@
 // Corporate portal (add-consultancy-mvp 5.1, issue #94): read-only, built only from the snapshots that the approver
 // published. It never asks for live results and never computes anything new about the company: every figure is a
 // published value; protected groups keep only their status; external sources are context, never a comparison.
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import AnalysisHeader from "./AnalysisHeader";
 import { DotPlot } from "./DimensionComparison";
 import { dimensionLabel, questionnaire, questionText } from "./pulseData";
@@ -65,7 +65,9 @@ const SECTIONS = [
 function PageNav() {
   const go = (id: string) => {
     const heading = document.getElementById(`${id}-title`);
-    heading?.scrollIntoView({ behavior: "smooth", block: "start" });
+    // A closed card opens when it is reached from the navigation.
+    heading?.querySelector<HTMLButtonElement>('button[aria-expanded="false"]')?.click();
+    heading?.scrollIntoView?.({ behavior: "smooth", block: "start" });
     heading?.focus({ preventScroll: true });
   };
   return (
@@ -75,8 +77,25 @@ function PageNav() {
   );
 }
 
-function SectionTitle({ id, children }: { id: string; children: string }) {
-  return <h3 id={`${id}-title`} tabIndex={-1}>{children}</h3>;
+/**
+ * A section card that opens and closes, open on entry. The heading holds the toggle (disclosure pattern), so the
+ * section keeps its name for assistive technology and its controls in the head stay beside the title.
+ */
+function Card({ id, title, className = "", head, children }: { id: string; title: string; className?: string; head?: ReactNode; children: ReactNode }) {
+  const [open, setOpen] = useState(true);
+  return (
+    <section className={`workspace-card portal-card ${className}`.trim()} aria-labelledby={`${id}-title`}>
+      <div className="portal-card-head">
+        <h3 id={`${id}-title`} tabIndex={-1}>
+          <button type="button" className="portal-toggle" aria-expanded={open} aria-controls={`${id}-body`} onClick={() => setOpen(!open)}>
+            {title}
+          </button>
+        </h3>
+        {open && head}
+      </div>
+      <div id={`${id}-body`} className="portal-card-body" hidden={!open}>{children}</div>
+    </section>
+  );
 }
 
 function Kpi({ term, value, note }: { term: string; value: string; note: string }) {
@@ -207,11 +226,10 @@ function Results({ results }: { results?: PortalResults }) {
   );
   if (!results) {
     return (
-      <section className="workspace-card" aria-labelledby="portal-results-title">
-        <SectionTitle id="portal-results">Resultados de la evaluación</SectionTitle>
+      <Card id="portal-results" title="Resultados de la evaluación">
         {lead}
         <p role="status" className="portal-empty">Los resultados de esta evaluación todavía no se han publicado.</p>
-      </section>
+      </Card>
     );
   }
   const areas = results.areas ?? [];
@@ -231,20 +249,18 @@ function Results({ results }: { results?: PortalResults }) {
   const scopeName = scope === "empresa" ? "Toda la empresa" : `Área ${population?.label ?? ""}`;
   const basis = selected && population ? dimensionBasis(population, selected.id, results.dimension_method) : "";
   return (
-    <section className="workspace-card portal-results" aria-labelledby="portal-results-title">
-      {/* One scope control, beside the title, filters every chart and table below. */}
-      <div className="portal-card-head">
-        <SectionTitle id="portal-results">Resultados de la evaluación</SectionTitle>
-        {visibleAreas.length > 0 ? (
-          <label className="portal-filter portal-scope">
-            Ámbito
-            <select value={scope} onChange={(e) => { setScope(e.target.value); }}>
-              <option value="empresa">Toda la empresa</option>
-              {visibleAreas.map((a) => <option key={a.id} value={a.id}>Área {a.label}</option>)}
-            </select>
-          </label>
-        ) : <p className="portal-filter-static">Ámbito: <strong>Toda la empresa</strong></p>}
-      </div>
+    <Card id="portal-results" title="Resultados de la evaluación" className="portal-results" head={
+      // One scope control, beside the title, filters every chart and table below.
+      visibleAreas.length > 0 ? (
+        <label className="portal-filter portal-scope">
+          Ámbito
+          <select value={scope} onChange={(e) => { setScope(e.target.value); }}>
+            <option value="empresa">Toda la empresa</option>
+            {visibleAreas.map((a) => <option key={a.id} value={a.id}>Área {a.label}</option>)}
+          </select>
+        </label>
+      ) : <p className="portal-filter-static">Ámbito: <strong>Toda la empresa</strong></p>
+    }>
       {lead}
       <div className="portal-filters">
         <p className="portal-filter-note">
@@ -333,7 +349,7 @@ function Results({ results }: { results?: PortalResults }) {
           </div>
         </>
       )}
-    </section>
+    </Card>
   );
 }
 
@@ -397,8 +413,7 @@ function questionsOf(e: PortalEvidence): string[] {
 
 function Heard({ insights, data, wordingKnown }: { insights: PortalInsight[]; data: PortalContent; wordingKnown: (campaign?: string) => boolean }) {
   return (
-    <section className="workspace-card portal-feature" aria-labelledby="portal-heard-title">
-      <SectionTitle id="portal-heard">Conclusiones de Ethical Strategists</SectionTitle>
+    <Card id="portal-heard" title="Conclusiones de Ethical Strategists" className="portal-feature">
       <p className="portal-lead">
         Contenido revisado y publicado por Ethical Strategists a partir de las respuestas de la plantilla. Por ahora son
         observaciones revisadas, no una conclusión profesional sobre la empresa: reflejan percepciones y no establecen por sí
@@ -414,7 +429,7 @@ function Heard({ insights, data, wordingKnown }: { insights: PortalInsight[]; da
           ))}
         </ul>
       )}
-    </section>
+    </Card>
   );
 }
 
@@ -509,8 +524,7 @@ function Plan({ insights, actions, preview }: { insights: PortalInsight[]; actio
   const today = new Date().toISOString().slice(0, 10);
   const counts = Object.entries(statusLabels).map(([key, label]) => [label, actions.filter((a) => a.status === key).length] as const).filter(([, n]) => n > 0);
   return (
-    <section className="workspace-card portal-feature" aria-labelledby="portal-plan-title">
-      <SectionTitle id="portal-plan">Recomendaciones y próximos pasos</SectionTitle>
+    <Card id="portal-plan" title="Recomendaciones y próximos pasos" className="portal-feature">
       <p className="portal-lead">Aquí encontrarás las recomendaciones y acciones publicadas para dar continuidad a los resultados.</p>
       <h4 className="portal-subtitle">Recomendaciones</h4>
       {recommended.length === 0 ? (
@@ -568,7 +582,7 @@ function Plan({ insights, actions, preview }: { insights: PortalInsight[]; actio
           </div>
         </>
       )}
-    </section>
+    </Card>
   );
 }
 
@@ -591,8 +605,7 @@ function Report({ data, user, campaignId, lastPublished }: { data: PortalContent
   // The PDF is frozen when it is generated: content published afterwards is not in it.
   const older = current && lastPublished && new Date(current.created_at) < new Date(lastPublished);
   return (
-    <section className="workspace-card" aria-labelledby="portal-report-title">
-      <SectionTitle id="portal-report">Informe</SectionTitle>
+    <Card id="portal-report" title="Informe">
       {current ? (
         <>
           <div className="portal-report">
@@ -629,7 +642,7 @@ function Report({ data, user, campaignId, lastPublished }: { data: PortalContent
         </>
       )}
       {error && <p role="alert">{error}</p>}
-    </section>
+    </Card>
   );
 }
 

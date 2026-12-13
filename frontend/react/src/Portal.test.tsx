@@ -197,7 +197,7 @@ test("la empresa consulta en solo lectura lo publicado: visión general, resulta
   const content = document.querySelector<HTMLElement>(".workspace-content")!;
   const header = content.querySelector<HTMLElement>(".ws-page-header")!;
   expect(within(header).getAllByRole("button").map((b) => b.textContent)).toEqual(["← Regresar"]);
-  const buttons = within(content).getAllByRole("button").filter((b) => !header.contains(b) && !page.contains(b) && !b.classList.contains("ws-plot-label"));
+  const buttons = within(content).getAllByRole("button").filter((b) => !header.contains(b) && !page.contains(b) && !b.classList.contains("ws-plot-label") && !b.classList.contains("portal-toggle"));
   expect(buttons.map((b) => b.getAttribute("aria-label") ?? b.textContent)).toEqual(["Descargar informe en PDF", "Preguntar", "Más información sobre el Copilot"]);
   // The copilot is labelled as an experimental function with its limitation.
   expect(screen.getByRole("heading", { name: /Compliance Intelligence Copilot BETA/ })).toBeTruthy();
@@ -299,4 +299,40 @@ test("un título metodológico sin reescribir se muestra con palabras comprensib
   expect(insightTitle({ ...base, title: "Plazos ajustados en Operaciones", title_methodological: false })).toBe("Plazos ajustados en Operaciones");
   expect(insightTitle({ ...base, title: "Oportunidad de mejora en P06 (Viabilidad)", title_methodological: false }))
     .toBe("Oportunidad de mejora en P06 (Viabilidad)");
+});
+
+test("cada tarjeta se abre y se cierra con su título, y la navegación de la página abre la que estaba cerrada", async () => {
+  const user = await enter();
+  const toggles = [...document.querySelectorAll<HTMLButtonElement>(".portal-toggle")];
+  expect(toggles.map((t) => t.textContent)).toEqual([
+    "Resultados de la evaluación", "Conclusiones de Ethical Strategists", "Recomendaciones y próximos pasos", "Informe", "Compliance Intelligence Copilot BETA",
+  ]);
+  // All open on entry; each heading keeps its name and points to the content it controls.
+  for (const toggle of toggles) {
+    expect(toggle.getAttribute("aria-expanded")).toBe("true");
+    expect(document.getElementById(toggle.getAttribute("aria-controls")!)!.hidden).toBe(false);
+  }
+  const report = toggles[3];
+  const body = document.getElementById(report.getAttribute("aria-controls")!)!;
+  await user.click(report);
+  expect(report.getAttribute("aria-expanded")).toBe("false");
+  expect(body.hidden).toBe(true);
+  expect(screen.queryByRole("button", { name: "Descargar informe en PDF" })).toBeNull();
+  // Keyboard: the toggle is a real button.
+  report.focus();
+  await user.keyboard("{Enter}");
+  expect(body.hidden).toBe(false);
+  // Closed results keep their scope; the navigation reopens a closed card.
+  const results = screen.getByRole("button", { name: "Resultados de la evaluación" });
+  await user.selectOptions(screen.getByLabelText("Ámbito"), "ventas");
+  await user.click(results);
+  expect(screen.queryByLabelText("Ámbito")).toBeNull();
+  const nav = screen.getByRole("navigation", { name: "En esta página" });
+  await user.click(within(nav).getByRole("button", { name: "Resultados" }));
+  expect(results.getAttribute("aria-expanded")).toBe("true");
+  expect((screen.getByLabelText("Ámbito") as HTMLSelectElement).value).toBe("ventas");
+  // The copilot card closes too.
+  const copilot = screen.getByRole("button", { name: "Compliance Intelligence Copilot BETA" });
+  await user.click(copilot);
+  expect(document.getElementById("copilot-body")!.hidden).toBe(true);
 });
