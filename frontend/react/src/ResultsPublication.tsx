@@ -115,12 +115,14 @@ export default function ResultsPublication({ me, company, campaign, campaignLabe
                   <label key={d.id} className="ws-check">
                     <input
                       type="checkbox"
+                      disabled={d.status === "excluded"}
                       checked={form.dimensions.includes(d.id)}
                       onChange={(e) =>
                         setForm({ ...form, dimensions: e.target.checked ? [...form.dimensions, d.id] : form.dimensions.filter((x) => x !== d.id) })
                       }
                     />
                     {d.label}
+                    {d.status === "excluded" && <span className="ws-note"> · no se calcula en esta campaña: se modificó una de sus preguntas</span>}
                   </label>
                 ))}
               </fieldset>

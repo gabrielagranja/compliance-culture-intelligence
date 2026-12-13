@@ -68,7 +68,7 @@ test("el resumen de empresa presenta la evolución, la última encuesta y lo que
 });
 
 // A stateful fake of the campaign lifecycle: draft → personalised → open with its link.
-function campaignServer(initial: Partial<{ status: string; label: string; welcome: string; closes_on: string | null; custom_questions: { id: string; text: string; kind: string }[] }> = {}) {
+function campaignServer(initial: Partial<{ status: string; label: string; welcome: string; closes_on: string | null; custom_questions: { id: string; text: string; kind: string }[]; base_changes: Record<string, string | null> }> = {}) {
   const state = { status: "", label: "", welcome: "", closes_on: null as string | null, link_code: null as string | null, ...initial };
   const sent: { method: string; url: string; body: unknown; user: string | null }[] = [];
   const settings = () => ({ id: "2027-03", questionnaire_version: "pulse-v2", ...state, link_code: state.status === "abierta" ? state.link_code : null,
@@ -106,6 +106,48 @@ function campaignServer(initial: Partial<{ status: string; label: string; welcom
   });
   return sent;
 }
+
+test("la consultora cambia o quita preguntas base y ve, antes de abrir, qué queda fuera de los indicadores", async () => {
+  const sent = campaignServer({ status: "borrador", label: "Marzo de 2027" });
+  const user = userEvent.setup();
+  render(<App />);
+  await signIn(user, "consultora");
+  location.hash = "#/consultoria/empresa-fixture/campanas/2027-03";
+  await screen.findByRole("heading", { level: 3, name: "Personaliza la encuesta" });
+  await user.click(within(screen.getByRole("navigation", { name: "Partes de la encuesta" })).getByRole("button", { name: /Encuesta/ }));
+  await user.click(screen.getByText("Revisar o cambiar las 12 preguntas base"));
+  const reworded = "Tengo el tiempo y los medios para cumplir las normas en mi trabajo.";
+  const p06 = screen.getByLabelText(/^P06/) as HTMLTextAreaElement;
+  await user.clear(p06);
+  await user.click(p06);
+  await user.paste(reworded);
+  await user.click(screen.getByRole("button", { name: "Quitar P11" }));
+  // Before saving: the block says it has changes and what will be left out, in text.
+  expect(screen.getByRole("heading", { level: 4, name: /Preguntas base.*Sin guardar/ })).toBeTruthy();
+  const notice = screen.getByText(/Fuera de los indicadores y de la comparación entre campañas/).closest("[role=note]")!;
+  expect(notice.textContent).toContain("P06 (modificada), P11 (quitada)");
+  expect(notice.textContent).toContain("Viabilidad, Sancionabilidad");
+  expect(screen.getByLabelText(/^P06.*modificada/)).toBeTruthy();
+  // The preview follows: 11 base questions and the rewritten wording.
+  const preview = screen.getByRole("region", { name: "Cuestionario en vista previa" });
+  for (const radio of within(preview).getAllByRole("radio", { name: "No lo sé" })) await user.click(radio);
+  await user.click(within(preview).getByRole("button", { name: "Siguiente" }));
+  expect(within(preview).getByRole("group", { name: reworded })).toBeTruthy();
+  // Each part keeps one official question at least.
+  for (const id of ["P01", "P02", "P03"]) await user.click(screen.getByRole("button", { name: `Quitar ${id}` }));
+  expect(screen.queryByRole("button", { name: "Quitar P04" })).toBeNull();
+  expect(screen.getByText(/Es la última pregunta de la parte 1/)).toBeTruthy();
+  for (const id of ["P01", "P02", "P03"]) await user.click(screen.getByRole("button", { name: `Volver a incluir ${id}` }));
+  await user.click(screen.getByRole("button", { name: "Guardar cambios" }));
+  expect(await screen.findByText("Cambios guardados.")).toBeTruthy();
+  expect(sent.find((s) => s.method === "PUT")?.body).toEqual({ base_changes: { P06: reworded, P11: null } });
+  // Review and send repeat it before the campaign opens.
+  await user.click(within(screen.getByRole("navigation", { name: "Pasos de la campaña" })).getByRole("button", { name: /Revisa/ }));
+  expect(screen.getByText("1 modificada y 1 quitada")).toBeTruthy();
+  expect(screen.getByText(/Fuera de los indicadores y de la comparación entre campañas/)).toBeTruthy();
+  await user.click(screen.getByRole("button", { name: /Continuar: enviar/ }));
+  expect(screen.getByText(/Fuera de los indicadores y de la comparación entre campañas/)).toBeTruthy();
+}, 30000);
 
 test("la consultora crea la encuesta, la personaliza, la previsualiza y la abre con enlace y QR", async () => {
   // Only the date is fixed (March 2027), so «Crear encuesta» suggests that month.
@@ -148,7 +190,7 @@ test("la consultora crea la encuesta, la personaliza, la previsualiza y la abre 
   // The preview follows what is typed, before saving.
   expect(within(preview).getByText("Cinco minutos para mejorar juntos.")).toBeTruthy();
   expect(within(preview).getByText(/Vista previa para la consultora: sin envío ni almacenamiento/)).toBeTruthy();
-  expect(screen.getByText(/No se editan las 12 preguntas del Pulse pulse-v2/)).toBeTruthy();
+  expect(screen.getByText(/No se editan la escala de respuesta del Pulse pulse-v2/)).toBeTruthy();
   // The draft cannot be sent with unsaved changes.
   await user.click(within(steps).getByRole("button", { name: /Envía/ }));
   expect((screen.getByRole("button", { name: "Abrir campaña y generar enlace" }) as HTMLButtonElement).disabled).toBe(true);

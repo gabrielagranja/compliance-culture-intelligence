@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link } from "wouter";
 import type { EvolutionResult } from "./consultancyApi";
-import { dimensionLabel, type GroupResult } from "./pulseData";
+import { dimensionLabel, unavailable, type GroupResult } from "./pulseData";
 
 type Dimension = NonNullable<GroupResult["dimensions"]>[number];
 
@@ -71,7 +71,7 @@ export default function DimensionComparison({ dimensions, evolution, campaignLab
         <table>
           <caption>Fortaleza y oportunidad de mejora por dimensión · {campaignLabel}</caption>
           <thead><tr><th scope="col">Dimensión</th><th scope="col">Fortaleza</th><th scope="col">Oportunidad de mejora</th></tr></thead>
-          <tbody>{dimensions.map((item) => <tr key={item.id}><th scope="row">{dimensionLabel(item.id)}</th><td>{item.status === "published" ? percent(item.strength_percent) : "Base insuficiente"}</td><td>{item.status === "published" ? percent(item.improvement_percent) : "Base insuficiente"}</td></tr>)}</tbody>
+          <tbody>{dimensions.map((item) => <tr key={item.id}><th scope="row">{dimensionLabel(item.id)}</th><td>{item.status === "published" ? percent(item.strength_percent) : unavailable(item, "dimension")}</td><td>{item.status === "published" ? percent(item.improvement_percent) : unavailable(item, "dimension")}</td></tr>)}</tbody>
         </table>
       </div>
     </details>
@@ -92,7 +92,7 @@ export default function DimensionComparison({ dimensions, evolution, campaignLab
         <aside className="workspace-card ws-side" aria-labelledby="selected-title">
           <h3 id="selected-title">Dimensión seleccionada</h3>
           <p className="ws-side-name">{dimensionLabel(selected.id)}</p>
-          <p className="ws-big">{selected.status === "published" ? percent(selected.strength_percent) : "Base insuficiente"}</p>
+          <p className={selected.status === "published" ? "ws-big" : "ws-side-value"}>{selected.status === "published" ? percent(selected.strength_percent) : unavailable(selected, "dimension")}</p>
           <p className="ws-side-sub">Fortaleza · {campaignLabel}</p>
           <h4>Variación observada</h4>
           <p className="ws-side-value">{typeof change === "number" ? `${change > 0 ? "+" : ""}${change.toLocaleString("es-ES", { maximumFractionDigits: 1 })} p.p. desde ${campaigns[0].toLowerCase()}` : "Sin comparación disponible"}</p>

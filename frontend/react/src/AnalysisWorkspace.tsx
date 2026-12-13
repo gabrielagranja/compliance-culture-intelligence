@@ -3,7 +3,7 @@ import { Link } from "wouter";
 import Results from "./Results";
 import DimensionComparison from "./DimensionComparison";
 import AnalysisHeader, { type AnalysisTab } from "./AnalysisHeader";
-import { dimensionLabel, questionText } from "./pulseData";
+import { dimensionLabel, questionText, unavailable } from "./pulseData";
 import type { CampaignResults, EvolutionResult } from "./consultancyApi";
 
 const percent = (value: number | null | undefined) => typeof value === "number" ? `${value.toLocaleString("es-ES", { maximumFractionDigits: 1 })} %` : "—";
@@ -44,7 +44,12 @@ export default function AnalysisWorkspace({ data, company, campaign, tab = "resu
       {!published ? (
         <div className="workspace-card"><p role="status">Los resultados de la empresa están protegidos. No se muestran indicadores ni recuentos.</p></div>
       ) : <>
-        <p className="ws-note ws-data-state">{data.synthetic_notice} Cuestionario {data.questionnaire_version}.</p>
+        <p className="ws-note ws-data-state">{data.synthetic_notice} Cuestionario {data.questionnaire_version}{data.questionnaire_intact === false ? ", con preguntas cambiadas en esta campaña" : ""}.</p>
+        {(data.excluded_questions ?? []).length > 0 && <p className="campaign-left-out" role="note">
+          <strong>Fuera de los indicadores:</strong>{" "}
+          {data.excluded_questions!.map((q) => `${q.id} (${q.reason})`).join(", ")}, y las dimensiones{" "}
+          {[...new Set(data.excluded_questions!.map((q) => dimensionLabel(q.dimension)))].join(", ")}. Se cambiaron en esta campaña y no se comparan con otras.
+        </p>}
         {tab === "resumen" && <>
           <div className="ws-kpis">
             <section className="ws-kpi" aria-labelledby="kpi-participation">
@@ -113,7 +118,7 @@ function Questions({ questions, base }: { questions: Question[]; base: string })
                   <span className="ws-stack-strength" style={{ width: `${strength}%` }}>{strength >= 9 && whole(q.strength_percent!)}</span>
                   <span className="ws-stack-unknown" style={{ width: `${unknown}%` }} />
                 </div>
-              ) : <span className="ws-note">Resultado protegido o base insuficiente</span>}
+              ) : <span className="ws-note">{unavailable(q, "question", "Resultado protegido o base insuficiente")}</span>}
               {ok ? <Link href={`${base}/analisis/pregunta/${q.id}`}>Consultar detalle <span aria-hidden="true">→</span></Link> : <span />}
             </li>
           );
@@ -141,7 +146,7 @@ function QuestionDetail({ question, base }: { question?: Question; base: string 
           <div><span>Fortaleza · opciones 3 y 4</span><meter min="0" max="100" value={question.strength_percent ?? 0}>{percent(question.strength_percent)}</meter><strong>{percent(question.strength_percent)}</strong></div>
           <div><span>No lo sé · sobre respuestas recibidas</span><meter min="0" max="100" value={question.dont_know_percent ?? 0}>{percent(question.dont_know_percent)}</meter><strong>{percent(question.dont_know_percent)}</strong></div>
         </div>
-      ) : <p role="status">Resultado protegido o base insuficiente.</p>}
+      ) : <p role="status">{unavailable(question, "question", "Resultado protegido o base insuficiente")}.</p>}
       <p className="ws-note">La API agrupa las opciones favorables y desfavorables; no publica los cinco porcentajes individuales mostrados en el diseño.</p>
       <Link href={`${base}/analisis/preguntas`}>Volver a las 12 preguntas <span aria-hidden="true">→</span></Link>
     </section>
@@ -182,7 +187,7 @@ function Areas({ data }: { data: CampaignResults }) {
             <table className="ws-table">
               <caption className="workspace-sr-only">Fortaleza y oportunidad de mejora por dimensión en {area.label}</caption>
               <thead><tr><th scope="col">Dimensión</th><th scope="col">Fortaleza</th><th scope="col">Oportunidad de mejora</th></tr></thead>
-              <tbody>{(area.dimensions ?? []).map((d) => <tr key={d.id}><th scope="row">{dimensionLabel(d.id)}</th><td>{d.status === "published" ? percent(d.strength_percent) : "Base insuficiente"}</td><td>{d.status === "published" ? percent(d.improvement_percent) : "Base insuficiente"}</td></tr>)}</tbody>
+              <tbody>{(area.dimensions ?? []).map((d) => <tr key={d.id}><th scope="row">{dimensionLabel(d.id)}</th><td>{d.status === "published" ? percent(d.strength_percent) : unavailable(d, "dimension")}</td><td>{d.status === "published" ? percent(d.improvement_percent) : unavailable(d, "dimension")}</td></tr>)}</tbody>
             </table>
           </div>
         </section>

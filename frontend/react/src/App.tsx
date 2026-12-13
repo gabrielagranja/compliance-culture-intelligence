@@ -8,7 +8,7 @@ import EditorialPhoto from "./EditorialPhoto";
 import { Router } from "wouter";
 import { useHashLocation } from "wouter/use-hash-location";
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { answerValues, areas, DONT_KNOW, questionnaire, SENT_TEXT } from "./pulseData";
+import { answerValues, areas, type BaseChanges, campaignQuestions, DONT_KNOW, questionnaire, SENT_TEXT } from "./pulseData";
 import { api, ApiError, type CustomQuestion, type PulseCampaign } from "./consultancyApi";
 
 // The scale of the company's own questions; strength, as in the official ones, is options 3 and 4.
@@ -196,7 +196,7 @@ export function Pulse({
   link?: string;
   // notice: the privacy notice the staff reads; start: where the consultant's preview opens (welcome,
   // first part or closing screen). Neither exists outside the preview.
-  preview?: { company: string; campaign: string; welcome?: string; closes_on?: string | null; custom_questions?: CustomQuestion[];
+  preview?: { company: string; campaign: string; welcome?: string; closes_on?: string | null; custom_questions?: CustomQuestion[]; base_changes?: BaseChanges;
     notice?: string; start?: 0 | 1 | 5 } & Partial<Record<"introduction" | "open_question" | "thanks", string | null>>;
 }) {
   const [step, setStep] = useState<number>(preview?.start ?? 0),
@@ -244,20 +244,22 @@ export function Pulse({
   const thanks = custom?.thanks || "";
   // The company's own questions, after the official twelve: scale ones are required like those.
   const own = custom?.custom_questions ?? [];
+  // The official questions of this campaign: its rewritten wording, without the ones it removed.
+  const base = campaignQuestions(custom?.base_changes);
   const missingOwn = own.filter((q) => q.kind === "escala" && !valid(ownAnswers[q.id]));
   // The staff sees the company as the workspace names it, without the demo's "(ficticia)".
   const liveCompany = live ? live.data.company.name.replace(/ \(ficticia.*\)$/, "") : "";
   const companyName = live ? liveCompany : preview ? preview.company : "tu empresa";
   const heading = useRef<HTMLHeadingElement>(null),
     error = useRef<HTMLDivElement>(null);
-  const questions = questionnaire.questions.slice((step - 1) * 4, step * 4);
+  const questions = base.filter((q) => q.part === step);
   const missing = questions.filter((q) => !valid(answers[q.id]));
   const invalidArea = !areaOptions.some((a) => a.id === area);
   // Progress over the real total of this campaign: the base questions, the company's own ones and the
   // optional open question. An open answer counts once something is written.
-  const totalQuestions = questionnaire.questions.length + own.length + 1;
+  const totalQuestions = base.length + own.length + 1;
   const answeredQuestions =
-    questionnaire.questions.filter((q) => valid(answers[q.id])).length +
+    base.filter((q) => valid(answers[q.id])).length +
     own.filter((q) => (ownAnswers[q.id] ?? "").trim()).length +
     (comment.trim() ? 1 : 0);
   const progressText = `${answeredQuestions} de ${totalQuestions} preguntas respondidas`;
@@ -307,7 +309,7 @@ export function Pulse({
     )
       return;
     if (step === 4) {
-      if (questionnaire.questions.some((q) => !valid(answers[q.id]))) {
+      if (base.some((q) => !valid(answers[q.id]))) {
         go(1);
         return;
       }
@@ -318,7 +320,8 @@ export function Pulse({
           await live.send({
             campaign: live.data.campaign.id,
             area,
-            ...answers,
+            // Only the questions this campaign asks.
+            ...Object.fromEntries(base.map((q) => [q.id, answers[q.id]])),
             ...(comment.trim() ? { comment } : {}),
             // Only the company's own questions of this campaign; an empty open answer is not sent.
             ...Object.fromEntries(own.map((q) => [q.id, ownAnswers[q.id] ?? ""]).filter(([, value]) => value.trim())),
@@ -433,7 +436,7 @@ export function Pulse({
             <div className="pulse-welcome-intro">
             <h2 ref={heading} tabIndex={-1} className="accent-heading display">Tu voz importa.</h2>
             <p className="landing-lead">
-              {questionnaire.questions.length} preguntas sobre cómo vivimos la cultura de cumplimiento en el día a día
+              {base.length} preguntas sobre cómo vivimos la cultura de cumplimiento en el día a día
               {own.length > 0 ? `, y ${own.length} más de ${companyName}.` : "."}
             </p>
             {/* At the top, before starting: a short tip in text, always visible. */}
@@ -498,10 +501,10 @@ export function Pulse({
               Elige la opción que mejor describa tu experiencia. Las opciones van de menos a más; si no lo tienes
               claro, elige «{questionnaire.dontKnowLabel}».
             </p>
-            {questions.map((q, i) => (
+            {questions.map((q) => (
               <div className="pulse-q" key={q.id}>
               <p className="pulse-q-number" aria-hidden="true">
-                Pregunta {(step - 1) * 4 + i + 1} de {questionnaire.questions.length}
+                Pregunta {base.indexOf(q) + 1} de {base.length}
               </p>
               <fieldset
                 id={`${ids}q-${q.id}`}
@@ -535,7 +538,7 @@ export function Pulse({
         {step === 4 && (
           <>
             <p className="pulse-step-intro">
-              Has respondido las {questionnaire.questions.length} preguntas.{" "}
+              Has respondido las {base.length} preguntas.{" "}
               {own.length > 0
                 ? `Antes de enviar, responde las preguntas de ${companyName} y, si quieres, añade un comentario.`
                 : "Antes de enviar, puedes añadir un comentario."}

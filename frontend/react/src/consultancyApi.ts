@@ -1,7 +1,7 @@
 // Client of the consultancy API (`uv run cci api`, proxied by Vite under /api/v1).
 // The demo identity travels in a header; the server authorises every request,
 // so this module never decides what a user may see.
-import type { AggregatedResults } from "./pulseData";
+import type { AggregatedResults, BaseChanges } from "./pulseData";
 
 export const API_PREFIX = "/api/v1";
 export const DEMO_HEADER = "X-Demo-User";
@@ -19,10 +19,12 @@ export type CampaignSettings = {
   closes_on: string | null;
   link_code: string | null;
   custom_questions: CustomQuestion[];
+  // Official questions rewritten (text) or removed (null) in this campaign: out of its figures.
+  base_changes?: BaseChanges;
   // The privacy notice the staff reads: fixed by the platform, shown to the consultant to read only.
   privacy_notice?: string;
 } & CampaignTexts;
-// Texts the consultancy may rewrite; null keeps the official one. The twelve questions are never here.
+// Texts the consultancy may rewrite; null keeps the official one.
 export type CampaignTexts = { introduction: string | null; open_question: string | null; thanks: string | null };
 // A question of the company's own: shown after the official twelve, never part of the indicators.
 export type CustomQuestion = { id: string; text: string; kind: "escala" | "abierta" };
@@ -32,7 +34,8 @@ export type CampaignResults = AggregatedResults & {
   synthetic_notice: string;
 };
 
-export type Series = { values: (number | null)[]; change_points: (number | null)[]; total_change_points: number | null };
+// status "excluded": a dimension changed in some compared campaign, so it is not compared in any.
+export type Series = { values: (number | null)[]; change_points: (number | null)[]; total_change_points: number | null; status?: "excluded" };
 type GroupEvolution =
   | { status: "published"; participation_percent: number[]; dimensions: Record<string, Series> }
   | { status: "protected"; reason: string };
@@ -44,6 +47,7 @@ export type EvolutionResult =
       questionnaire_version: string;
       privacy: { minimum_publication: number };
       dimensions: { id: string; label: string }[];
+      excluded_dimensions?: string[];
       company: GroupEvolution;
       areas: ({ id: string; label: string } & GroupEvolution)[];
       scenario: { designed: boolean; declared_trends: Record<string, string>; notice: string };
@@ -248,6 +252,7 @@ export type PulseCampaign = {
   open_question?: string | null;
   thanks?: string | null;
   custom_questions?: CustomQuestion[];
+  base_changes?: BaseChanges;
   questionnaire_version: string;
   areas: { id: string; label: string }[];
   notice: string;
@@ -415,7 +420,7 @@ export const api = {
     apiGet<Campaign[]>(`/companies/${encodeURIComponent(company)}/campaigns`, user),
   campaignSettings: (user: string, company: string, campaign: string) =>
     apiGet<CampaignSettings>(`/companies/${encodeURIComponent(company)}/campaigns/${encodeURIComponent(campaign)}/settings`, user),
-  personaliseCampaign: (user: string, company: string, campaign: string, body: Partial<Pick<CampaignSettings, "label" | "welcome">> & { closes_on?: string } & Partial<Record<keyof CampaignTexts, string>> & { custom_questions?: Omit<CustomQuestion, "id">[] }) =>
+  personaliseCampaign: (user: string, company: string, campaign: string, body: Partial<Pick<CampaignSettings, "label" | "welcome">> & { closes_on?: string } & Partial<Record<keyof CampaignTexts, string>> & { custom_questions?: Omit<CustomQuestion, "id">[]; base_changes?: BaseChanges }) =>
     apiSend<CampaignSettings>("PUT", `/companies/${encodeURIComponent(company)}/campaigns/${encodeURIComponent(campaign)}/settings`, user, body),
   openCampaign: (user: string, company: string, campaign: string) =>
     apiPost<CampaignSettings>(`/companies/${encodeURIComponent(company)}/campaigns/${encodeURIComponent(campaign)}/open`, user),
