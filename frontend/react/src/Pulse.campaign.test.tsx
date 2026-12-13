@@ -156,6 +156,21 @@ test("«Prefiero no indicarlo» sends the answers with no area and says what tha
   expect(requests.find((r) => r.method === "POST")!.body!.area).toBe("sin_indicar");
 }, 30000);
 
+test("the consultancy preview, completed to the end, asks nothing, sends nothing and saves nothing", async () => {
+  const requests = server(); // an open campaign with its link exists: the preview must not touch it
+  sessionStorage.clear();
+  const user = userEvent.setup();
+  render(<Pulse preview={{ company: "Empresa de prueba", campaign: "Marzo de 2027", custom_questions: [{ id: "E1", text: "¿Conoces el protocolo?", kind: "escala" }] }} />);
+  await user.selectOptions(screen.getByLabelText("Tu área"), "Prefiero no indicarlo");
+  await answerAll(user);
+  for (const radio of screen.getAllByRole("radio", { name: "No lo sé" })) await user.click(radio);
+  expect(screen.queryByText("Enviar respuesta anónima")).toBeNull(); // the preview has no way to send
+  await user.click(screen.getByText("Finalizar la prueba"));
+  expect(await screen.findByRole("heading", { name: "Gracias por tu respuesta" })).toBeTruthy();
+  expect(requests).toEqual([]); // no request of any kind: not even to look for the campaign
+  expect(sessionStorage.length).toBe(0);
+}, 30000);
+
 test("the public Pulse is a practice: with a campaign open it asks nothing, sends nothing and says so", async () => {
   const requests = server(); // an open campaign is there to be found: the practice must not look for it
   const user = userEvent.setup();
