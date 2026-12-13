@@ -207,3 +207,18 @@ def test_area_filters_and_evolution_only_carry_published_values(client):
         assert {d["id"] for d in results["company"]["dimensions"]} == {"viabilidad", "apoyo"}
     finally:
         call(client, "POST", f"{path}/withdraw", APPROVER)
+
+
+def test_portal_states_the_data_origin_once_and_the_map_status(client):
+    """The origin notice comes from the company's real data origin, not from fixed text."""
+    body = portal(client)
+    assert body["data_origin"] == "simulado" and body["origin_notice"] == "Datos simulados: no corresponden a ninguna empresa real."
+    assert not any(word in body["notice"].lower() for word in ("sintétic", "ficticia", "demostración"))
+    assert body["context_map"]["version"] and "pendiente" in body["context_map"]["status"].lower()
+    path = "/companies/empresa-1/campaigns/2026-11/results-publications"
+    call(client, "POST", path, APPROVER, {"dimensions": ["viabilidad"]})
+    try:
+        [results] = portal(client)["results"]
+        assert results["dimension_method"] == "pooled"  # how a dimension's share is computed, said precisely
+    finally:
+        call(client, "POST", f"{path}/withdraw", APPROVER)

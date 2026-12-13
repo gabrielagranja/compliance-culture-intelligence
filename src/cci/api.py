@@ -42,6 +42,7 @@ from cci.pulse_campaign import CLOSED, DRAFT, OPEN, PRIVACY_NOTICE, TEXTS, Pulse
 from cci.privacy import PRIVACY_RULES, PrivacyRules
 from cci.segmentation import align_across_campaigns, crossing
 from cci.pulse import aggregate, load_questionnaire
+from cci.storage import Origin
 
 API_PREFIX = "/api/v1"
 DEMO_HEADER = "X-Demo-User"
@@ -214,6 +215,10 @@ class CampaignSettingsIn(BaseModel):
     thanks: str | None = None
     # The company's own questions, replaced as a whole; an empty list removes them.
     custom_questions: list[CustomQuestionIn] | None = None
+
+
+PORTAL_NOTICE = "Contenido revisado y publicado por Ethical Strategists."
+SIMULATED_NOTICE = "Datos simulados: no corresponden a ninguna empresa real."
 
 
 class ResultsSelection(BaseModel):
@@ -626,13 +631,20 @@ def create_app(database: Path, rules: PrivacyRules = PRIVACY_RULES, generator: A
         return {**portal_content(company_for(company_id, user)), "reports": reports.list(company_id, approved_only=True)}
 
     def portal_content(company) -> dict[str, Any]:
+        simulated = company.origin == Origin.PULSE_SIMULATED.value
         return {
             "company": {"id": company.id, "name": company.name},
             "results": portal.published_results(company.id),
             "insights": store.published_for_company(company.id),
             "actions": plans.published_for_company(company.id),
             "read_only": True,
-            "notice": "Contenido revisado y publicado por Ethical Strategists. Datos sintéticos de un escenario diseñado.",
+            "notice": PORTAL_NOTICE,
+            # Said once, and only when the company's data really are simulated.
+            "data_origin": "simulado" if simulated else company.origin,
+            "origin_notice": SIMULATED_NOTICE if simulated else None,
+            # External context rests on the client-questions map; its status says whether those relations are validated.
+            "context_map": {"version": resources.client_questions.get("version"),
+                            "status": resources.client_questions.get("status")},
         }
 
     # --- versioned report (task 5.2): built only from the portal snapshots ------------------
@@ -673,8 +685,9 @@ def create_app(database: Path, rules: PrivacyRules = PRIVACY_RULES, generator: A
     @app.get(f"{API_PREFIX}/companies/{{company_id}}/published-insights")
     def published_insights(company_id: str, user: Reader) -> dict[str, Any]:
         """The only insight content a company reads: frozen snapshots of published versions."""
+        simulated = company_for(company_id, user).origin == Origin.PULSE_SIMULATED.value
         return {"company_id": company_id, "insights": store.published_for_company(company_id),
-                "notice": "Contenido revisado y publicado por Ethical Strategists. Datos sintéticos de un escenario diseñado."}
+                "notice": PORTAL_NOTICE, "origin_notice": SIMULATED_NOTICE if simulated else None}
 
     def enabled(variable_id: str, status: str) -> bool:
         """A demographic crossing is served only if it is allowed and the variable is ratified."""
