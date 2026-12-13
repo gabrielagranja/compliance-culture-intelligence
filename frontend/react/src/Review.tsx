@@ -257,7 +257,7 @@ const same = (a: string[], b: string[]) => a.length === b.length && a.every((v, 
 // and the server verifies the new version and sends an approved insight back to review.
 function InsightEditor({ me, company, insight, onSaved, onOpen }: { me: Me; company: string; insight: InsightDetail; onSaved: (text: string) => void; onOpen?: (open: boolean) => void }) {
   const approver = me.permissions.includes("aprobar");
-  const saved = `Borrador guardado como versión ${insight.current_version + 1}, en revisión. ${approver ? `Apruébalo con «Aprobar versión ${insight.current_version + 1}» para crear acciones.` : "Alejandro debe aprobarlo antes de crear acciones."}`;
+  const saved = `Borrador guardado como versión ${insight.current_version + 1}, en revisión. ${approver ? `Se aprueba con «Aprobar» (versión ${insight.current_version + 1}) para crear acciones.` : "Alejandro debe aprobarlo antes de crear acciones."}`;
   const original = insight.content;
   const initial = {
     title: original.title,
@@ -646,7 +646,8 @@ function DecisionBar({ me, company, insight, onDone }: { me: Me; company: string
   const moves: Move[] = [];
   if (approver || open) {
     for (const m of ["en_revision", "requiere_investigacion", "propuesto"] as const) if (m !== s) moves.push(m);
-    if (s !== "descarte_propuesto" && s !== "descartado") moves.push("descarte_propuesto");
+    // Whoever approves discards directly; proposing a discard is how the rest of the team asks for it.
+    if (!approver && s !== "descarte_propuesto" && s !== "descartado") moves.push("descarte_propuesto");
   }
   if (approver && s !== "descartado") moves.push("descartado");
   if (publisher && published) moves.push("withdraw");
@@ -682,7 +683,7 @@ function DecisionBar({ me, company, insight, onDone }: { me: Me; company: string
       <div className="review-decision-row">
         <p className="review-decision-state"><span className="ws-status">{footerState(insight)}</span></p>
         <div className="review-decision-group">
-          {canApprove && <button type="button" className="ws-button" disabled={busy} onClick={approve}>Aprobar versión {insight.current_version}</button>}
+          {canApprove && <button type="button" className="ws-button" disabled={busy} aria-describedby={`decide-note-${insight.id}`} onClick={approve}>Aprobar</button>}
           {!canApprove && canPublish && (
             <button type="button" className="ws-button" disabled={busy} onClick={() => run(() => review.publish(me.id, company, insight.id), `Versión ${insight.approved_version} publicada.`)}>
               Publicar versión {insight.approved_version}
@@ -705,7 +706,7 @@ function DecisionBar({ me, company, insight, onDone }: { me: Me; company: string
         </div>
       </div>
       {!choice && (
-        <p className="ws-note">
+        <p className="ws-note" id={`decide-note-${insight.id}`}>
           {canApprove && `Se aprobará la versión ${insight.current_version} tal como está guardada. Publicar es un paso separado.`}
           {!canApprove && canPublish && `Publicar muestra a la empresa la versión aprobada ${insight.approved_version}, congelada tal como está${published ? `, en lugar de la versión ${insight.published_version}` : ""}.`}
           {!canApprove && !canPublish && open && "La aprobación y la publicación corresponden a Alejandro."}
@@ -1004,11 +1005,11 @@ const synthetic = (insight: InsightDetail) => (insight.data_origins ?? []).lengt
 const GENERIC_THRESHOLDS = "Los umbrales de fortaleza, oportunidad y cambio relevante son una propuesta pendiente de ratificar.";
 const SYNTHETIC_NOTE = /^Datos sintéticos de un escenario diseñado/;
 
-function evidenceLine(e: EvidenceItem) {
+function evidenceLine(e: EvidenceItem, limit?: number) {
   const where = scopeOf(e.indicator ?? null, e.population ?? null);
   if (e.kind === "indicador_pulse") {
     const interval = e.interval95 ? `; intervalo del 95 %: ${number(e.interval95[0])} a ${number(e.interval95[1])} %` : "";
-    return `${where} · campaña ${e.campaign_ids.join(", ")}: ${pct(e.value)} de respuestas favorables, ${e.denominator ?? "?"} ${e.denominator_unit ?? "respuestas válidas"}${interval}.`;
+    return `${where} · campaña ${e.campaign_ids.join(", ")}: ${precise(e.value, limit)} % de respuestas favorables, ${e.denominator ?? "?"} ${e.denominator_unit ?? "respuestas válidas"}${interval}.`;
   }
   if (e.kind === "cambio_pulse") {
     const interval = e.interval95 ? `; intervalo del 95 %: ${signed(e.interval95[0])} a ${signed(e.interval95[1])} puntos` : "";
@@ -1111,7 +1112,7 @@ function Ideas({ me, company, insight, onAdded }: { me: Me; company: string; ins
                         {(claim.evidence_detail ?? []).length > 0 && (
                           <details>
                             <summary>Ver evidencia ({claim.evidence_detail!.length})</summary>
-                            <ul>{claim.evidence_detail!.map((e) => <li key={e.id}>{evidenceLine(e)}</li>)}</ul>
+                            <ul>{claim.evidence_detail!.map((e) => <li key={e.id}>{evidenceLine(e, limitOf(insight))}</li>)}</ul>
                           </details>
                         )}
                         <button type="button" className="ws-button" disabled={added || adding !== null || discarded} onClick={() => void add(index)}>
@@ -1275,7 +1276,7 @@ function Method({ insight }: { insight: InsightDetail }) {
               no confirma la conclusión ni sus causas.
             </p>
             {evidence.length > 0
-              ? <ul>{evidence.map((e) => <li key={e.id}>{evidenceLine(e)}</li>)}</ul>
+              ? <ul>{evidence.map((e) => <li key={e.id}>{evidenceLine(e, limitOf(insight))}</li>)}</ul>
               : <p className="review-method-note">No se ha podido recuperar el detalle de los datos citados ({content.evidence.length}).</p>}
           </dd>
         </div>

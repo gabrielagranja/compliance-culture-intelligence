@@ -49,15 +49,12 @@ def test_real_provider_proposes_only_verified_drafts(tmp_path):
         for run in runs:
             assert run["mode"] == "llm", run
             assert run["metrics"] and run["metrics"][0]["latency_ms"] > 0
-            if run["created_insight_id"]:
-                draft = call(client, "GET", f"/companies/empresa-1/insights/{run['created_insight_id']}").json()
-                assert draft["status"] == "propuesto" and draft["origin"] == "llm"
-                accepted = [c["text"] for c in run["claims"] if c["accepted"]]
-                assert [h["text"] for h in draft["content"]["hypotheses"]] == accepted
+            # A run only records the verified ideas: no draft is created and the insight does not change.
+            assert run["created_insight_id"] is None
         assert not call(client, "GET", "/companies/empresa-1/published-insights", "corporativo-e1").json()["insights"]
     report = {
         "provider": provider, "model": runs[0]["metrics"][0].get("model"), "kind": "REAL",
-        "runs": [{"insight": t["id"], "abstained": r["abstained"], "created": r["created_insight_id"],
+        "runs": [{"insight": t["id"], "abstained": r["abstained"],
                   "metrics": r["metrics"],
                   "reason": r["reason"],
                   "claims": [{"text": c["text"], "evidence": c["evidence"], "accepted": c["accepted"], "reasons": c["reasons"]}

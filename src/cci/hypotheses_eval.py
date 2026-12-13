@@ -110,7 +110,6 @@ def _report(generator, judge, kind: str, runs: list[dict[str, Any]]) -> dict[str
             "claims": len(claims),
             "accepted": len(accepted),
             "acceptance_rate": round(len(accepted) / len(claims), 3) if claims else None,
-            "drafts_created": sum(r.get("created_insight_id") is not None for r in runs),
             "rejection_reasons": dict(reasons.most_common()),
             "latency_ms": {"median": round(statistics.median(latencies), 1), "max": round(max(latencies), 1)} if latencies else None,
             "input_tokens": sum(m.get("input_tokens") or 0 for m in metrics),
@@ -138,9 +137,9 @@ def write_report(report: dict[str, Any], out: Path = DEFAULT_OUT) -> Path:
         f"# Evaluación de hipótesis ({report['kind']})", "",
         f"- Proveedor: {report['provider']} · juez: {report['judge']}",
         f"- {report['data']}", f"- {report['checks']}", "",
-        f"| Hallazgos | Afirmaciones | Aceptadas | Borradores | Abstenciones | Latencia mediana (ms) | Tokens entrada/salida | Coste (USD) |",
-        "|---|---|---|---|---|---|---|---|",
-        f"| {s['insights']} | {s['claims']} | {s['accepted']} | {s['drafts_created']} | {s['abstentions']} | "
+        f"| Hallazgos | Afirmaciones | Aceptadas | Abstenciones | Latencia mediana (ms) | Tokens entrada/salida | Coste (USD) |",
+        "|---|---|---|---|---|---|---|",
+        f"| {s['insights']} | {s['claims']} | {s['accepted']} | {s['abstentions']} | "
         f"{(s['latency_ms'] or {}).get('median')} | {s['input_tokens']}/{s['output_tokens']} | {s['cost_usd']} |", "",
         "## Motivos de rechazo", "",
         *[f"- {reason}: {count}" for reason, count in s["rejection_reasons"].items()], "",

@@ -332,9 +332,36 @@ test("«Añadir recomendación» explica la nueva versión antes de guardar y en
   });
 }, 15000);
 
+test("la cifra mostrada no cruza el umbral por redondeo: el motor clasifica con el valor sin redondear", async () => {
+  // 49,96 % is an opportunity (below 50 %); with one decimal it would read «50,0 %».
+  insight = {
+    ...freshInsight(),
+    content: { ...freshInsight().content, type: "oportunidad", population: { type: "empresa", id: "empresa", label: "la empresa" },
+      statistics: { strength_percent: 49.96, interval95: [43.1, 56.8], test: "Wilson 95 %", crosses_threshold: true } },
+    evidence_detail: [{ id: "pulse:y", kind: "indicador_pulse", campaign_ids: ["2026-11"], population: { type: "empresa", id: "empresa", label: "la empresa" },
+      indicator: null, measure: "fortaleza_porcentaje", value: 49.96, denominator: 203, denominator_unit: "respuestas válidas", interval95: [43.1, 56.8] }],
+    rules: { strength_min_percent: 70, opportunity_max_percent: 50, relevant_change_points: 5, stability_margin_points: 5, alpha: 0.05, status: "pendiente_de_decision" },
+  };
+  await open("alejandro");
+  expect(document.querySelector(".review-heard")!.textContent).toMatch(/^49,96 % de respuestas favorables/);
+  expect(screen.getByText(/las respuestas favorables \(49,96 %\) quedan por debajo del umbral/)).toBeTruthy();
+  expect(screen.queryByText(/50,0 %/)).toBeNull();
+});
+
+test("Alejandro ve «Aprobar» con la versión en su descripción y descarta sin proponer el descarte", async () => {
+  const user = await open("alejandro");
+  const approve = screen.getByRole("button", { name: "Aprobar" });
+  expect(approve.getAttribute("aria-describedby")).toBeTruthy();
+  expect(screen.getByText("Se aprobará la versión 1 tal como está guardada. Publicar es un paso separado.")).toBeTruthy();
+  await user.click(screen.getByRole("button", { name: "Otras acciones" }));
+  expect([...document.querySelectorAll(".review-menu-list button")].map((b) => b.textContent)).toEqual([
+    "Dejar en revisión", "Marcar que requiere investigación", "Descartar",
+  ]);
+});
+
 test("Alejandro aprueba, y desde la recomendación aprobada se crea un plan de acción", async () => {
   const user = await open("alejandro");
-  await user.click(screen.getByRole("button", { name: "Aprobar versión 1" }));
+  await user.click(screen.getByRole("button", { name: "Aprobar" }));
   expect(posts.at(-1)).toMatchObject({ user: "alejandro", body: { version: 1 } });
   expect(await screen.findByRole("button", { name: "Publicar versión 1" })).toBeTruthy(); // publishing stays a separate step
   expect(reviewPosts().some((p) => p.url.endsWith("/publish"))).toBe(false);
@@ -367,8 +394,8 @@ test("una propuesta del motor sin recomendaciones se edita, se aprueba y permite
   expect(edit.url).toBe("/api/v1/companies/empresa-fixture/insights/5/versions");
   // Only the changed field travels; the evidence is never sent, so it cannot be dropped.
   expect(edit.body).toEqual({ base_version: 1, note: "Recomendación de la consultora.", recommendations: ["Reunir a los mandos para revisar objetivos."] });
-  expect((await screen.findByText(/Borrador guardado como versión 2, en revisión/)).textContent).toContain("«Aprobar versión 2»");
-  await user.click(await screen.findByRole("button", { name: "Aprobar versión 2" }));
+  expect((await screen.findByText(/Borrador guardado como versión 2, en revisión/)).textContent).toContain("«Aprobar» (versión 2)");
+  await user.click(await screen.findByRole("button", { name: "Aprobar" }));
   expect(posts.at(-1)).toMatchObject({ body: { version: 2 } });
   await user.type(await screen.findByLabelText("Acción"), "Taller con mandos");
   await user.type(screen.getByLabelText("Responsable (persona o rol)"), "Dirección de Operaciones");

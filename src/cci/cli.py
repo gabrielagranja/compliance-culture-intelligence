@@ -244,7 +244,7 @@ def _hypotheses_eval(args: argparse.Namespace) -> int:
     report = run_evaluation(generator, args.limit, judge=generator if args.judge else None, kind="REAL")
     folder = write_report(report, args.out)
     s = report["summary"]
-    print(f"{s['accepted']}/{s['claims']} claims accepted · {s['drafts_created']} drafts · cost {s['cost_usd']} USD")
+    print(f"{s['accepted']}/{s['claims']} claims accepted · cost {s['cost_usd']} USD")
     print(f"Report: {folder / 'report.md'}")
     return 0
 

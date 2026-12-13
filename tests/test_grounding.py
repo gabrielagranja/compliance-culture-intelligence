@@ -223,6 +223,7 @@ def test_model_ideas_are_recorded_and_a_person_adds_the_chosen_one(database):
         assert call(client, "GET", f"/companies/empresa-1/insights/{base['id']}").json()["current_version"] == before["current_version"]
         adopt = f"/companies/empresa-1/insights/{base['id']}/llm-hypotheses/{run['run_id']}/adopt"
         assert call(client, "POST", adopt, body={"claim": 1, "base_version": before["current_version"]}).status_code == 422
+        assert call(client, "POST", adopt, body={"claim": 7, "base_version": before["current_version"]}).status_code == 404
         added = call(client, "POST", adopt, body={"claim": 0, "base_version": before["current_version"]})
         assert added.status_code == 201
         detail = added.json()
