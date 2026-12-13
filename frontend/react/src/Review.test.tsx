@@ -13,6 +13,7 @@ const users = [
 ];
 const permissions: Record<string, string[]> = { consultora: [], alejandro: ["aprobar", "publicar"] };
 let insight: Record<string, unknown>;
+let llmRun: Record<string, unknown>;
 const posts: { url: string; user: string | null; body: unknown }[] = [];
 
 function freshInsight(status = "propuesto") {
@@ -43,6 +44,12 @@ beforeEach(() => {
   location.hash = "#/consultoria/empresa-fixture/2026-11/revision";
   posts.length = 0;
   insight = freshInsight();
+  llmRun = { run_id: 3, mode: "llm", reason: "", created_insight_id: null, claims: [
+    { text: "Podría haber objetivos poco realistas.", accepted: true, reasons: [], evidence_detail: [
+      { id: "pulse:x", kind: "indicador_pulse", campaign_ids: ["2026-11"], population: { type: "empresa", id: "empresa", label: "la empresa" },
+        indicator: null, measure: "fortaleza_porcentaje", value: 43.3, denominator: 203, denominator_unit: "respuestas válidas" }] },
+    { text: "Esto se debe a represalias.", accepted: false, reasons: ["atribuye causas"] },
+  ] };
   vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
     const user = (init?.headers as Record<string, string> | undefined)?.["X-Demo-User"] ?? null;
     const json = (status: number, body: unknown) =>
@@ -64,6 +71,13 @@ beforeEach(() => {
       }
       if (url.endsWith("/approve") && url.includes("/insights/")) {
         insight = { ...insight, status: "aprobado", approved_version: insight.current_version };
+      }
+      if (url.endsWith("/llm-hypotheses")) return json(200, llmRun);
+      if (url.endsWith("/adopt")) {
+        const content = insight.content as { hypotheses: unknown[] };
+        insight = { ...insight, status: "en_revision", current_version: (insight.current_version as number) + 1,
+          content: { ...content, hypotheses: [...content.hypotheses, { text: "Podría haber objetivos poco realistas.", origin: "llm" }] } };
+        return json(201, insight);
       }
       if (url.endsWith("/actions")) {
         (insight.actions as unknown[]).push({
@@ -144,7 +158,8 @@ test("cada observación se revisa en su propio panel, con empresa y evaluación,
   const panel = screen.getByRole("dialog", { name: "Viabilidad en descenso" });
   expect(within(panel).getByText(/Empresa:/)).toBeTruthy();
   expect(within(panel).getByText(/Evaluación:/)).toBeTruthy();
-  expect(within(panel).getByRole("heading", { name: "Resultados que la respaldan" })).toBeTruthy();
+  expect(within(panel).getByRole("heading", { name: "Lo que hemos escuchado" })).toBeTruthy();
+  expect(within(panel).getByRole("heading", { name: "Análisis" })).toBeTruthy();
   await user.click(within(panel).getByRole("button", { name: "Cerrar" }));
   expect(screen.queryByRole("heading", { name: "Viabilidad en descenso" })).toBeNull();
   await vi.waitFor(() => expect(document.activeElement?.getAttribute("data-review")).toBe("5"));
@@ -162,49 +177,193 @@ test("al cerrar el panel con texto sin guardar se pide confirmación", async () 
 });
 
 test("las explicaciones metodológicas se abren con el icono, indican su origen y se cierran con Escape", async () => {
-  insight = { ...freshInsight(), content: { ...freshInsight().content, statistics: { strength_percent: 42.5, interval95: [38.1, 47], test: "Wilson 95 %" } } };
+  insight = {
+    ...freshInsight(),
+    content: { ...freshInsight().content, type: "oportunidad", population: { type: "empresa", id: "empresa", label: "la empresa" }, statistics: { strength_percent: 42.5, interval95: [38.1, 51], test: "Wilson 95 %", crosses_threshold: true } },
+    evidence_detail: [{ id: "pulse:x", kind: "indicador_pulse", campaign_ids: ["2026-11"], population: { type: "empresa", id: "empresa", label: "la empresa" },
+      indicator: null, measure: "fortaleza_porcentaje", value: 42.5, denominator: 203, denominator_unit: "respuestas válidas", interval95: [38.1, 51] }],
+    rules: { strength_min_percent: 70, opportunity_max_percent: 50, relevant_change_points: 5, stability_margin_points: 5, alpha: 0.05, status: "pendiente_de_decision" },
+    data_origins: ["pulse_simulated"],
+  };
   const user = await open("alejandro");
-  expect(screen.getByText("42,5 %")).toBeTruthy();
-  const info = screen.getByRole("button", { name: "Qué significa «Fuerza»" });
+  // The result once, from the data, with no judgement added.
+  expect(screen.getByText(/de respuestas favorables · 203 respuestas válidas · Toda la empresa/)).toBeTruthy();
+  expect(screen.queryByText(/\bsolo\b/)).toBeNull();
+  // Why it is flagged, the threshold and its status, the caution, and the synthetic origin stay visible.
+  expect(screen.getByText(/quedan por debajo del umbral de oportunidad de mejora: menos del 50 %/)).toBeTruthy();
+  // One caution block, synthetic origin first and said once; the key method facts stay on screen.
+  const cautions = screen.getByRole("note", { name: "Antes de interpretar" });
+  expect(cautions.textContent).toMatch(/^Antes de interpretarDatos sintéticos de un escenario diseñado/);
+  expect(cautions.textContent).toContain("incluye el 50 %");
+  expect(cautions.textContent).toContain("Umbral pendiente de ratificar");
+  expect(screen.getAllByText(/Datos sintéticos/)).toHaveLength(1);
+  const facts = document.querySelector(".review-facts")!;
+  expect(facts.textContent).toContain("203 respuestas válidas");
+  expect(facts.textContent).toContain("método Wilson");
+  expect(facts.textContent).toContain("pendiente de ratificar");
+  // Method and the checked data, folded; the check is described without confirming causes.
+  const method = screen.getByText("Ver datos y método").closest("details")!;
+  expect(within(method).getByText(/^Wilson: intervalo de confianza del 95 %/)).toBeTruthy();
+  expect(within(method).getByText(/propuesta pendiente de ratificar/)).toBeTruthy();
+  expect(within(method).getByText(/no confirma la conclusión ni sus causas/)).toBeTruthy();
+  expect(within(method).getByText(/campaña 2026-11: 42,5 % de respuestas favorables, 203 respuestas válidas/)).toBeTruthy();
+  const info = screen.getAllByRole("button", { name: "Qué significa «Respuestas favorables»" })[0];
   await user.click(info);
-  const note = screen.getByRole("region", { name: "Explicación: Fuerza" });
+  const note = screen.getByRole("region", { name: "Explicación: Respuestas favorables" });
   expect(note.textContent).toContain("Origen:");
   await user.keyboard("{Escape}");
-  expect(screen.queryByRole("region", { name: "Explicación: Fuerza" })).toBeNull();
+  expect(screen.queryByRole("region", { name: "Explicación: Respuestas favorables" })).toBeNull();
   expect(document.activeElement).toBe(info);
   expect(screen.getByRole("heading", { name: "Viabilidad en descenso" })).toBeTruthy(); // Escape closed only the explanation
   await user.click(info);
   await user.click(screen.getByRole("button", { name: "Cerrar explicación" }));
-  expect(screen.queryByRole("region", { name: "Explicación: Fuerza" })).toBeNull();
+  expect(screen.queryByRole("region", { name: "Explicación: Respuestas favorables" })).toBeNull();
+});
+
+test("el panel empieza por la observación, su pregunta y su ámbito, con el texto que vio la plantilla", async () => {
+  const base = freshInsight();
+  insight = {
+    ...base, type: "oportunidad",
+    content: { ...base.content, type: "oportunidad", title: "Oportunidad de mejora en P06 (Viabilidad)",
+      indicator: { type: "pregunta", id: "P06", label: "P06 (Viabilidad)" }, population: { type: "empresa", id: "empresa", label: "la empresa" } },
+    original: { title: "Oportunidad de mejora en P06 (Viabilidad)" },
+    survey: { questionnaire_version: "pulse-v2", available_version: "pulse-v2", certain: true, dimension: { id: "viabilidad", label: "Viabilidad" },
+      questions: [{ id: "P06", text: "¿Cómo valoras el tiempo y los medios?", options: [] }] },
+  };
+  const user = userEvent.setup();
+  render(<App />);
+  await signIn(user, "alejandro");
+  await user.click(await screen.findByRole("button", { name: "Revisar", description: /Viabilidad/ }));
+  expect(await screen.findByRole("heading", { name: "Oportunidad de mejora · Viabilidad" })).toBeTruthy();
+  expect(screen.getAllByText("Pregunta 6 · Toda la empresa").length).toBeGreaterThan(0);
+  expect(screen.getByText("¿Cómo valoras el tiempo y los medios?")).toBeTruthy();
+  expect(screen.getByText("Pregunta 6")).toBeTruthy(); // an individual observation shows only its question
+  expect(screen.queryByText("Preguntas de esta dimensión")).toBeNull();
+  // Version, identifier and technical name stay for traceability, folded under «Ver datos y método».
+  const method = screen.getByText("Ver datos y método").closest("details")!;
+  expect(within(method).getByText("Oportunidad de mejora en P06 (Viabilidad)")).toBeTruthy();
+  expect(within(method).getByText("P06")).toBeTruthy();
+  expect(within(method).getByText(/pulse-v2, la registrada en esta campaña/)).toBeTruthy();
+  expect(screen.queryByText(/Denominación metodológica/)).toBeNull();
+});
+
+test("si no se conoce con certeza el texto de la pregunta se indica y no se inventa", async () => {
+  const base = freshInsight();
+  insight = {
+    ...base, content: { ...base.content, indicator: { type: "pregunta", id: "P06", label: "P06 (Viabilidad)" } },
+    survey: { questionnaire_version: "pulse-v1", available_version: "pulse-v2", certain: false, dimension: null, questions: [] },
+  };
+  await open("alejandro");
+  expect(screen.getByText(/No se puede mostrar con certeza el texto de la pregunta: la campaña registra el cuestionario pulse-v1/)).toBeTruthy();
+  expect(screen.queryByRole("blockquote")).toBeNull();
 });
 
 test("la colaboradora revisa y propone un descarte justificado, sin aprobar ni publicar", async () => {
   const user = await open("consultora");
-  expect(screen.queryByRole("button", { name: "Aprobar" })).toBeNull();
-  expect(screen.queryByRole("button", { name: "Publicar" })).toBeNull();
-  await user.click(screen.getByRole("button", { name: "Otros estados de revisión" }));
-  const state = screen.getByLabelText("Nuevo estado");
-  expect(within(state).queryByRole("option", { name: "Descartado" })).toBeNull();
-  await user.selectOptions(state, "descarte_propuesto");
-  await user.click(screen.getByRole("button", { name: "Cambiar estado" }));
-  expect((await screen.findByRole("alert")).textContent).toContain("Justifica la propuesta de descarte");
-  await user.type(screen.getByLabelText("Nota o justificación"), "Duplica otro hallazgo.");
-  await user.click(screen.getByRole("button", { name: "Cambiar estado" }));
-  expect((await screen.findByRole("status")).textContent).toContain("Estado actualizado");
+  expect(screen.queryByRole("button", { name: /^Aprobar/ })).toBeNull();
+  expect(screen.queryByRole("button", { name: /^Publicar/ })).toBeNull();
+  expect(screen.getByText("La aprobación y la publicación corresponden a Alejandro.")).toBeTruthy();
+  expect(within(document.querySelector(".review-decision")!).getByText("Pendiente de revisión · Sin publicar")).toBeTruthy();
+  // «Otras acciones» lists the concrete actions this profile may take: no withdrawal, no final discard.
+  await user.click(screen.getByRole("button", { name: "Otras acciones" }));
+  const menu = document.querySelector(".review-menu-list")!;
+  expect([...menu.querySelectorAll("button")].map((b) => b.textContent)).toEqual([
+    "Dejar en revisión", "Marcar que requiere investigación", "Proponer descarte",
+  ]);
+  await user.click(screen.getByRole("button", { name: "Proponer descarte" }));
+  expect(screen.getByText(/Propone descartarla; la decisión corresponde a quien aprueba./)).toBeTruthy();
+  expect((screen.getByRole("button", { name: "Confirmar: proponer descarte" }) as HTMLButtonElement).disabled).toBe(true);
+  await user.type(screen.getByLabelText("Motivo (obligatorio)"), "Duplica otro hallazgo.");
+  await user.click(screen.getByRole("button", { name: "Confirmar: proponer descarte" }));
+  expect(await screen.findByText("Descarte propuesto.")).toBeTruthy();
   const last = posts.at(-1)!;
   expect(last.user).toBe("consultora");
   expect(last.body).toEqual({ status: "descarte_propuesto", base_version: 1, note: "Duplica otro hallazgo." });
-  // The short way: «Proponer descarte» needs a reason before it can be sent.
-  await user.click(screen.getByRole("button", { name: "Proponer descarte" }));
-  expect((screen.getByRole("button", { name: "Enviar propuesta de descarte" }) as HTMLButtonElement).disabled).toBe(true);
-  expect(screen.getByText(/Las acciones se planifican desde las recomendaciones de un hallazgo aprobado/)).toBeTruthy();
+  // Leaving it under review is a direct action with an optional reason.
+  await user.click(screen.getByRole("button", { name: "Otras acciones" }));
+  await user.click(screen.getByRole("button", { name: "Dejar en revisión" }));
+  expect(screen.getByText(/Pasa a «En revisión»./)).toBeTruthy();
+  expect(screen.getByLabelText("Motivo (opcional)")).toBeTruthy();
+  expect(screen.getByText("Las acciones se planifican cuando la observación está aprobada.")).toBeTruthy();
 }, 15000);
+
+test("el panel se organiza en tres secciones; Resultado abierta y lo escrito se conserva al cerrar otra", async () => {
+  insight = {
+    ...freshInsight("aprobado"), published_version: 1,
+    content: { ...freshInsight().content, context: [{ kind: "publico", statement: "Las encuestas públicas describen la viabilidad percibida.", evidence: ["ext-1"], limitations: ["No describe a esta empresa."] }] },
+    context_detail: [{ sources: ["Encuesta pública de referencia"], map_version: "2026-12-04", map_status: "Propuesta de trabajo pendiente de validar con Ethical Strategists" }],
+  };
+  const user = await open("alejandro");
+  const parts = document.querySelectorAll<HTMLDetailsElement>("details.review-part");
+  expect([...parts].map((d) => d.querySelector(".review-part-title")!.textContent)).toEqual(["Resultado", "Interpretación", "Recomendación y decisión"]);
+  expect([...parts].map((d) => d.open)).toEqual([true, false, false]);
+  expect(within(document.querySelector(".review-decision")!).getByText("Aprobada (versión 1) · Publicada (versión 1)")).toBeTruthy();  // the footer, from the real publication
+  // Comments: where they are visible, and the typed text survives closing and reopening the section.
+  await user.click(within(parts[1]).getByText("Interpretación"));
+  expect(screen.getByText(/la empresa no tiene acceso y nunca se publican/)).toBeTruthy();
+  await user.type(screen.getByLabelText("Comentario"), "Contrastar con RR. HH.");
+  await user.click(within(parts[1]).getByText("Interpretación"));
+  await user.click(within(parts[1]).getByText("Interpretación"));
+  expect((screen.getByLabelText("Comentario") as HTMLTextAreaElement).value).toBe("Contrastar con RR. HH.");
+  // External context, folded, with its provenance and the pending validation of the relation.
+  await user.click(screen.getByText(/Ver contexto/));
+  expect(screen.getByText("Es contexto externo; no describe ni se compara directamente con esta empresa.")).toBeTruthy();
+  expect(screen.getByText("Encuesta pública de referencia")).toBeTruthy();
+  expect(screen.getByText(/Pendiente de validar: mapa 2026-12-04/)).toBeTruthy();
+  // History in singular, without invented events; the publisher's secondary action explains its real effect.
+  expect(screen.getByText("Historial (1 versión · sin comentarios)")).toBeTruthy();
+  await user.click(screen.getByRole("button", { name: "Otras acciones" }));
+  await user.click(screen.getByRole("button", { name: "Retirar publicación" }));
+  expect(screen.getByText(/La aprobación se mantiene y podrá publicarse de nuevo/)).toBeTruthy();
+  expect(reviewPosts().some((p) => p.url.endsWith("/withdraw"))).toBe(false);  // nothing happens before confirming
+}, 15000);
+
+test("«Añadir recomendación» explica la nueva versión antes de guardar y envía la lista completa", async () => {
+  insight = freshInsight("aprobado");
+  const user = await open("consultora");
+  await user.click(screen.getByRole("button", { name: "Añadir recomendación" }));
+  expect(screen.getByText(/Guardar crea la versión 2 de la observación, con la misma evidencia. Como está aprobada, volverá a revisión y habrá que aprobar la versión 2./)).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Editar textos de la observación" })).toBeNull();  // one composer at a time
+  await user.type(screen.getByLabelText("Nueva recomendación"), "Formar a los mandos.");
+  await user.click(screen.getByRole("button", { name: "Guardar" }));
+  expect(posts.at(-1)).toMatchObject({
+    url: "/api/v1/companies/empresa-fixture/insights/5/versions",
+    body: { base_version: 1, note: "", recommendations: ["Revisar objetivos con los mandos.", "Formar a los mandos."] },
+  });
+}, 15000);
+
+test("la cifra mostrada no cruza el umbral por redondeo: el motor clasifica con el valor sin redondear", async () => {
+  // 49,96 % is an opportunity (below 50 %); with one decimal it would read «50,0 %».
+  insight = {
+    ...freshInsight(),
+    content: { ...freshInsight().content, type: "oportunidad", population: { type: "empresa", id: "empresa", label: "la empresa" },
+      statistics: { strength_percent: 49.96, interval95: [43.1, 56.8], test: "Wilson 95 %", crosses_threshold: true } },
+    evidence_detail: [{ id: "pulse:y", kind: "indicador_pulse", campaign_ids: ["2026-11"], population: { type: "empresa", id: "empresa", label: "la empresa" },
+      indicator: null, measure: "fortaleza_porcentaje", value: 49.96, denominator: 203, denominator_unit: "respuestas válidas", interval95: [43.1, 56.8] }],
+    rules: { strength_min_percent: 70, opportunity_max_percent: 50, relevant_change_points: 5, stability_margin_points: 5, alpha: 0.05, status: "pendiente_de_decision" },
+  };
+  await open("alejandro");
+  expect(document.querySelector(".review-heard")!.textContent).toMatch(/^49,96 % de respuestas favorables/);
+  expect(screen.getByText(/las respuestas favorables \(49,96 %\) quedan por debajo del umbral/)).toBeTruthy();
+  expect(screen.queryByText(/50,0 %/)).toBeNull();
+});
+
+test("Alejandro ve «Aprobar» con la versión en su descripción y descarta sin proponer el descarte", async () => {
+  const user = await open("alejandro");
+  const approve = screen.getByRole("button", { name: "Aprobar" });
+  expect(approve.getAttribute("aria-describedby")).toBeTruthy();
+  expect(screen.getByText("Se aprobará la versión 1 tal como está guardada. Publicar es un paso separado.")).toBeTruthy();
+  await user.click(screen.getByRole("button", { name: "Otras acciones" }));
+  expect([...document.querySelectorAll(".review-menu-list button")].map((b) => b.textContent)).toEqual([
+    "Dejar en revisión", "Marcar que requiere investigación", "Descartar",
+  ]);
+});
 
 test("Alejandro aprueba, y desde la recomendación aprobada se crea un plan de acción", async () => {
   const user = await open("alejandro");
   await user.click(screen.getByRole("button", { name: "Aprobar" }));
   expect(posts.at(-1)).toMatchObject({ user: "alejandro", body: { version: 1 } });
-  expect(await screen.findByRole("button", { name: "Publicar" })).toBeTruthy(); // publishing stays a separate step
+  expect(await screen.findByRole("button", { name: "Publicar versión 1" })).toBeTruthy(); // publishing stays a separate step
   expect(reviewPosts().some((p) => p.url.endsWith("/publish"))).toBe(false);
   await user.type(screen.getByLabelText("Acción"), "Taller con mandos");
   await user.type(screen.getByLabelText("Responsable (persona o rol)"), "Dirección de Operaciones");
@@ -222,8 +381,10 @@ test("una propuesta del motor sin recomendaciones se edita, se aprueba y permite
   engineProposal.content.recommendations = [];
   insight = engineProposal;
   const user = await open("alejandro");
-  expect(screen.getByText(/Todavía no hay recomendaciones: añádelas/)).toBeTruthy();
-  await user.click(screen.getByRole("button", { name: "Editar observación y recomendaciones" }));
+  expect(screen.getByText("Todavía no hay recomendaciones.")).toBeTruthy();
+  // With none yet, adding one is the main action; editing the other texts stays a secondary link.
+  expect(screen.getByRole("button", { name: "Añadir recomendación" }).className).toBe("ws-button");
+  await user.click(screen.getByRole("button", { name: "Editar textos de la observación" }));
   expect((screen.getByRole("button", { name: "Guardar borrador" }) as HTMLButtonElement).disabled).toBe(true);
   await user.click(screen.getByRole("button", { name: /Añadir recomendación/ }));
   await user.type(screen.getByLabelText("Recomendación 1"), "Reunir a los mandos para revisar objetivos.");
@@ -233,7 +394,7 @@ test("una propuesta del motor sin recomendaciones se edita, se aprueba y permite
   expect(edit.url).toBe("/api/v1/companies/empresa-fixture/insights/5/versions");
   // Only the changed field travels; the evidence is never sent, so it cannot be dropped.
   expect(edit.body).toEqual({ base_version: 1, note: "Recomendación de la consultora.", recommendations: ["Reunir a los mandos para revisar objetivos."] });
-  expect((await screen.findByText(/Borrador guardado como versión 2, en revisión/)).textContent).toContain("«Aprobar»");
+  expect((await screen.findByText(/Borrador guardado como versión 2, en revisión/)).textContent).toContain("«Aprobar» (versión 2)");
   await user.click(await screen.findByRole("button", { name: "Aprobar" }));
   expect(posts.at(-1)).toMatchObject({ body: { version: 2 } });
   await user.type(await screen.findByLabelText("Acción"), "Taller con mandos");
@@ -251,7 +412,7 @@ test("la edición avisa de que un hallazgo aprobado vuelve a revisión y de las 
     approved_revision: 1, published_revision: null,
   });
   const user = await open("consultora");
-  await user.click(screen.getByRole("button", { name: "Editar observación y recomendaciones" }));
+  await user.click(screen.getByRole("button", { name: "Editar textos de la observación" }));
   expect(screen.getByText(/vuelve a revisión: hay que aprobarla de nuevo/)).toBeTruthy();
   await user.click(screen.getByRole("button", { name: "Quitar recomendación 1" }));
   expect(screen.getByText(/La acción «Taller con mandos» quedará marcada/)).toBeTruthy();
@@ -260,12 +421,33 @@ test("la edición avisa de que un hallazgo aprobado vuelve a revisión y de las 
   expect(reviewPosts()).toHaveLength(0);
 });
 
-test("las hipótesis del modelo se presentan como borrador pendiente de revisión", async () => {
+test("las ideas BETA se generan dentro del panel, muestran solo las verificadas y se añaden sin aprobar ni publicar", async () => {
   const user = await open("consultora");
-  await user.click(screen.getByText("Proponer hipótesis con un modelo de lenguaje"));
-  await user.click(screen.getByRole("button", { name: "Proponer hipótesis" }));
-  expect(posts.at(-1)!.url).toMatch(/\/insights\/5\/llm-hypotheses$/);
-  expect(await screen.findByRole("note")).toBeTruthy();
+  await user.click(screen.getByRole("button", { name: /Ver ideas/ }));
+  expect(screen.getByText(/Función en evaluación. Las ideas pueden contener errores/)).toBeTruthy();
+  await user.click(screen.getByRole("button", { name: "Generar ideas" }));
+  expect(await screen.findByText("Podría haber objetivos poco realistas.")).toBeTruthy();
+  expect(screen.queryByText("Esto se debe a represalias.")).toBeNull(); // a rejected proposal is never shown
+  expect(screen.getByText(/1 propuesta no superó la verificación/)).toBeTruthy();
+  expect(screen.getByText(/Origen: modelo de lenguaje/)).toBeTruthy();
+  await user.click(screen.getByRole("button", { name: "Añadir" }));
+  const adopt = posts.at(-1)!;
+  expect(adopt.url).toBe("/api/v1/companies/empresa-fixture/insights/5/llm-hypotheses/3/adopt");
+  expect(adopt.body).toEqual({ claim: 0, base_version: 1 }); // the server takes the text from the recorded run
+  expect(await screen.findByText(/Idea añadida a «Ideas por contrastar» como versión 2/)).toBeTruthy();
+  expect(reviewPosts().some((p) => /\/(approve|publish)$/.test(p.url))).toBe(false);
+  expect(await screen.findByRole("button", { name: "Añadida" })).toBeTruthy(); // never twice
+});
+
+test("sin modelo disponible las ideas lo dicen y no muestran contenido", async () => {
+  llmRun = { run_id: 4, mode: "determinista", reason: "No hay ningún modelo configurado.", created_insight_id: null };
+  const user = await open("consultora");
+  await user.click(screen.getByRole("button", { name: /Ver ideas/ }));
+  await user.click(screen.getByRole("button", { name: "Generar ideas" }));
+  expect((await screen.findByText(/El modelo de lenguaje no está disponible/)).textContent).toContain("No se muestran ideas");
+  expect(screen.queryByRole("button", { name: "Añadir" })).toBeNull();
+  await user.click(screen.getByRole("button", { name: "Cerrar ideas" }));
+  expect(screen.queryByText(/Función en evaluación/)).toBeNull();
 });
 
 async function openReports(identity: string) {

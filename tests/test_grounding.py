@@ -208,25 +208,38 @@ def _answer_about_first_evidence(user_message):
     ], "abstain": False, "reason": ""}
 
 
-def test_model_hypotheses_become_a_draft_for_review(database):
+def test_model_ideas_are_recorded_and_a_person_adds_the_chosen_one(database):
     model = FakeModel(_answer_about_first_evidence)
     with _client(database, model) as client:
         base = _opportunity(client)
         before = call(client, "GET", f"/companies/empresa-1/insights/{base['id']}").json()
+        count = len(call(client, "GET", "/companies/empresa-1/campaigns/2026-11/insights").json())
         run = call(client, "POST", f"/companies/empresa-1/insights/{base['id']}/llm-hypotheses").json()
-        assert run["mode"] == "llm" and run["created_insight_id"]
+        assert run["mode"] == "llm" and run["created_insight_id"] is None
         assert [c["accepted"] for c in run["claims"]] == [True, False]
-        draft = call(client, "GET", f"/companies/empresa-1/insights/{run['created_insight_id']}").json()
-        assert draft["status"] == "propuesto" and draft["origin"] == "llm"
-        assert draft["versions"][0]["change_kind"] == "propuesta_llm"
-        assert all(h["origin"] == "llm" for h in draft["content"]["hypotheses"])
-        assert draft["content"]["observation"] == before["content"]["observation"]  # facts stay the engine's
-        assert set(before["content"]["evidence"]) <= set(draft["content"]["evidence"])
+        assert run["claims"][0]["evidence_detail"][0]["company_id"] == "empresa-1"
+        # The run changes nothing: no separate draft, same version.
+        assert len(call(client, "GET", "/companies/empresa-1/campaigns/2026-11/insights").json()) == count
         assert call(client, "GET", f"/companies/empresa-1/insights/{base['id']}").json()["current_version"] == before["current_version"]
+        adopt = f"/companies/empresa-1/insights/{base['id']}/llm-hypotheses/{run['run_id']}/adopt"
+        assert call(client, "POST", adopt, body={"claim": 1, "base_version": before["current_version"]}).status_code == 422
+        assert call(client, "POST", adopt, body={"claim": 7, "base_version": before["current_version"]}).status_code == 404
+        added = call(client, "POST", adopt, body={"claim": 0, "base_version": before["current_version"]})
+        assert added.status_code == 201
+        detail = added.json()
+        assert detail["current_version"] == before["current_version"] + 1 and detail["status"] in ("en_revision", "requiere_investigacion")
+        assert detail["versions"][-1]["change_kind"] == "hipotesis_llm"
+        added_idea = detail["content"]["hypotheses"][-1]
+        assert added_idea["text"] == run["claims"][0]["text"] and added_idea["origin"] == "llm"
+        assert detail["content"]["hypotheses"][:-1] == before["content"]["hypotheses"]  # earlier work kept
+        assert detail["content"]["observation"] == before["content"]["observation"]  # facts stay the engine's
+        again = call(client, "POST", adopt, body={"claim": 0, "base_version": detail["current_version"]})
+        assert again.status_code == 409  # never twice
         runs = call(client, "GET", "/companies/empresa-1/llm-runs").json()
         assert runs["generator"] == model.name and runs["runs"][-1]["metrics"][0]["input_tokens"] == 1000
         assert "empresa-2" not in model.calls[-1]["user"]
         assert call(client, "POST", f"/companies/empresa-1/insights/{base['id']}/llm-hypotheses", "corporativo-e1").status_code == 403
+        assert call(client, "POST", adopt, "corporativo-e1", {"claim": 0, "base_version": detail["current_version"]}).status_code == 403
         assert not call(client, "GET", "/companies/empresa-1/published-insights", "corporativo-e1").json()["insights"]
 
 
@@ -234,10 +247,12 @@ def test_model_hypotheses_become_a_draft_for_review(database):
 def test_without_a_model_the_deterministic_hypotheses_remain(database, generator):
     with _client(database, generator) as client:
         base = _opportunity(client)
+        before = call(client, "GET", f"/companies/empresa-1/insights/{base['id']}").json()
         run = call(client, "POST", f"/companies/empresa-1/insights/{base['id']}/llm-hypotheses").json()
         assert run["mode"] == "determinista" and run["created_insight_id"] is None and run["reason"]
         detail = call(client, "GET", f"/companies/empresa-1/insights/{base['id']}").json()
-        assert all(h["origin"] == "motor_estadistico" for h in detail["content"]["hypotheses"])
+        assert detail["content"]["hypotheses"] == before["content"]["hypotheses"]  # the engine's remain, untouched
+        assert detail["current_version"] == before["current_version"]
 
 
 def test_hypotheses_must_cite_a_company_result(database):

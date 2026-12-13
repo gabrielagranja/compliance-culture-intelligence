@@ -3,16 +3,18 @@
 The facts of an insight always come from the deterministic engine; the model
 only proposes hypotheses about them. It sees only the insight's evidence and
 related published values of the same company (``cci.grounding``), every claim
-is verified, and the accepted ones are stored through ``ReviewStore.save_proposal``
-as a new draft (origin ``llm``) that a person must review. Without a model, or
-when it fails, the deterministic hypotheses of the engine remain.
+is verified, and the run is recorded with every claim and its reasons. Nothing is
+stored in the insight by the run itself: a person chooses which verified idea to
+add (``ReviewStore.adopt_hypothesis``), as a new version of the same insight with
+origin ``llm``, so repeated runs create no duplicate drafts and lose no review.
+Without a model, or when it fails, the deterministic hypotheses of the engine remain.
 """
 
 from __future__ import annotations
 
 from typing import Any, Mapping
 
-from cci.findings import Catalog, Hypothesis
+from cci.findings import Catalog
 from cci.grounding import GroundingContext, generate
 from cci.llm import LLMError
 from cci.pulse import Questionnaire
@@ -68,7 +70,7 @@ def propose(
     generator=None,
     judge=None,
 ) -> dict[str, Any]:
-    """Ask the model for hypotheses on one stored insight and save the verified ones as a new draft."""
+    """Ask the model for hypotheses on one stored insight and record the run; the insight is not changed."""
     detail = store.detail(company_id, insight_id)
     content = detail["content"]
     if generator is None:
@@ -87,23 +89,10 @@ def propose(
             claim.reasons.append("una hipótesis sobre la empresa debe citar al menos un resultado de la empresa")
     if not result.claims and not result.reason:
         result.reason = "El modelo no propuso hipótesis; se mantienen las del motor." 
-    accepted = [c for c in result.claims if c.accepted][:MAX_HYPOTHESES]
-    created = None
-    if accepted:
-        cited = [e for c in accepted for e in c.evidence if not catalog.evidence[e].independent
-                 and catalog.evidence[e].kind in ("indicador_pulse", "cambio_pulse")]
-        proposal = {
-            **{k: v for k, v in content.items() if k != "recommendations"},
-            "id": f"{content['id']}#llm:v{detail['current_version']}:{generator.name}",
-            "origin": "llm",
-            "hypotheses": [Hypothesis(text=c.text, origin="llm").model_dump() for c in accepted],
-            "evidence": list(dict.fromkeys(list(content["evidence"]) + cited)),
-            "recommendations": [],
-        }
-        created = store.save_proposal(user, proposal, change_kind="propuesta_llm")
     return store.record_llm_run(
-        user, company_id, detail, mode="llm", reason=result.reason, created_insight_id=created,
-        claims=[{"text": c.text, "kind": c.kind, "evidence": c.evidence, "accepted": c.accepted, "reasons": list(dict.fromkeys(c.reasons)),
-                 "judge": c.judge} for c in result.claims],
+        user, company_id, detail, mode="llm", reason=result.reason,
+        claims=[{"text": c.text, "kind": c.kind, "evidence": c.evidence,
+                 "evidence_detail": [catalog.evidence[e].model_dump(mode="json") for e in c.evidence if e in catalog.evidence],
+                 "accepted": c.accepted, "reasons": list(dict.fromkeys(c.reasons)), "judge": c.judge} for c in result.claims],
         metrics=result.metrics, abstained=result.abstained,
     )

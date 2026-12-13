@@ -21,7 +21,7 @@ not production authentication and every response says so.
 import json
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Annotated, Any, Literal
+from typing import Annotated, Any, Literal, Mapping
 
 from fastapi import Body, Depends, FastAPI, Header, HTTPException, Request
 from fastapi.responses import JSONResponse, Response
@@ -30,7 +30,7 @@ from sqlalchemy import Engine, select
 
 from cci import pilot
 from cci.analytics import campaign_evolution
-from cci.findings import Resources, build_catalog, findings_report
+from cci.findings import FINDING_RULES, Resources, build_catalog, findings_report
 from cci.review import ReviewError, Reviewer, ReviewStore
 from cci import hypotheses
 from cci.actions import ActionStore
@@ -137,6 +137,11 @@ class StatusChange(BaseModel):
     status: Literal["propuesto", "en_revision", "requiere_investigacion", "descarte_propuesto", "descartado"]
     base_version: int
     note: str = ""
+
+
+class AdoptIdea(BaseModel):
+    claim: int
+    base_version: int
 
 
 class Approval(BaseModel):
@@ -449,9 +454,63 @@ def create_app(database: Path, rules: PrivacyRules = PRIVACY_RULES, generator: A
         campaign_for(company_id, campaign_id, user)
         return {"id": store.group(user.id, company_id, campaign_id, body.title, body.insight_ids)}
 
+    def survey_wording(company_id: str, campaign_id: str, indicator: Mapping[str, Any] | None) -> dict[str, Any] | None:
+        """What the staff read for the insight's question or block, in its campaign's questionnaire version.
+
+        The twelve official questions are never personalised (only the welcome, introduction, open question,
+        closing text and the company's own questions are, and those never feed findings), so the campaign's
+        questionnaire version decides the wording. Only the version loaded here is known: for any other the
+        text is left out rather than guessed."""
+        if not indicator or indicator.get("type") not in ("pregunta", "bloque"):
+            return None
+        with engine.connect() as conn:
+            row = conn.execute(select(pilot.campaigns.c.questionnaire_version).where(
+                pilot.campaigns.c.company_id == company_id, pilot.campaigns.c.id == campaign_id)).first()
+        version = row.questionnaire_version if row else None
+        if indicator["type"] == "pregunta":
+            asked = [q for q in questionnaire.questions if q.id == indicator["id"]]
+        else:
+            asked = list(questionnaire.questions_of(str(indicator["id"])))
+        dimension = asked[0].dimension if asked else (indicator["id"] if indicator["type"] == "bloque" else None)
+        certain = bool(version) and version == questionnaire.version and bool(asked)
+        return {
+            "questionnaire_version": version,
+            "available_version": questionnaire.version,
+            "certain": certain,
+            "dimension": {"id": dimension, "label": questionnaire.dimensions.get(dimension, "")} if dimension else None,
+            "questions": [{"id": q.id, "text": q.text, "options": list(q.options)} for q in asked] if certain else [],
+        }
+
     @app.get(insight_path)
     def get_insight(company_id: str, insight_id: int, user: Consultant) -> dict[str, Any]:
-        return {**store.detail(company_id, insight_id), "actions": plans.list(company_id, insight_id)["actions"]}
+        detail = store.detail(company_id, insight_id)
+        return {**detail, "actions": plans.list(company_id, insight_id)["actions"],
+                "survey": survey_wording(company_id, detail["campaign_id"], detail["content"].get("indicator")),
+                **backing(company_id, detail)}
+
+    def backing(company_id: str, detail: Mapping[str, Any]) -> dict[str, Any]:
+        """What stands behind an insight, for the reviewer: each cited value as the verification catalog holds it
+        (published values only, so nothing below the privacy minimum), the engine's thresholds with their
+        ratification status, and where the campaign's answers come from."""
+        catalog = catalog_for(company_id, detail["campaign_id"])
+        cited = [e for e in detail["content"].get("evidence", []) if e in catalog]
+        with engine.connect() as conn:
+            origins = sorted(conn.execute(select(pilot.responses.c.origin).distinct().where(
+                pilot.responses.c.company_id == company_id,
+                pilot.responses.c.campaign_id == detail["campaign_id"])).scalars())
+        # External context: where each item comes from and whether the map linking it is still pending validation.
+        map_status = str(resources.client_questions.get("status") or "")
+        context_detail = [{
+            "sources": [catalog.evidence[e].source for e in item.get("evidence", []) if e in catalog and catalog.evidence[e].source],
+            "map_version": resources.client_questions.get("version") if item.get("kind") in ("publico", "modelo") else None,
+            "map_status": map_status if item.get("kind") in ("publico", "modelo") else None,
+        } for item in detail["content"].get("context", [])]
+        return {
+            "evidence_detail": [catalog.evidence[e].model_dump(mode="json") for e in cited],
+            "context_detail": context_detail,
+            "rules": FINDING_RULES.to_dict(),
+            "data_origins": origins,
+        }
 
     @app.post(f"{insight_path}/versions", status_code=201)
     def edit_insight(company_id: str, insight_id: int, body: InsightEdit, user: Consultant) -> dict[str, Any]:
@@ -487,10 +546,16 @@ def create_app(database: Path, rules: PrivacyRules = PRIVACY_RULES, generator: A
 
     @app.post(f"{insight_path}/llm-hypotheses")
     def llm_hypotheses(company_id: str, insight_id: int, user: Consultant) -> dict[str, Any]:
-        """Model hypotheses for one insight, verified and stored as a new draft for review."""
+        """Model ideas for one insight, verified and recorded; the insight changes only when a person adds one."""
         detail = store.detail(company_id, insight_id)
         catalog = catalog_for(company_id, detail["campaign_id"])
         return hypotheses.propose(store, user.id, company_id, insight_id, catalog, questionnaire, generator, judge)
+
+    @app.post(f"{insight_path}/llm-hypotheses/{{run_id}}/adopt", status_code=201)
+    def adopt_llm_hypothesis(company_id: str, insight_id: int, run_id: int, body: AdoptIdea, user: Consultant) -> dict[str, Any]:
+        """Add one verified idea of a recorded run to the insight's ideas to contrast (a new version)."""
+        store.adopt_hypothesis(user.id, company_id, insight_id, body.base_version, run_id, body.claim)
+        return store.detail(company_id, insight_id)
 
     @app.post(f"{insight_path}/actions", status_code=201)
     def create_action(company_id: str, insight_id: int, body: ActionIn, user: Consultant) -> dict[str, Any]:

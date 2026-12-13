@@ -19,11 +19,19 @@ El sistema SHALL usar los indicadores públicos y los factores del modelo solo c
 - **THEN** lo presenta como asociación en datos públicos, con su fuente, sin estimar riesgo para la empresa
 
 ### Requirement: Hipótesis propuestas por un modelo de lenguaje
-El sistema SHALL permitir, de forma opcional, que un modelo de lenguaje proponga hipótesis sobre un hallazgo usando solo evidencias agregadas autorizadas de la empresa seleccionada y referencias públicas pertinentes. Cada afirmación SHALL citar evidencias existentes y SHALL verificarse antes de guardarse; las aceptadas SHALL guardarse solo como borrador pendiente de revisión humana. Sin modelo disponible SHALL mantenerse el motor determinista.
+El sistema SHALL permitir, de forma opcional, que un modelo de lenguaje proponga hipótesis sobre un hallazgo usando solo evidencias agregadas autorizadas de la empresa seleccionada y referencias públicas pertinentes. Cada afirmación SHALL citar evidencias existentes y verificarse antes de registrarse; solo una persona SHALL incorporar una idea aceptada al hallazgo. Sin modelo SHALL mantenerse el motor determinista.
 
 #### Scenario: Referencia válida que no respalda la afirmación
 - **WHEN** el modelo cita una evidencia existente pero la afirmación habla de otro indicador, contradice la dirección o el nivel del valor, inventa cifras, atribuye causas, hace predicciones o compara la empresa con estudios públicos
-- **THEN** la afirmación se rechaza, el motivo queda registrado y no se guarda en ningún borrador
+- **THEN** la afirmación se rechaza, el motivo queda registrado y no puede añadirse a ningún hallazgo
+
+#### Scenario: Idea añadida por una persona
+- **WHEN** la consultora añade una idea aceptada de una ejecución
+- **THEN** el hallazgo gana una versión nueva sin aprobar con esa idea entre las ideas por contrastar, con origen `llm` y el texto tomado del registro del servidor; si estaba aprobado vuelve a revisión, lo publicado no cambia y añadir la misma idea otra vez se rechaza
+
+#### Scenario: Ejecuciones repetidas
+- **WHEN** se generan ideas varias veces sobre el mismo hallazgo
+- **THEN** cada ejecución queda registrada y no se crea ningún hallazgo ni borrador nuevo
 
 #### Scenario: Modelo no disponible
 - **WHEN** no hay modelo configurado o el proveedor falla

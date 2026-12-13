@@ -7,6 +7,7 @@ from fastapi.testclient import TestClient
 
 from cci import pilot
 from cci.api import API_PREFIX, DEMO_HEADER, create_app
+from cci.pulse import load_questionnaire as pilot_questionnaire
 from cci.review import ReviewError
 
 APPROVER = "alejandro"
@@ -74,6 +75,47 @@ def test_repeated_imports_log_each_rejected_proposal_once(client):
     store.import_findings("consultora", report)
     store.import_findings("consultora", report)
     assert count() == 1
+
+
+def test_detail_gives_the_wording_the_staff_read_only_when_it_is_certain(client, imported):
+    from sqlalchemy import update
+    store = client.app.state.review
+    listed = call(client, "GET", f"{CAMPAIGN}/insights", COLLABORATOR).json()
+    question = next(i for i in listed if i["indicator"]["type"] == "pregunta")
+    detail = call(client, "GET", _path(question["id"]), COLLABORATOR).json()
+    survey = detail["survey"]
+    asked = next(q for q in pilot_questionnaire().questions if q.id == question["indicator"]["id"])
+    assert survey["certain"] and survey["questions"] == [{"id": asked.id, "text": asked.text, "options": list(asked.options)}]
+    assert survey["dimension"]["id"] == asked.dimension
+    # A campaign answered with another questionnaire version: no text is offered rather than a guessed one.
+    with store.engine.begin() as conn:
+        conn.execute(update(pilot.campaigns).where(pilot.campaigns.c.company_id == "empresa-1",
+                                                   pilot.campaigns.c.id == "2026-11").values(questionnaire_version="pulse-v1"))
+    try:
+        other = call(client, "GET", _path(question["id"]), COLLABORATOR).json()["survey"]
+        assert other == {**other, "certain": False, "questions": [], "questionnaire_version": "pulse-v1"}
+    finally:
+        with store.engine.begin() as conn:
+            conn.execute(update(pilot.campaigns).where(pilot.campaigns.c.company_id == "empresa-1",
+                                                       pilot.campaigns.c.id == "2026-11").values(questionnaire_version=survey["questionnaire_version"]))
+
+
+def test_detail_resolves_cited_values_thresholds_and_data_origin(client, imported):
+    detail = call(client, "GET", _path(imported["created"][0]), COLLABORATOR).json()
+    cited = detail["content"]["evidence"]
+    assert [e["id"] for e in detail["evidence_detail"]] == cited  # only what the insight cites, as published
+    first = detail["evidence_detail"][0]
+    assert first["company_id"] == "empresa-1" and first["denominator"] >= 5
+    assert detail["rules"]["status"] == "pendiente_de_decision" and detail["rules"]["opportunity_max_percent"] == 50.0
+    assert detail["data_origins"] == ["pulse_simulated"]
+    # One entry per context item, in order: its catalog sources and, for public or model context, the map it rests on.
+    assert len(detail["context_detail"]) == len(detail["content"].get("context", []))
+    for item, extra in zip(detail["content"].get("context", []), detail["context_detail"]):
+        assert set(extra) == {"sources", "map_version", "map_status"}
+        if item["kind"] in ("publico", "modelo"):
+            assert extra["map_version"] and "pendiente de validar" in extra["map_status"].lower()
+        else:
+            assert extra["map_version"] is None and extra["map_status"] is None
 
 
 def test_manual_insight_uses_the_same_evidence_check(client):

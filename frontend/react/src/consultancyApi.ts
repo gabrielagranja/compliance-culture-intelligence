@@ -243,6 +243,7 @@ export type ActionPlan = {
 export type InsightDetail = InsightSummary & {
   content: {
     title: string;
+    type?: string;
     observation: string;
     evidence: string[];
     indicator?: InsightIndicator | null;
@@ -254,10 +255,40 @@ export type InsightDetail = InsightSummary & {
     /** The engine's figures as stored with the proposal (strength, interval, adjusted probability…). */
     statistics?: Record<string, unknown>;
   };
-  original?: { title: string };
+  original?: { title: string; observation?: string };
+  /** Each cited value as the verification catalog holds it: published values only. */
+  evidence_detail?: InsightEvidence[];
+  /** The engine's thresholds and whether they are ratified. */
+  rules?: { strength_min_percent: number; opportunity_max_percent: number; relevant_change_points: number; stability_margin_points: number; alpha: number; status: string };
+  /** Origin of the campaign's answers (e.g. «pulse_simulated»). */
+  data_origins?: string[];
+  /** Per context item, in order: its catalog sources and, for public-source and model context, the client-questions map it rests on. */
+  context_detail?: { sources: string[]; map_version: string | null; map_status: string | null }[];
   versions: { version: number; change_kind: string; author: string; created_at: string; note: string }[];
   comments: { id: number; author: string; created_at: string; text: string }[];
   actions: ActionPlan[];
+  /** What the staff read, in the campaign's questionnaire version; no text when it cannot be known for certain. */
+  survey?: InsightSurvey | null;
+};
+export type InsightEvidence = {
+  id: string;
+  kind: "indicador_pulse" | "cambio_pulse" | "indicador_publico" | "factor_modelo";
+  campaign_ids: string[];
+  population?: InsightPopulation | null;
+  indicator?: InsightIndicator | null;
+  measure: string;
+  value?: number | null;
+  denominator?: number | null;
+  denominator_unit?: string | null;
+  interval95?: [number, number] | null;
+  source?: string | null;
+};
+export type InsightSurvey = {
+  questionnaire_version: string | null;
+  available_version: string;
+  certain: boolean;
+  dimension: { id: string; label: string } | null;
+  questions: { id: string; text: string; options: string[] }[];
 };
 export type InsightEdit = {
   base_version: number;
@@ -265,13 +296,16 @@ export type InsightEdit = {
   title?: string;
   observation?: string;
   limitations?: string[];
+  hypotheses?: string[];
   recommendations?: string[];
 };
 export type LlmRun = {
+  run_id: number;
   mode: "llm" | "determinista";
   reason: string;
   created_insight_id: number | null;
-  claims?: { text: string; accepted: boolean; reasons: string[] }[];
+  abstained?: boolean;
+  claims?: { text: string; accepted: boolean; reasons: string[]; evidence?: string[]; evidence_detail?: InsightEvidence[] }[];
 };
 
 const company = (id: string) => `/companies/${encodeURIComponent(id)}`;
@@ -295,6 +329,9 @@ export const review = {
   publish: (user: string, c: string, id: number) => apiPost(`${company(c)}/insights/${id}/publish`, user),
   withdraw: (user: string, c: string, id: number) => apiPost(`${company(c)}/insights/${id}/withdraw`, user),
   llm: (user: string, c: string, id: number) => apiPost<LlmRun>(`${company(c)}/insights/${id}/llm-hypotheses`, user),
+  /** Adds one verified idea of a recorded run to the insight (a new version); the server takes the text from the run. */
+  adoptIdea: (user: string, c: string, id: number, run: number, claim: number, base_version: number) =>
+    apiPost<InsightDetail>(`${company(c)}/insights/${id}/llm-hypotheses/${run}/adopt`, user, { claim, base_version }),
   createAction: (
     user: string,
     c: string,

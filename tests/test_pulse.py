@@ -1,6 +1,7 @@
 """Pulse indicators: questionnaire, responses, indicators, protection and output."""
 
 import copy
+import hashlib
 import json
 from pathlib import Path
 
@@ -233,3 +234,20 @@ def test_cli_pulse(tmp_path, capsys):
     output = capsys.readouterr().out
     assert "Dirección: protected (grupo_pequeno)" in output
     assert "Servicios: protected (supresion_complementaria)" in output
+
+
+# Campaigns record only the questionnaire version, and the review panel shows the official questions of that
+# version as what the staff read. That holds only while a version's wording never changes: new wording must come
+# as a new version (design of add-pulse-indicators). This fingerprint makes the rule enforced, not just agreed.
+PULSE_V2_WORDING = "f0b48901165d1b46a307317b4e83e31972fa39d784a3af5c5d5a701c1fbd317f"
+
+
+def test_the_wording_of_a_questionnaire_version_never_changes():
+    data = json.loads(QUESTIONNAIRE.read_text(encoding="utf-8"))
+    wording = [[q["id"], q["dimension"], q["text"], q.get("options") or data["scales"][q["scale"]]] for q in data["questions"]]
+    fingerprint = hashlib.sha256(json.dumps(wording, ensure_ascii=False).encode("utf-8")).hexdigest()
+    assert data["version"] == "pulse-v2"
+    assert fingerprint == PULSE_V2_WORDING, (
+        "The official questions of pulse-v2 changed. Campaigns already record pulse-v2 with the previous wording: "
+        "publish the new wording as a new questionnaire version instead of editing this one."
+    )

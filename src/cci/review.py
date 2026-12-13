@@ -325,6 +325,45 @@ class ReviewStore:
                         status=status, note=note)
         return version
 
+    def adopt_hypothesis(self, user: str, company_id: str, insight_id: int, base_version: int, run_id: int, claim: int) -> int:
+        """Add one verified model idea to the insight's ideas to contrast, as a new version.
+
+        The text and its evidence come from the stored run, never from the client, so only what passed the
+        verification can carry the ``llm`` origin. The same idea is never added twice; nothing is approved
+        or published, and an approved insight goes back to review like any other edit."""
+        with self.engine.begin() as conn:
+            row = self._row(conn, company_id, insight_id)
+            self._check_base(row, base_version)
+            if row.status == DISCARDED:
+                raise ReviewError(409, "Un hallazgo descartado no se edita; reábrelo antes.")
+            run = conn.execute(select(llm_runs).where(
+                llm_runs.c.id == run_id, llm_runs.c.company_id == company_id, llm_runs.c.insight_id == insight_id)).first()
+            claims = json.loads(run.detail).get("claims", []) if run else []
+            if not 0 <= claim < len(claims):
+                raise ReviewError(404, "No existe esa idea para esta observación.")
+            idea = claims[claim]
+            if not idea.get("accepted"):
+                raise ReviewError(422, "Esa idea no superó la verificación y no puede añadirse.")
+            current = self._content(conn, insight_id, row.current_version)
+            if any(h["text"] == idea["text"] for h in current["hypotheses"]):
+                raise ReviewError(409, "Esta idea ya está entre las ideas por contrastar.")
+            catalog = self.catalog_for(company_id, row.campaign_id)
+            cited = [e for e in idea.get("evidence", []) if e in catalog.evidence and not catalog.evidence[e].independent
+                     and catalog.evidence[e].kind in ("indicador_pulse", "cambio_pulse") and e not in current["evidence"]]
+            content = {**current, "hypotheses": list(current["hypotheses"]) + [Hypothesis(text=idea["text"], origin="llm").model_dump()],
+                       "evidence": list(current["evidence"]) + cited}
+            self._verify(content, catalog)
+            version = row.current_version + 1
+            conn.execute(insert(insight_versions).values(
+                insight_id=insight_id, version=version, content=_dump(content), change_kind="hipotesis_llm",
+                note="", author=user, created_at=self.clock(),
+            ))
+            status = IN_REVIEW if row.status in (APPROVED, PROPOSED) else row.status
+            conn.execute(update(insights).where(insights.c.id == insight_id).values(
+                current_version=version, status=status, approved_version=None))
+            self._audit(conn, user, company_id, "adoptar_hipotesis_llm", insight_id, version, run=run_id, claim=claim, status=status)
+        return version
+
     def set_status(self, user: Reviewer, company_id: str, insight_id: int, status: str, base_version: int, note: str = "") -> None:
         if status == APPROVED:
             raise ReviewError(422, "La aprobación es una acción propia: usa aprobar.")
