@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { Link, Redirect, Route, Switch, useLocation, useParams } from "wouter";
 import { Pulse } from "./App";
-import { questionnaire, SENT_TEXT } from "./pulseData";
+import { type BaseChanges, campaignQuestions, leftOut, PART_SIZE, questionnaire, SENT_TEXT } from "./pulseData";
 import Portal from "./Portal";
 import Review from "./Review";
 import CopilotPanel from "./CopilotPanel";
@@ -687,12 +687,17 @@ const phaseStart: Record<Phase, 0 | 1 | 5> = { bienvenida: 0, encuesta: 1, cierr
 
 // The staff's journey with this configuration: the screens, in order, and what each one asks. The parts follow
 // the Pulse: four base questions each; the company's own questions go in the last step with the open one.
-function Journey({ own }: { own: number }) {
-  const base = questionnaire.questions.length;
-  const parts = Math.ceil(base / 4);
+function Journey({ own, changes }: { own: number; changes?: BaseChanges }) {
+  const asked = campaignQuestions(changes);
+  const base = asked.length;
+  const parts = Math.ceil(questionnaire.questions.length / PART_SIZE);
+  const range = (part: number) => {
+    const numbers = asked.flatMap((q, i) => (q.part === part ? [i + 1] : []));
+    return numbers.length === 1 ? `Pregunta ${numbers[0]}` : `Preguntas ${numbers[0]} a ${numbers.at(-1)}`;
+  };
   const items: [string, string][] = [
     ["Bienvenida", "Elige su área y empieza"],
-    ...Array.from({ length: parts }, (_, i): [string, string] => [`Parte ${i + 1} de ${parts}`, `Preguntas ${i * 4 + 1} a ${Math.min(base, (i + 1) * 4)}`]),
+    ...Array.from({ length: parts }, (_, i): [string, string] => [`Parte ${i + 1} de ${parts}`, range(i + 1)]),
     ["Último paso", own ? `${own === 1 ? "1 pregunta propia" : `${own} preguntas propias`} y la pregunta abierta (opcional)` : "La pregunta abierta (opcional)"],
     ["Agradecimiento", "Tu mensaje y la confirmación de anonimato"],
   ];
@@ -708,16 +713,66 @@ function Journey({ own }: { own: number }) {
   </section>;
 }
 
-// The twelve base questions grouped by their eight dimensions, to read only: editing them is a separate requirement.
-function BaseQuestions({ version }: { version: string }) {
+// What a campaign's changes to the official questions leave out of its figures, said before it opens (REQ-27 2.3).
+function LeftOutNotice({ changes }: { changes?: BaseChanges }) {
+  const { questions, dimensions } = leftOut(changes);
+  if (!questions.length) return null;
+  return <div className="campaign-left-out" role="note">
+    <p><strong>Fuera de los indicadores y de la comparación entre campañas.</strong> Una pregunta cambiada o quitada mide otra
+      cosa: ni ella ni su dimensión cuentan en los indicadores, la evolución, los hallazgos, el informe ni el portal de esta
+      encuesta, y su dimensión tampoco se compara con otras campañas.</p>
+    <ul>
+      <li>Preguntas: {questions.map((q) => `${q.id} (${q.reason})`).join(", ")}.</li>
+      <li>Dimensiones que no se calculan: {dimensions.map((d) => d.label).join(", ")}.</li>
+    </ul>
+  </div>;
+}
+
+// The base questions grouped by their eight dimensions, as this campaign asks them; to read only.
+function BaseQuestions({ version, changes = {} }: { version: string; changes?: BaseChanges }) {
   if (version !== questionnaire.version) return <p className="ws-note">Esta campaña usa el Pulse {version}; su lista de preguntas no está disponible aquí.</p>;
   return <details className="campaign-base">
-    <summary>Ver las {questionnaire.questions.length} preguntas por dimensión</summary>
+    <summary>Ver las {campaignQuestions(changes).length} preguntas por dimensión</summary>
     <ol className="campaign-base-list">{questionnaire.dimensions.map((d) => <li key={d.id}>
       <strong>{d.label}</strong>
-      <ul>{questionnaire.questions.filter((q) => q.dimension === d.id).map((q) => <li key={q.id}><span className="campaign-base-id">{q.id}</span> {q.text}</li>)}</ul>
+      <ul>{questionnaire.questions.filter((q) => q.dimension === d.id).map((q) => <li key={q.id}>
+        <span className="campaign-base-id">{q.id}</span>{" "}
+        {changes[q.id] === null ? <><del>{q.text}</del> <span className="ws-note">(quitada)</span></>
+          : typeof changes[q.id] === "string" ? <>{changes[q.id]} <span className="ws-note">(modificada)</span></>
+          : q.text}
+      </li>)}</ul>
     </li>)}</ol>
   </details>;
+}
+
+// The base questions of a draft: each one can be rewritten or removed; each part keeps at least one.
+function BaseEditor({ texts, setText, removed, toggle }: {
+  texts: Record<string, string>; setText: (id: string, text: string) => void;
+  removed: Set<string>; toggle: (id: string) => void;
+}) {
+  const remaining = (part: number) => questionnaire.questions.filter((q, i) => Math.floor(i / PART_SIZE) + 1 === part && !removed.has(q.id)).length;
+  return <ol className="campaign-base-edit">{questionnaire.questions.map((q, i) => {
+    const part = Math.floor(i / PART_SIZE) + 1;
+    const gone = removed.has(q.id);
+    const changed = !gone && texts[q.id].trim() !== q.text.trim() && texts[q.id].trim() !== "";
+    const last = !gone && remaining(part) === 1;
+    return <li key={q.id} className={gone ? "is-removed" : changed ? "is-changed" : undefined}>
+      <label htmlFor={`base-${q.id}`}>
+        <span className="campaign-base-id">{q.id}</span> · {questionnaire.dimensions.find((d) => d.id === q.dimension)?.label}
+        {gone ? " · quitada" : changed ? " · modificada" : ""}
+      </label>
+      <textarea id={`base-${q.id}`} rows={2} maxLength={300} value={texts[q.id]} disabled={gone}
+        onChange={(e) => setText(q.id, e.target.value)} aria-describedby={`base-${q.id}-help`} />
+      <p id={`base-${q.id}-help`} className="ws-note">
+        {gone ? "No se preguntará en esta encuesta." : changed ? "Texto modificado: queda fuera de los indicadores." : "Texto oficial."}{" "}
+        {changed && <button type="button" className="ws-link-button" onClick={() => setText(q.id, q.text)}>Restablecer el texto oficial</button>}{" "}
+        {gone
+          ? <button type="button" className="ws-link-button" onClick={() => toggle(q.id)}>Volver a incluir {q.id}</button>
+          : last ? <span>Es la última pregunta de la parte {part}: no se puede quitar.</span>
+          : <button type="button" className="ws-link-button" onClick={() => toggle(q.id)}>Quitar {q.id}</button>}
+      </p>
+    </li>;
+  })}</ol>;
 }
 
 // One block of the survey's configuration: numbered title, what it covers and, while editing, whether it has
@@ -733,6 +788,13 @@ function CampaignBlock({ id, n, title, note, pending, children }: { id: string; 
 // A rewritten text equal to the official one is stored as "official" (null), so a later change of the
 // official wording still reaches campaigns that never changed it.
 const rewritten = (value: string, official: string) => (value.trim() === official.trim() || !value.trim() ? null : value.trim());
+
+function baseSummary(changes: BaseChanges = {}): string {
+  const values = Object.values(changes);
+  const modified = values.filter((v) => v !== null).length, removed = values.length - modified;
+  if (!values.length) return "Texto oficial íntegro";
+  return [modified && `${modified} ${modified === 1 ? "modificada" : "modificadas"}`, removed && `${removed} ${removed === 1 ? "quitada" : "quitadas"}`].filter(Boolean).join(" y ");
+}
 
 function CampaignDetail({ user, company, companyName, settings, reload, message, setMessage, step, setStep, phase, setPhase }: {
   user: string; company: string; companyName: string; settings: CampaignSettings; reload: () => void;
@@ -754,6 +816,24 @@ function CampaignDetail({ user, company, companyName, settings, reload, message,
   const ownChanged = JSON.stringify(cleanOwn) !== JSON.stringify(savedOwn);
   const setOwnAt = (index: number, change: Partial<Omit<CustomQuestion, "id">>) =>
     setOwn((list) => list.map((q, i) => (i === index ? { ...q, ...change } : q)));
+  // The official questions: their wording in this campaign and the ones removed (REQ-27).
+  const savedBase = settings.base_changes ?? {};
+  const [baseTexts, setBaseTexts] = useState<Record<string, string>>(() => Object.fromEntries(
+    questionnaire.questions.map((q) => [q.id, typeof savedBase[q.id] === "string" ? savedBase[q.id] as string : q.text])));
+  const [removed, setRemoved] = useState<Set<string>>(() => new Set(Object.keys(savedBase).filter((id) => savedBase[id] === null)));
+  const baseChanges: BaseChanges = Object.fromEntries(questionnaire.questions.flatMap((q): [string, string | null][] => {
+    if (removed.has(q.id)) return [[q.id, null]];
+    const text = rewritten(baseTexts[q.id], q.text);
+    return text ? [[q.id, text]] : [];
+  }));
+  const canonical = (changes: BaseChanges) => JSON.stringify(questionnaire.questions.filter((q) => q.id in changes).map((q) => [q.id, changes[q.id]]));
+  const baseChanged = canonical(baseChanges) !== canonical(savedBase);
+  const toggleRemoved = (id: string) => setRemoved((set) => {
+    const next = new Set(set);
+    if (next.has(id)) next.delete(id);
+    else next.add(id);
+    return next;
+  });
   const [confirming, setConfirming] = useState<Confirming>(null);
   const [busy, setBusy] = useState(false);
   const draft = settings.status === "borrador";
@@ -770,11 +850,12 @@ function CampaignDetail({ user, company, companyName, settings, reload, message,
     proposito: changedTexts.includes("introduction"),
     abierta: changedTexts.includes("open_question"),
     propias: ownChanged,
+    base: baseChanged,
     agradecimiento: changedTexts.includes("thanks"),
   };
   const pending: Record<Phase, boolean> = {
     bienvenida: block.datos || block.bienvenida || block.proposito,
-    encuesta: block.abierta || block.propias,
+    encuesta: block.base || block.abierta || block.propias,
     cierre: block.agradecimiento,
   };
   const dirty = draft && (pending.bienvenida || pending.encuesta || pending.cierre);
@@ -801,14 +882,15 @@ function CampaignDetail({ user, company, companyName, settings, reload, message,
     if (closesOn !== (settings.closes_on ?? "")) body.closes_on = closesOn;
     for (const key of changedTexts) body[key] = texts[key] ?? "";
     if (ownChanged) body.custom_questions = cleanOwn;
+    if (baseChanged) body.base_changes = baseChanges;
     void run(() => api.personaliseCampaign(user, company, settings.id, body), () => { reload(); if (next) setStep(next); }, "Cambios guardados.");
   };
   // While a draft, the preview follows what is being typed; afterwards, what the staff really sees.
   const shown = draft
     ? { label, welcome, closes_on: closesOn || null, ...texts,
-        custom_questions: cleanOwn.filter((q) => q.text).map((q, i) => ({ id: `E${i + 1}`, ...q })) }
+        custom_questions: cleanOwn.filter((q) => q.text).map((q, i) => ({ id: `E${i + 1}`, ...q })), base_changes: baseChanges }
     : { label: settings.label, welcome: settings.welcome, closes_on: settings.closes_on, introduction: settings.introduction, open_question: settings.open_question, thanks: settings.thanks,
-        custom_questions: settings.custom_questions ?? [] };
+        custom_questions: settings.custom_questions ?? [], base_changes: savedBase };
   const steps = draft ? editorSteps : readSteps(settings.status);
   const previewStart = draft && step === "personaliza" ? phaseStart[phase] : 0;
   const active = steps.findIndex((s) => s.id === step);
@@ -821,14 +903,15 @@ function CampaignDetail({ user, company, companyName, settings, reload, message,
     <div><dt>Fecha prevista de cierre</dt><dd>{shown.closes_on ? longDate(shown.closes_on) : "Sin fecha"}</dd></div>
     <div><dt>Mensaje de bienvenida</dt><dd>{shown.welcome || "Sin mensaje"}</dd></div>
     <div><dt>Propósito</dt><dd>{shown.introduction ? "Personalizado" : "Texto oficial"}</dd></div>
+    <div><dt>Preguntas base</dt><dd>{baseSummary(shown.base_changes)}</dd></div>
     <div><dt>Pregunta abierta</dt><dd>{shown.open_question ?? officialOpen}</dd></div>
     <div><dt>Preguntas propias</dt><dd>{ownList(shown.custom_questions)}</dd></div>
     <div><dt>Agradecimiento</dt><dd>{shown.thanks || "Sin mensaje"}</dd></div>
   </dl>;
   const privacy = settings.privacy_notice && <p className="campaign-fixed-text"><strong>Tu respuesta es anónima.</strong> {settings.privacy_notice}</p>;
   const fixed = <p className="ws-note">
-    No se editan las 12 preguntas del Pulse {settings.questionnaire_version} ni su escala, para que las campañas sean comparables,
-    ni los avisos de anonimato y del canal ético, que protegen a la plantilla.
+    No se editan la escala de respuesta del Pulse {settings.questionnaire_version} ni los avisos de anonimato y del canal ético,
+    que protegen a la plantilla.
   </p>;
   return <>
     <section className="workspace-card" aria-labelledby="campaign-title">
@@ -896,14 +979,20 @@ function CampaignDetail({ user, company, companyName, settings, reload, message,
               </CampaignBlock>
             </>}
             {phase === "encuesta" && <>
-              <Journey own={cleanOwn.filter((q) => q.text).length} />
+              <Journey own={cleanOwn.filter((q) => q.text).length} changes={baseChanges} />
               <CampaignBlock id="area" n={1} title="Área">
                 <p>Al empezar, cada persona elige su área entre las de {companyName}. Junto a sus respuestas solo se guarda el área, para comparar resultados entre áreas.</p>
                 <p className="ws-note">Las áreas son las de la empresa y no se editan aquí. En la vista previa aparecen áreas de ejemplo.</p>
               </CampaignBlock>
-              <CampaignBlock id="base" n={2} title={`Preguntas base · Pulse ${settings.questionnaire_version}`}
-                note={<><strong>La edición de las preguntas base todavía no está disponible.</strong> Son {questionnaire.questions.length} preguntas sobre {questionnaire.dimensions.length} dimensiones, las mismas en todas las encuestas para que los resultados sean comparables.</>}>
-                <BaseQuestions version={settings.questionnaire_version} />
+              <CampaignBlock id="base" n={2} title={`Preguntas base · Pulse ${settings.questionnaire_version}`} pending={block.base}
+                note={<>Son {questionnaire.questions.length} preguntas sobre {questionnaire.dimensions.length} dimensiones, las mismas en todas las encuestas para que los resultados sean comparables. Puedes cambiar el texto de una pregunta o quitarla, pero entonces esa pregunta y su dimensión <strong>quedan fuera de los indicadores y de la comparación</strong> de esta encuesta.</>}>
+                {settings.questionnaire_version === questionnaire.version
+                  ? <details className="campaign-base" open={baseChanged || Object.keys(savedBase).length > 0}>
+                    <summary>Revisar o cambiar las {questionnaire.questions.length} preguntas base</summary>
+                    <BaseEditor texts={baseTexts} setText={(id, text) => setBaseTexts((all) => ({ ...all, [id]: text }))} removed={removed} toggle={toggleRemoved} />
+                  </details>
+                  : <BaseQuestions version={settings.questionnaire_version} />}
+                <LeftOutNotice changes={baseChanges} />
               </CampaignBlock>
               <CampaignBlock id="abierta" n={3} title="Pregunta abierta" pending={block.abierta}
                 note="Opcional para la plantilla. Se muestra en el último paso y no cuenta en los indicadores, la evolución ni los hallazgos.">
@@ -987,8 +1076,9 @@ function CampaignDetail({ user, company, companyName, settings, reload, message,
             {privacy}
           </CampaignBlock>
           <CampaignBlock id="encuesta" n={2} title="Encuesta" note="La pregunta abierta y las preguntas propias no cuentan en los indicadores, la evolución ni los hallazgos.">
-            <Journey own={(settings.custom_questions ?? []).length} />
-            <BaseQuestions version={settings.questionnaire_version} />
+            <Journey own={(settings.custom_questions ?? []).length} changes={savedBase} />
+            <BaseQuestions version={settings.questionnaire_version} changes={savedBase} />
+            <LeftOutNotice changes={savedBase} />
             <dl className="campaign-data">
               <div><dt>Pregunta abierta{settings.open_question ? " · personalizada" : " · texto oficial"}</dt><dd>{settings.open_question ?? officialOpen}</dd></div>
               <div><dt>Preguntas propias</dt><dd>{ownList(settings.custom_questions ?? [])}</dd></div>
@@ -1006,6 +1096,7 @@ function CampaignDetail({ user, company, companyName, settings, reload, message,
           <h3 id="campaign-review-title">Revisa lo que verá la plantilla</h3>
           <p>Recorre la vista previa de la derecha como lo haría una persona de {companyName}: la bienvenida, las 12 preguntas, la pregunta abierta y el mensaje final.</p>
           {summary}
+          <LeftOutNotice changes={shown.base_changes} />
           {fixed}
           {dirty && <p className="ws-alert" role="note">Tienes cambios sin guardar: la plantilla no los verá hasta que los guardes.</p>}
           <div className="campaign-actions">
@@ -1020,6 +1111,7 @@ function CampaignDetail({ user, company, companyName, settings, reload, message,
           {draft && <>
             <p>Al abrirla se crea un enlace y un código QR para que la plantilla de {companyName} responda de forma anónima. Desde ese momento la campaña ya no se puede modificar.</p>
             {dirty && <p className="ws-note">Guarda los cambios antes de abrirla.</p>}
+            <LeftOutNotice changes={savedBase} />
             {confirming === "open" ? <div className="campaign-confirm" role="group" aria-label="Confirmar apertura">
               <p><strong>¿Abrir «{settings.label}» y generar el enlace?</strong> Ya no podrás cambiar ningún texto ni la fecha.</p>
               <button type="button" className="ws-button" disabled={busy} onClick={() => run(() => api.openCampaign(user, company, settings.id), reload, "Campaña abierta: ya puedes compartir el enlace o el QR.")}>Sí, abrir y generar el enlace</button>
@@ -1070,7 +1162,7 @@ function CampaignDetail({ user, company, companyName, settings, reload, message,
         <p className="ws-note">{draft ? "Se actualiza mientras escribes; la plantilla solo verá lo guardado." : settings.status === "abierta" ? "Lo que ve la plantilla." : "Lo que vio la plantilla."} Desde aquí no se envía ninguna respuesta.</p>
         <div role="region" aria-label="Cuestionario en vista previa">
           {/* While personalising a draft, the preview opens on the part being edited. */}
-          <Pulse key={previewStart} preview={{ company: companyName, campaign: shown.label, welcome: shown.welcome, closes_on: shown.closes_on, introduction: shown.introduction, open_question: shown.open_question, thanks: shown.thanks, custom_questions: shown.custom_questions,
+          <Pulse key={previewStart} preview={{ company: companyName, campaign: shown.label, welcome: shown.welcome, closes_on: shown.closes_on, introduction: shown.introduction, open_question: shown.open_question, thanks: shown.thanks, custom_questions: shown.custom_questions, base_changes: shown.base_changes,
             notice: settings.privacy_notice, start: previewStart }} />
         </div>
       </aside>

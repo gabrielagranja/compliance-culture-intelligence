@@ -245,6 +245,19 @@ def measures(group: Mapping[str, Any], questionnaire: Questionnaire) -> dict[tup
     return result
 
 
+def excluded_keys(outputs: Sequence[Mapping[str, Any]]) -> set[tuple[str, str]]:
+    """Questions and blocks left out of the figures of any of these campaigns (REQ-27).
+
+    An official question rewritten or removed in one campaign measures something else there: no change
+    is computed for it, or for its block, across a set of campaigns that includes that one.
+    """
+    keys: set[tuple[str, str]] = set()
+    for output in outputs:
+        for item in output.get("excluded_questions", []):
+            keys |= {("pregunta", item["id"]), ("bloque", item["dimension"])}
+    return keys
+
+
 def _published(group: Mapping[str, Any] | None) -> bool:
     return bool(group) and group.get("status") == "published"
 
@@ -352,6 +365,7 @@ def build_catalog(
                         denominator_unit=unit[kind], interval95=(low * 100, high * 100),
                     )
     for comparable in _comparable_sets(campaigns, outputs):
+        changed = excluded_keys([o for _, o in comparable])
         for start, end in _pairs(len(comparable)):
             (c1, o1), (c2, o2) = comparable[start], comparable[end]
             populations_2 = {p.id: (p, g) for p, g in _populations(o2)}
@@ -360,7 +374,7 @@ def build_catalog(
                 if not (_published(group_1) and _published(group_2)):
                     continue
                 m1, m2 = measures(group_1, questionnaire), measures(group_2, questionnaire)
-                for key in m1.keys() & m2.keys():
+                for key in (m1.keys() & m2.keys()) - changed:
                     a, b = m1[key], m2[key]
                     low, high = newcombe(a.p, a.effective_n, b.p, b.effective_n)
                     cid = change_id(company_id, c1["id"], c2["id"], population.id, key[1])
@@ -606,6 +620,7 @@ def findings_report(
 
     # 2. Changes against earlier comparable campaigns (previous and first).
     if len(history) > 1 and _published(target_output["company"]):
+        changed = excluded_keys([o for _, o in history])
         starts = sorted({len(history) - 2, 0})
         for start in starts:
             first_campaign, first_output = history[start]
@@ -613,7 +628,8 @@ def findings_report(
                 continue
             before = measures(first_output["company"], questionnaire)
             for kind in ("pregunta", "bloque"):
-                keys = sorted(k for k in before.keys() & current.keys() if k[0] == kind and not _repeats_question(*k, questionnaire))
+                keys = sorted(k for k in (before.keys() & current.keys()) - changed
+                              if k[0] == kind and not _repeats_question(*k, questionnaire))
                 p_values = {k: two_proportion_p(before[k].p, before[k].effective_n, current[k].p, current[k].effective_n) for k in keys}
                 adjusted = holm(p_values)
                 for key in keys:

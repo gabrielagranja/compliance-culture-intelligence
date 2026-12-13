@@ -1,5 +1,7 @@
 {
   "questionnaire_version": "pulse-v2",
+  "questionnaire_intact": true,
+  "excluded_questions": [],
   "config": {
     "dont_know": "separate_over_received",
     "dimension_method": "pooled"

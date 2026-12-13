@@ -72,6 +72,33 @@ test("the campaign link answers its campaign anonymously with only the area, the
   expect(requests.some((r) => /\/demo-users|\/pulse\/campaign|\/pulse\/responses/.test(r.url))).toBe(false);
 }, 20000);
 
+test("the link asks the campaign's questionnaire: rewritten wording, without the removed question", async () => {
+  const reworded = "Tengo el tiempo y los medios para cumplir las normas en mi trabajo.";
+  const requests = server({ ...campaign, base_changes: { P06: reworded, P11: null } });
+  const user = userEvent.setup();
+  render(<Pulse link="codigo" />);
+  expect(await screen.findByText(/11 preguntas sobre cómo vivimos/)).toBeTruthy();
+  await user.selectOptions(screen.getByLabelText("Tu área"), "comercial");
+  await user.click(screen.getByRole("button", { name: /Empezar la encuesta/ }));
+  expect(screen.getByText("0 de 12 preguntas respondidas")).toBeTruthy(); // 11 base + the optional open one
+  for (const radio of screen.getAllByRole("radio", { name: "No lo sé" })) await user.click(radio);
+  await user.click(screen.getByRole("button", { name: "Siguiente" }));
+  expect(screen.getByRole("group", { name: reworded })).toBeTruthy();
+  expect(screen.getByText("Pregunta 6 de 11")).toBeTruthy();
+  for (const radio of screen.getAllByRole("radio", { name: "No lo sé" })) await user.click(radio);
+  await user.click(screen.getByRole("button", { name: "Siguiente" }));
+  // The third part keeps P09, P10 and P12.
+  expect(screen.getAllByRole("radio", { name: "No lo sé" })).toHaveLength(3);
+  for (const radio of screen.getAllByRole("radio", { name: "No lo sé" })) await user.click(radio);
+  await user.click(screen.getByRole("button", { name: "Revisar y enviar" }));
+  expect(screen.getByText(/Has respondido las 11 preguntas/)).toBeTruthy();
+  await user.click(screen.getByText("Enviar respuesta anónima"));
+  expect(await screen.findByText(/Tu respuesta se ha enviado de forma anónima/)).toBeTruthy();
+  const body = requests.find((r) => r.method === "POST")!.body!;
+  expect(Object.keys(body)).not.toContain("P11");
+  expect(Object.keys(body).filter((k) => /^P\d\d$/.test(k))).toHaveLength(11);
+}, 20000);
+
 test("the public Pulse is a practice: with a campaign open it asks nothing, sends nothing and says so", async () => {
   const requests = server(); // an open campaign is there to be found: the practice must not look for it
   const user = userEvent.setup();

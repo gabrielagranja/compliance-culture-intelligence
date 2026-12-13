@@ -717,6 +717,18 @@ button.ws-plot-label[aria-pressed="true"] { color: #24420f; font-weight: 800; bo
 .campaign-base-list strong { color: var(--navy); font-size: var(--text-md); }
 .campaign-base-list ul { margin: .2rem 0 0; padding-left: 1rem; font-size: var(--text-md); line-height: 1.45; }
 .campaign-base-id { color: var(--secondary); font-size: var(--text-sm); font-weight: 700; }
+/* Official questions of a draft: rewritten or removed ones are marked in text, not only by colour (REQ-27). */
+.campaign-base-edit { display: grid; gap: .2rem; margin: .7rem 0 0; padding: 0; list-style: none; }
+.campaign-base-edit li { display: grid; gap: .3rem; padding: .7rem 0; border-top: 1px solid var(--border); }
+.campaign-base-edit label { color: var(--navy); font-size: var(--text-sm); font-weight: 700; }
+.campaign-base-edit textarea { width: 100%; font: inherit; }
+.campaign-base-edit .ws-link-button { margin-right: 1rem; }
+.campaign-base-edit li.is-changed { padding-left: .7rem; border-left: 3px solid #c79a2b; }
+.campaign-base-edit li.is-removed { padding-left: .7rem; border-left: 3px solid var(--secondary); }
+.campaign-base-edit li.is-removed textarea { text-decoration: line-through; }
+.campaign-left-out { margin: .8rem 0; padding: .6rem .8rem; border-left: 3px solid #c79a2b; border-radius: 4px; background: var(--warning-bg); color: var(--navy); font-size: var(--text-sm); }
+.campaign-left-out p, .campaign-left-out ul { margin: 0; }
+.campaign-left-out ul { margin-top: .3rem; padding-left: 1.1rem; }
 .campaign-savebar { position: sticky; bottom: 0; z-index: 2; margin: 0 -1.1rem -1.1rem; padding: .8rem 1.1rem; border-top: 1px solid var(--border); background: #fff; }
 .campaign-savebar .campaign-actions { margin-top: .5rem; }
 .campaign-save-state { margin: 0; font-size: var(--text-md); color: var(--navy); }

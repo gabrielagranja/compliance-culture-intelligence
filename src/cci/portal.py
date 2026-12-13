@@ -78,6 +78,11 @@ def results_snapshot(campaign_id: str, rows: Sequence[Any], outputs: Sequence[Ma
     unknown = [d for d in selection["dimensions"] if d not in known]
     if unknown or not selection["dimensions"]:
         raise ReviewError(422, "Selecciona dimensiones existentes del cuestionario.", unknown)
+    # A dimension left out of the campaign's figures (an official question rewritten or removed) has nothing to publish.
+    left_out = sorted({q["dimension"] for q in output.get("excluded_questions", [])} & set(selection["dimensions"]))
+    if left_out:
+        raise ReviewError(422, "Estas dimensiones no se calculan en esta campaña porque se modificó alguna de sus preguntas.",
+                          left_out)
     chosen = set(selection["dimensions"])
     snapshot: dict[str, Any] = {
         "campaign": {"id": rows[index].id, "label": rows[index].label},

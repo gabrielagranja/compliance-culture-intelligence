@@ -51,11 +51,39 @@ export function questionText(id: string): string {
   return questionnaire.questions.find((q) => q.id === id)?.text ?? id;
 }
 
+// Official questions changed in one campaign (REQ-27): a new wording, or null when removed.
+export type BaseChanges = Record<string, string | null>;
+export const PART_SIZE = 4;
+
+/** The official questions a campaign asks, in order: rewritten wording applied, removed ones left out.
+ *  ``part`` is the part (1 to 3) the question belongs to in the official questionnaire. */
+export function campaignQuestions(changes: BaseChanges = {}): (Question & { part: number; rewritten: boolean })[] {
+  return questionnaire.questions
+    .map((q, i) => ({ ...q, part: Math.floor(i / PART_SIZE) + 1, rewritten: typeof changes[q.id] === "string",
+      text: typeof changes[q.id] === "string" ? (changes[q.id] as string) : q.text }))
+    .filter((q) => changes[q.id] !== null);
+}
+
+/** Questions and dimensions out of a campaign's figures, from its changes; in the questionnaire's order. */
+export function leftOut(changes: BaseChanges = {}) {
+  const questions = questionnaire.questions.filter((q) => q.id in changes)
+    .map((q) => ({ id: q.id, dimension: q.dimension, reason: changes[q.id] === null ? "quitada" : "modificada" }));
+  const dimensions = questionnaire.dimensions.filter((d) => questions.some((q) => q.dimension === d.id));
+  return { questions, dimensions };
+}
+
+/** Why a question or a dimension shows no figure: changed in this campaign, or the fallback (protection). */
+export function unavailable(item: { status: string; reason?: string }, kind: "question" | "dimension", fallback = "Base insuficiente"): string {
+  if (item.status !== "excluded") return fallback;
+  if (kind === "dimension") return "No se calcula: se modificó una de sus preguntas";
+  return item.reason === "quitada" ? "Pregunta quitada en esta campaña" : "Pregunta modificada en esta campaña";
+}
+
 export type QuestionResult = {
   id: string;
   dimension: string;
-  status: "published" | "insufficient" | "protected";
-  reason?: "supresion_complementaria";
+  status: "published" | "insufficient" | "protected" | "excluded";
+  reason?: "supresion_complementaria" | "modificada" | "quitada";
   strength_percent?: number;
   improvement_percent?: number;
   valid?: number;
@@ -67,7 +95,8 @@ export type QuestionResult = {
 export type DimensionResult = {
   id: string;
   label: string;
-  status: "published" | "insufficient";
+  status: "published" | "insufficient" | "excluded";
+  reason?: string;
   strength_percent?: number | null;
   improvement_percent?: number | null;
   company_strength_percent?: number;
@@ -89,6 +118,9 @@ export type GroupResult = {
 
 export type AggregatedResults = {
   questionnaire_version: string;
+  /** False when the campaign rewrote or removed official questions; those and their dimensions carry no figure. */
+  questionnaire_intact?: boolean;
+  excluded_questions?: { id: string; dimension: string; reason: "modificada" | "quitada" }[];
   config: { dont_know: string; dimension_method: string };
   /** Privacy rules decided in the backend (cci.privacy); the interface never fixes them. */
   privacy: {

@@ -284,6 +284,10 @@ export default function Evolution({
         seguir a ninguna persona. Un grupo protegido en alguna campaña no se
         muestra en ninguna.
       </p>}
+      {(data.excluded_dimensions ?? []).length > 0 && <p className="ws-note" role="note">
+        No se comparan {data.excluded_dimensions!.map(label).join(", ")}: alguna de sus preguntas se cambió o se quitó en
+        alguna campaña.
+      </p>}
       <label htmlFor="evolution-group">Población</label>
       <select
         id="evolution-group"

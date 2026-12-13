@@ -3,6 +3,7 @@ import {
   aggregated,
   dimensionLabel,
   questionText,
+  unavailable,
   type AggregatedResults,
   type DimensionResult,
   type GroupResult,
@@ -175,7 +176,7 @@ export default function Results({
                 {dimensionLabel(d.id)}:{" "}
                 {d.status === "published" && typeof d.strength_percent === "number"
                   ? `fortaleza ${pct(d.strength_percent)} · oportunidad de mejora ${pct(d.improvement_percent!)}`
-                  : "Base insuficiente"}
+                  : unavailable(d, "dimension")}
                 {isArea &&
                   typeof d.difference_points === "number" &&
                   ` · Empresa: ${pct(d.company_strength_percent!)} (${points(d.difference_points)})`}
@@ -191,6 +192,8 @@ export default function Results({
                         (typeof q.dont_know_percent === "number"
                           ? ` · «No lo sé»: ${pct(q.dont_know_percent)} de las recibidas`
                           : "")
+                      : q.status === "excluded"
+                        ? `${unavailable(q, "question")}: fuera de los indicadores.`
                       : q.status === "protected"
                         ? "Oculto para evitar que otro valor pequeño se deduzca por diferencia."
                         : `Base insuficiente: menos de ${minimum} respuestas válidas.`}
