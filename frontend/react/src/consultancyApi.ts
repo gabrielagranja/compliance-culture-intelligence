@@ -57,35 +57,74 @@ type PortalDimension = {
   strength_percent?: number;
   improvement_percent?: number;
 };
-type PortalPopulation = {
+export type PortalQuestion = {
+  id: string;
+  dimension: string;
+  status: string;
+  strength_percent?: number;
+  improvement_percent?: number;
+  valid?: number;
+  dont_know_percent?: number;
+};
+export type PortalPopulation = {
   id?: string;
   label?: string;
   status: string;
   responses?: number;
+  headcount?: number;
   participation_percent?: number;
   dimensions?: PortalDimension[];
+  questions?: PortalQuestion[];
 };
+export type PortalSeries = { id?: string; label?: string; status: string; participation_percent?: number[]; dimensions?: Record<string, Series> };
 export type PortalResults = {
   campaign: { id: string; label: string };
   dimensions: { id: string; label: string }[];
   company: PortalPopulation;
   areas?: PortalPopulation[];
+  /** Areas under the small-area threshold: shown with a recommendation to group them. */
+  alerts?: { area: string; type: string; below: number }[];
+  questionnaire_version?: string;
+  privacy?: { minimum_publication: number; minimum_publication_status: string; small_area_alert: number };
   evolution?: {
     campaigns: { id: string; label: string }[];
-    company: { status: string; dimensions?: Record<string, Series> };
+    status: string;
+    company: PortalSeries;
+    areas?: PortalSeries[];
   };
   synthetic_notice: string;
+  /** How a dimension's percentage was computed; "pooled": answers summed across the block's questions. */
+  dimension_method?: string | null;
   published_at: string;
+};
+export type PortalEvidence = {
+  id: string;
+  kind: string;
+  source?: string;
+  scope?: string;
+  value?: number;
+  denominator?: number;
+  denominator_unit?: string;
+  indicator?: { id: string; label: string; type: string };
+  population?: { id: string; label: string; type: string };
+  interval95?: [number, number];
+  campaign_ids?: string[];
 };
 export type PortalInsight = {
   insight_id: number;
   version: number;
+  campaign_id?: string;
+  type?: string;
   title: string;
+  /** True when nobody rewrote the engine's methodological title; absent in older snapshots. */
+  title_methodological?: boolean;
   observation: string;
+  /** External context: never a comparison with the company. */
+  context?: { kind: string; statement: string; evidence: string[] }[];
   hypotheses: { text: string; kind: string }[];
   limitations: string[];
   recommendations: string[];
-  evidence: Record<string, unknown>;
+  evidence: Record<string, PortalEvidence>;
   published_at: string;
 };
 export type PortalAction = {
@@ -115,6 +154,13 @@ export type PortalContent = {
   actions: PortalAction[];
   read_only: true;
   notice: string;
+  data_origin?: string;
+  /** One notice about where the data come from, only when they are not a real company's. */
+  origin_notice?: string | null;
+  /** The origin of each published evaluation's answers: its notice is shown with that evaluation only. */
+  evaluation_origins?: Record<string, { data_origin: string; origin_notice: string | null }>;
+  /** The client questions map that relates external context to the questionnaire. */
+  context_map?: { version: string; status: string };
 };
 
 export class ApiError extends Error {
@@ -241,6 +287,8 @@ export type ActionPlan = {
   published_revision: number | null;
 };
 export type InsightDetail = InsightSummary & {
+  /** Recommendations of the version to publish that name groups without published area backing (orientative check). */
+  publish_check?: { version: number; flagged_recommendations: string[]; notice: string };
   content: {
     title: string;
     type?: string;
@@ -326,7 +374,8 @@ export const review = {
     apiPost(`${company(c)}/insights/${id}/comments`, user, { text }),
   approve: (user: string, c: string, id: number, version: number) =>
     apiPost(`${company(c)}/insights/${id}/approve`, user, { version }),
-  publish: (user: string, c: string, id: number) => apiPost(`${company(c)}/insights/${id}/publish`, user),
+  publish: (user: string, c: string, id: number, reviewed: string[] = []) =>
+    apiPost(`${company(c)}/insights/${id}/publish`, user, { reviewed_recommendations: reviewed }),
   withdraw: (user: string, c: string, id: number) => apiPost(`${company(c)}/insights/${id}/withdraw`, user),
   llm: (user: string, c: string, id: number) => apiPost<LlmRun>(`${company(c)}/insights/${id}/llm-hypotheses`, user),
   /** Adds one verified idea of a recorded run to the insight (a new version); the server takes the text from the run. */

@@ -34,6 +34,7 @@ from typing import Any, Callable, Iterable, Mapping, Sequence
 
 from sqlalchemy import Column, Engine, ForeignKey, Integer, MetaData, String, Table, Text, insert, select, update
 
+from cci.group_scope import NOTICE as GROUP_NOTICE, flagged_recommendations
 from cci.findings import Catalog, Finding, Hypothesis, Recommendation, verify_finding
 
 PROPOSED = "propuesto"
@@ -428,8 +429,21 @@ class ReviewStore:
             conn.execute(update(insights).where(insights.c.id == insight_id).values(status=APPROVED, approved_version=version))
             self._audit(conn, user.id, company_id, "aprobar", insight_id, version, note=note)
 
-    def publish(self, user: Reviewer, company_id: str, insight_id: int) -> int:
-        """Publish the approved version: a frozen snapshot with the values of its evidence."""
+    def publish_check(self, company_id: str, insight_id: int) -> dict[str, Any]:
+        """What the publisher must confirm before publishing the version that would be published (the approved one,
+        or the current one while none is approved): recommendations naming groups without published area backing."""
+        with self.engine.connect() as conn:
+            row = self._row(conn, company_id, insight_id)
+            version = row.approved_version or row.current_version
+            content = self._content(conn, insight_id, version)
+        flagged = flagged_recommendations(content, self.catalog_for(company_id, row.campaign_id))
+        return {"version": version, "flagged_recommendations": flagged, "notice": GROUP_NOTICE}
+
+    def publish(self, user: Reviewer, company_id: str, insight_id: int, reviewed: Sequence[str] = ()) -> int:
+        """Publish the approved version: a frozen snapshot with the values of its evidence.
+
+        A recommendation that names teams or areas without a published area result is published only when the
+        publisher confirms, text by text, that they reviewed it; the confirmation is audited. Nothing is edited."""
         if not user.can_publish:
             self._deny(user, company_id, insight_id, "publicar", "Solo la persona responsable de publicar puede publicar hallazgos.")
         with self.engine.begin() as conn:
@@ -439,7 +453,14 @@ class ReviewStore:
             content = self._content(conn, insight_id, row.approved_version)
             catalog = self.catalog_for(company_id, row.campaign_id)
             self._verify(content, catalog)
-            snapshot = _public_snapshot(insight_id, row, content, catalog, self._group_title(conn, row.group_id))
+            flagged = flagged_recommendations(content, catalog)
+            pending = [text for text in flagged if text not in set(reviewed)]
+            if pending:
+                raise ReviewError(409, "Confirma que has revisado las recomendaciones señaladas antes de publicar: mencionan "
+                                       "equipos o áreas y ningún resultado por área publicado las respalda.", pending)
+            # A title nobody rewrote is the engine's methodological one: the portal may show it in plain words.
+            methodological = row.origin == "motor_estadistico" and content["title"] == self._content(conn, insight_id, 1)["title"]
+            snapshot = _public_snapshot(insight_id, row, content, catalog, self._group_title(conn, row.group_id), methodological)
             current = self._published(conn, insight_id)
             if current is not None:
                 if current.version == row.approved_version:
@@ -450,6 +471,9 @@ class ReviewStore:
                 insight_id=insight_id, company_id=company_id, version=row.approved_version, snapshot=_dump(snapshot),
                 published_by=user.id, published_at=self.clock(),
             )).inserted_primary_key[0]
+            if flagged:
+                self._audit(conn, user.id, company_id, "confirmar_recomendaciones_senaladas", insight_id, row.approved_version,
+                            recommendations=flagged, detector="orientativo")
             self._audit(conn, user.id, company_id, "publicar", insight_id, row.approved_version,
                         replaces=None if current is None else current.version)
         return publication_id
@@ -563,7 +587,8 @@ class ReviewStore:
         return [{**json.loads(r.snapshot), "published_at": r.published_at} for r in rows]
 
 
-def _public_snapshot(insight_id: int, row, content: Mapping[str, Any], catalog: Catalog, group_title: str | None) -> dict[str, Any]:
+def _public_snapshot(insight_id: int, row, content: Mapping[str, Any], catalog: Catalog, group_title: str | None,
+                     methodological_title: bool = False) -> dict[str, Any]:
     """Published content only: no comments, no history, no original proposal, no internal ids of reviewers."""
     cited = list(content["evidence"]) + [e for c in content.get("context", []) for e in c["evidence"]]
     return {
@@ -573,6 +598,7 @@ def _public_snapshot(insight_id: int, row, content: Mapping[str, Any], catalog: 
         "group": group_title,
         "type": content["type"],
         "title": content["title"],
+        "title_methodological": methodological_title,
         "observation": content["observation"],
         "hypotheses": [{"text": h["text"], "kind": "hipotesis"} for h in content["hypotheses"]],
         "limitations": content["limitations"],

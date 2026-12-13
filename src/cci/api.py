@@ -42,6 +42,7 @@ from cci.pulse_campaign import CLOSED, DRAFT, OPEN, PRIVACY_NOTICE, TEXTS, Pulse
 from cci.privacy import PRIVACY_RULES, PrivacyRules
 from cci.segmentation import align_across_campaigns, crossing
 from cci.pulse import aggregate, load_questionnaire
+from cci.storage import Origin
 
 API_PREFIX = "/api/v1"
 DEMO_HEADER = "X-Demo-User"
@@ -214,6 +215,16 @@ class CampaignSettingsIn(BaseModel):
     thanks: str | None = None
     # The company's own questions, replaced as a whole; an empty list removes them.
     custom_questions: list[CustomQuestionIn] | None = None
+
+
+PORTAL_NOTICE = "Contenido revisado y publicado por Ethical Strategists."
+SIMULATED_NOTICE = "Datos simulados: no corresponden a ninguna empresa real."
+
+
+class PublishBody(BaseModel):
+    """The flagged recommendations the publisher confirms having reviewed, as their exact texts."""
+
+    reviewed_recommendations: list[str] = Field(default_factory=list, max_length=50)
 
 
 class ResultsSelection(BaseModel):
@@ -485,6 +496,7 @@ def create_app(database: Path, rules: PrivacyRules = PRIVACY_RULES, generator: A
     def get_insight(company_id: str, insight_id: int, user: Consultant) -> dict[str, Any]:
         detail = store.detail(company_id, insight_id)
         return {**detail, "actions": plans.list(company_id, insight_id)["actions"],
+                "publish_check": store.publish_check(company_id, insight_id),
                 "survey": survey_wording(company_id, detail["campaign_id"], detail["content"].get("indicator")),
                 **backing(company_id, detail)}
 
@@ -535,8 +547,9 @@ def create_app(database: Path, rules: PrivacyRules = PRIVACY_RULES, generator: A
         return store.detail(company_id, insight_id)
 
     @app.post(f"{insight_path}/publish")
-    def publish_insight(company_id: str, insight_id: int, user: Consultant) -> dict[str, Any]:
-        store.publish(user.reviewer(), company_id, insight_id)
+    def publish_insight(company_id: str, insight_id: int, user: Consultant,
+                        body: Annotated[PublishBody | None, Body()] = None) -> dict[str, Any]:
+        store.publish(user.reviewer(), company_id, insight_id, (body or PublishBody()).reviewed_recommendations)
         return store.detail(company_id, insight_id)
 
     @app.post(f"{insight_path}/withdraw")
@@ -625,14 +638,42 @@ def create_app(database: Path, rules: PrivacyRules = PRIVACY_RULES, generator: A
         """The corporate portal: read-only, only what the approver published, never live data."""
         return {**portal_content(company_for(company_id, user)), "reports": reports.list(company_id, approved_only=True)}
 
+    def evaluation_origins(company, campaign_ids: set[str]) -> dict[str, dict[str, str | None]]:
+        """Where each published evaluation's answers come from: an evaluation is simulated when any of its answers is.
+        Without stored answers, the company's own origin decides."""
+        with engine.connect() as conn:
+            rows = conn.execute(select(pilot.responses.c.campaign_id, pilot.responses.c.origin).distinct().where(
+                pilot.responses.c.company_id == company.id, pilot.responses.c.campaign_id.in_(campaign_ids))).all()
+        stored: dict[str, set[str]] = {}
+        for campaign_id, origin in rows:
+            stored.setdefault(campaign_id, set()).add(origin)
+        origins = {}
+        for campaign_id in sorted(campaign_ids):
+            simulated = Origin.PULSE_SIMULATED.value in stored.get(campaign_id, {company.origin})
+            origins[campaign_id] = {"data_origin": "simulado" if simulated else "real",
+                                    "origin_notice": SIMULATED_NOTICE if simulated else None}
+        return origins
+
     def portal_content(company) -> dict[str, Any]:
+        simulated = company.origin == Origin.PULSE_SIMULATED.value
+        results = portal.published_results(company.id)
+        insights = store.published_for_company(company.id)
+        published = {r["campaign"]["id"] for r in results} | {i["campaign_id"] for i in insights if i.get("campaign_id")}
+        published |= {r["campaign_id"] for r in reports.list(company.id, approved_only=True)}
         return {
             "company": {"id": company.id, "name": company.name},
-            "results": portal.published_results(company.id),
-            "insights": store.published_for_company(company.id),
+            "results": results,
+            "insights": insights,
             "actions": plans.published_for_company(company.id),
             "read_only": True,
-            "notice": "Contenido revisado y publicado por Ethical Strategists. Datos sintéticos de un escenario diseñado.",
+            "notice": PORTAL_NOTICE,
+            # The company's origin, kept for older clients; the portal states the origin of each evaluation.
+            "data_origin": "simulado" if simulated else company.origin,
+            "origin_notice": SIMULATED_NOTICE if simulated else None,
+            "evaluation_origins": evaluation_origins(company, published),
+            # External context rests on the client-questions map; its status says whether those relations are validated.
+            "context_map": {"version": resources.client_questions.get("version"),
+                            "status": resources.client_questions.get("status")},
         }
 
     # --- versioned report (task 5.2): built only from the portal snapshots ------------------
@@ -673,8 +714,9 @@ def create_app(database: Path, rules: PrivacyRules = PRIVACY_RULES, generator: A
     @app.get(f"{API_PREFIX}/companies/{{company_id}}/published-insights")
     def published_insights(company_id: str, user: Reader) -> dict[str, Any]:
         """The only insight content a company reads: frozen snapshots of published versions."""
+        simulated = company_for(company_id, user).origin == Origin.PULSE_SIMULATED.value
         return {"company_id": company_id, "insights": store.published_for_company(company_id),
-                "notice": "Contenido revisado y publicado por Ethical Strategists. Datos sintéticos de un escenario diseñado."}
+                "notice": PORTAL_NOTICE, "origin_notice": SIMULATED_NOTICE if simulated else None}
 
     def enabled(variable_id: str, status: str) -> bool:
         """A demographic crossing is served only if it is allowed and the variable is ratified."""

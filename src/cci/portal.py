@@ -84,6 +84,8 @@ def results_snapshot(campaign_id: str, rows: Sequence[Any], outputs: Sequence[Ma
         "questionnaire_version": output["questionnaire_version"],
         "privacy": output["privacy"],
         "vocabulary": output.get("vocabulary", {}),
+        # How a dimension's share is computed (pooled: favourable answers over the valid answers of its questions).
+        "dimension_method": output.get("config", {}).get("dimension_method"),
         "dimensions": [{"id": d, "label": known[d]} for d in known if d in chosen],
         "company": _population(output["company"], chosen),
         "synthetic_notice": SYNTHETIC,

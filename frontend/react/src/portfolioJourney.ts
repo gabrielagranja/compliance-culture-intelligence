@@ -48,7 +48,8 @@ const OPEN_ACTION = ["pendiente", "en_curso", "bloqueada", "cancelacion_propuest
 const REVIEWED = ["aprobado", "descartado"];
 const lower = (label: string) => label.toLowerCase();
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
-export const companyName = (company: Company) => company.name.replace(/ \(ficticia.*\)$/, "");
+/** The company as the client knows it: the pilot's naming suffix «(ficticia…)» is not part of its name. */
+export const companyName = (company: Pick<Company, "name">) => company.name.replace(/ \(ficticia.*\)$/, "");
 
 export function journeyOf(data: CompanyData, today: string): CompanyJourney {
   const { company, campaigns, findings, actions } = data;

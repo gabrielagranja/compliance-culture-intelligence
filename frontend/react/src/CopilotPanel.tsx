@@ -1,5 +1,5 @@
 // Contextual copilot (add-consultancy-mvp 7.3): policies plus the company's published results only.
-import { useState, type FormEvent } from "react";
+import { useId, useState, type FormEvent } from "react";
 import { apiPost, ApiError } from "./consultancyApi";
 import { campaignName } from "./workspaceContext";
 
@@ -36,6 +36,10 @@ export default function CopilotPanel({
   const [reply, setReply] = useState<Reply | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [info, setInfo] = useState(false);
+  const [open, setOpen] = useState(true);
+  const infoId = `copilot-info-${useId().replace(/:/g, "")}`;
+  const compact = audience === "empresa";
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     setBusy(true);
@@ -50,12 +54,30 @@ export default function CopilotPanel({
   };
   return (
     <section className="portal-block" aria-labelledby="copilot-title">
-      <h3 id="copilot-title">Compliance Intelligence Copilot (en evaluación)</h3>
-      <p className="source">
-        {audience === "consultora"
-          ? "Consulta las políticas de la empresa y lo que ya está publicado mientras analizas. Las cifras se copian de la última publicación; los resultados en análisis no salen de esta pantalla. Sin respuestas individuales ni grupos protegidos."
-          : "Responde con las políticas autorizadas y con los resultados publicados de tu empresa. No accede a respuestas individuales ni a grupos protegidos."}
-      </p>
+      {compact ? (
+        // In the portal the copilot is one more card that opens and closes.
+        <h3 id="copilot-title" tabIndex={-1}>
+          <button type="button" className="portal-toggle" aria-expanded={open} aria-controls="copilot-body" onClick={() => setOpen(!open)}>
+            Compliance Intelligence Copilot <span className="review-beta">BETA</span>
+          </button>
+        </h3>
+      ) : <h3 id="copilot-title">Compliance Intelligence Copilot <span className="review-beta">BETA</span></h3>}
+      <div id="copilot-body" hidden={compact && !open}>
+      {compact ? (
+        // The company sees the compact version; the detail stays one accessible click away.
+        <p className="source">Consulta las políticas disponibles y los resultados publicados de tu empresa.</p>
+      ) : (
+        <>
+          <p className="review-warning" role="note">
+            Función en evaluación. Puede equivocarse u omitir información. Comprueba sus respuestas con las fuentes; no sustituye
+            las conclusiones ni el informe.
+          </p>
+          <p className="source">
+            Consulta las políticas de la empresa y lo que ya está publicado mientras analizas. Las cifras se copian de la última
+            publicación; los resultados en análisis no salen de esta pantalla. Sin respuestas individuales ni grupos protegidos.
+          </p>
+        </>
+      )}
       <form onSubmit={submit}>
         <label htmlFor="copilot-question">Pregunta</label>
         <input
@@ -63,10 +85,31 @@ export default function CopilotPanel({
           value={question}
           maxLength={600}
           onChange={(e) => setQuestion(e.target.value)}
-          placeholder="¿Qué resultado tiene la claridad? · ¿Dónde registro un obsequio?"
+          placeholder={compact ? "Escribe tu pregunta…" : "¿Qué resultado tiene la claridad? · ¿Dónde registro un obsequio?"}
         />
         <button disabled={busy || !question.trim()}>{busy ? "Consultando…" : "Preguntar"}</button>
       </form>
+      {compact && (
+        <div className="copilot-hint">
+          <p role="note">
+            <button type="button" className="copilot-info-button" aria-expanded={info} aria-controls={infoId}
+              aria-label="Más información sobre el Copilot" onClick={() => setInfo(!info)}>
+              <span aria-hidden="true">i</span>
+            </button>
+            El Copilot puede cometer errores. Revisa las fuentes de sus respuestas.
+          </p>
+          <div id={infoId} className="copilot-info" hidden={!info}>
+            <p>
+              Función en evaluación. Puede equivocarse u omitir información. Comprueba sus respuestas con las fuentes; no
+              sustituye las conclusiones ni el informe.
+            </p>
+            <p>
+              Responde con el corpus de políticas autorizado y con los resultados publicados de tu empresa. No accede a respuestas
+              individuales, grupos protegidos ni contenido sin publicar.
+            </p>
+          </div>
+        </div>
+      )}
       {error && <p role="alert">{error}</p>}
       {reply && (
         <div role="status">
@@ -83,6 +126,7 @@ export default function CopilotPanel({
           ))}
         </div>
       )}
+      </div>
     </section>
   );
 }

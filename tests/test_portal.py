@@ -166,3 +166,83 @@ def test_portal_is_read_only_for_the_company(client):
     body = portal(client)
     assert body["read_only"] is True and body["company"]["id"] == "empresa-1"
     assert call(client, "GET", "/companies/empresa-1/portal", "empleado-e1").status_code == 404
+
+
+# --- isolation and protected groups in the dashboard (#94) -------------------------------------------
+
+
+def test_each_company_reads_only_its_own_portal(client):
+    """The portal of one company is never served to another company's users, and never mixes content."""
+    path = "/companies/empresa-1/campaigns/2026-11/results-publications"
+    assert call(client, "POST", path, APPROVER, {"dimensions": ["viabilidad"], "include_areas": True}).status_code == 201
+    try:
+        assert call(client, "GET", "/companies/empresa-1/portal", "corporativo-e2").status_code == 404
+        assert call(client, "GET", "/companies/empresa-2/portal", CORPORATE).status_code == 404
+        response = call(client, "GET", "/companies/empresa-2/portal", "corporativo-e2")
+        assert response.status_code == 200
+        other = response.json()
+        assert other["company"]["id"] == "empresa-2" and other["results"] == []
+        assert "empresa-1" not in str(other["insights"]) + str(other["actions"]) + str(other["reports"])
+    finally:
+        call(client, "POST", f"{path}/withdraw", APPROVER)
+
+
+def test_area_filters_and_evolution_only_carry_published_values(client):
+    """What the dashboard filters by: areas reduced to their status when protected, in the campaign and in its evolution."""
+    path = "/companies/empresa-1/campaigns/2026-11/results-publications"
+    call(client, "POST", path, APPROVER, {"dimensions": ["viabilidad", "apoyo"], "include_areas": True, "include_evolution": True})
+    try:
+        [results] = portal(client)["results"]
+        minimum = results["privacy"]["minimum_publication"]
+        for area in results["areas"]:
+            if area["status"] == "published":
+                assert area["responses"] >= minimum
+                # A question protected inside a published area keeps no value.
+                assert all("strength_percent" not in q for q in area["questions"] if q["status"] != "published")
+            else:
+                assert set(area) <= {"id", "label", "status"}
+        for series in results["evolution"]["areas"]:
+            if series["status"] != "published":
+                assert "dimensions" not in series and "participation_percent" not in series
+        assert {d["id"] for d in results["company"]["dimensions"]} == {"viabilidad", "apoyo"}
+    finally:
+        call(client, "POST", f"{path}/withdraw", APPROVER)
+
+
+def test_portal_states_the_data_origin_once_and_the_map_status(client):
+    """The origin notice comes from the company's real data origin, not from fixed text."""
+    body = portal(client)
+    assert body["data_origin"] == "simulado" and body["origin_notice"] == "Datos simulados: no corresponden a ninguna empresa real."
+    assert not any(word in body["notice"].lower() for word in ("sintétic", "ficticia", "demostración"))
+    assert body["context_map"]["version"] and "pendiente" in body["context_map"]["status"].lower()
+    path = "/companies/empresa-1/campaigns/2026-11/results-publications"
+    call(client, "POST", path, APPROVER, {"dimensions": ["viabilidad"]})
+    try:
+        [results] = portal(client)["results"]
+        assert results["dimension_method"] == "pooled"  # how a dimension's share is computed, said precisely
+    finally:
+        call(client, "POST", f"{path}/withdraw", APPROVER)
+
+
+def test_the_origin_notice_follows_each_published_evaluation(client):
+    """Each evaluation states where its own answers come from: one with real answers carries no simulated notice."""
+    responses = pilot.responses
+    engine = client.app.state.engine
+    paths = [f"/companies/empresa-1/campaigns/{c}/results-publications" for c in ("2026-06", "2026-11")]
+    for path in paths:
+        call(client, "POST", path, APPROVER, {"dimensions": ["viabilidad"]})
+    # After publishing (only simulated answers can be aggregated today), 2026-06 as if its answers were real.
+    with engine.begin() as conn:
+        conn.execute(responses.update().where(responses.c.company_id == "empresa-1", responses.c.campaign_id == "2026-06")
+                     .values(origin="pulse_pilot"))
+    try:
+        origins = portal(client)["evaluation_origins"]
+        assert origins["2026-11"] == {"data_origin": "simulado", "origin_notice": "Datos simulados: no corresponden a ninguna empresa real."}
+        assert origins["2026-06"] == {"data_origin": "real", "origin_notice": None}
+        assert "2026-02" not in origins  # nothing published for it, nothing said about it
+    finally:
+        with engine.begin() as conn:
+            conn.execute(responses.update().where(responses.c.company_id == "empresa-1", responses.c.campaign_id == "2026-06")
+                         .values(origin="pulse_simulated"))
+        for path in paths:
+            call(client, "POST", f"{path}/withdraw", APPROVER)

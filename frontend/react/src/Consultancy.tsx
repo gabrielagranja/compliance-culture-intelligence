@@ -171,7 +171,7 @@ function PortfolioRow({ user, company }: { user: DemoUser; company: Company }) {
   const latest = list.filter((c) => c.status === "cerrada").at(-1);
   const open = list.find((c) => c.status === "abierta");
   return <tr>
-    <th scope="row">{company.name}</th>
+    <th scope="row">{companyName(company)}</th>
     <td>{campaigns?.state === "loading" ? "Cargando…" : latest ? latest.label : "Sin campañas cerradas"}</td>
     <td>{open ? <span className="ws-status">Abierta: {open.label.toLowerCase()}</span> : "Ninguna abierta"}</td>
     <td><Link href={`/consultoria/${company.id}`}>Ver resumen de {company.name.replace(/ \(ficticia.*\)$/, "")} <span aria-hidden="true">→</span></Link></td>
@@ -318,7 +318,8 @@ function EvolutionView({ user }: { user: string }) {
   const { company = "" } = useParams<{ company: string }>();
   const evolution = useLoad(() => api.evolution(user, company), [user, company]);
   const companies = useLoad(() => api.companies(user), [user]);
-  const name = companies?.state === "ready" ? companies.data.find((c) => c.id === company)?.name : undefined;
+  const found = companies?.state === "ready" ? companies.data.find((c) => c.id === company) : undefined;
+  const name = found && companyName(found);
   return (
     <div className="ws-page">
       <AnalysisHeader title="Evolución de la cultura" tab="evolucion" />
@@ -1233,7 +1234,7 @@ export default function Consultancy() {
           {selected && <Route path="/consultoria/:company/campanas/:campaign/vista-previa"><CampaignPage user={selected} /></Route>}
           {selected && <Route path="/consultoria/:company/campanas/:campaign"><CampaignPage user={selected} /></Route>}
           {selected && <Route path="/consultoria/:company/campanas"><CampaignsView user={selected} /></Route>}
-          {selected && <Route path="/consultoria/:company/copilot"><CopilotView user={selected} companyName={company && company.id === path.split("/")[2] ? company.name : undefined} /></Route>}
+          {selected && <Route path="/consultoria/:company/copilot"><CopilotView user={selected} companyName={company && company.id === path.split("/")[2] ? companyName(company) : undefined} /></Route>}
           <Route path="/consultoria/:company/portal">
             {selected ? <PortalView user={selected} /> : <WorkspaceHome user={null} />}
           </Route>
