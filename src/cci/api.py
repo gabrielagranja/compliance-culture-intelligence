@@ -630,18 +630,39 @@ def create_app(database: Path, rules: PrivacyRules = PRIVACY_RULES, generator: A
         """The corporate portal: read-only, only what the approver published, never live data."""
         return {**portal_content(company_for(company_id, user)), "reports": reports.list(company_id, approved_only=True)}
 
+    def evaluation_origins(company, campaign_ids: set[str]) -> dict[str, dict[str, str | None]]:
+        """Where each published evaluation's answers come from: an evaluation is simulated when any of its answers is.
+        Without stored answers, the company's own origin decides."""
+        with engine.connect() as conn:
+            rows = conn.execute(select(pilot.responses.c.campaign_id, pilot.responses.c.origin).distinct().where(
+                pilot.responses.c.company_id == company.id, pilot.responses.c.campaign_id.in_(campaign_ids))).all()
+        stored: dict[str, set[str]] = {}
+        for campaign_id, origin in rows:
+            stored.setdefault(campaign_id, set()).add(origin)
+        origins = {}
+        for campaign_id in sorted(campaign_ids):
+            simulated = Origin.PULSE_SIMULATED.value in stored.get(campaign_id, {company.origin})
+            origins[campaign_id] = {"data_origin": "simulado" if simulated else "real",
+                                    "origin_notice": SIMULATED_NOTICE if simulated else None}
+        return origins
+
     def portal_content(company) -> dict[str, Any]:
         simulated = company.origin == Origin.PULSE_SIMULATED.value
+        results = portal.published_results(company.id)
+        insights = store.published_for_company(company.id)
+        published = {r["campaign"]["id"] for r in results} | {i["campaign_id"] for i in insights if i.get("campaign_id")}
+        published |= {r["campaign_id"] for r in reports.list(company.id, approved_only=True)}
         return {
             "company": {"id": company.id, "name": company.name},
-            "results": portal.published_results(company.id),
-            "insights": store.published_for_company(company.id),
+            "results": results,
+            "insights": insights,
             "actions": plans.published_for_company(company.id),
             "read_only": True,
             "notice": PORTAL_NOTICE,
-            # Said once, and only when the company's data really are simulated.
+            # The company's origin, kept for older clients; the portal states the origin of each evaluation.
             "data_origin": "simulado" if simulated else company.origin,
             "origin_notice": SIMULATED_NOTICE if simulated else None,
+            "evaluation_origins": evaluation_origins(company, published),
             # External context rests on the client-questions map; its status says whether those relations are validated.
             "context_map": {"version": resources.client_questions.get("version"),
                             "status": resources.client_questions.get("status")},

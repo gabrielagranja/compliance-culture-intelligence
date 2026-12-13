@@ -222,3 +222,27 @@ def test_portal_states_the_data_origin_once_and_the_map_status(client):
         assert results["dimension_method"] == "pooled"  # how a dimension's share is computed, said precisely
     finally:
         call(client, "POST", f"{path}/withdraw", APPROVER)
+
+
+def test_the_origin_notice_follows_each_published_evaluation(client):
+    """Each evaluation states where its own answers come from: one with real answers carries no simulated notice."""
+    responses = pilot.responses
+    engine = client.app.state.engine
+    paths = [f"/companies/empresa-1/campaigns/{c}/results-publications" for c in ("2026-06", "2026-11")]
+    for path in paths:
+        call(client, "POST", path, APPROVER, {"dimensions": ["viabilidad"]})
+    # After publishing (only simulated answers can be aggregated today), 2026-06 as if its answers were real.
+    with engine.begin() as conn:
+        conn.execute(responses.update().where(responses.c.company_id == "empresa-1", responses.c.campaign_id == "2026-06")
+                     .values(origin="pulse_pilot"))
+    try:
+        origins = portal(client)["evaluation_origins"]
+        assert origins["2026-11"] == {"data_origin": "simulado", "origin_notice": "Datos simulados: no corresponden a ninguna empresa real."}
+        assert origins["2026-06"] == {"data_origin": "real", "origin_notice": None}
+        assert "2026-02" not in origins  # nothing published for it, nothing said about it
+    finally:
+        with engine.begin() as conn:
+            conn.execute(responses.update().where(responses.c.company_id == "empresa-1", responses.c.campaign_id == "2026-06")
+                         .values(origin="pulse_simulated"))
+        for path in paths:
+            call(client, "POST", f"{path}/withdraw", APPROVER)
