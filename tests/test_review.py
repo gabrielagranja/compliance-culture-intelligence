@@ -220,13 +220,14 @@ def test_company_reads_only_frozen_published_versions(client, imported):
     assert edited["status"] == "en_revision" and edited["approved_version"] is None
     [snapshot] = [p for p in _published(client) if p["insight_id"] == insight["id"]]
     assert snapshot["version"] == insight["current_version"] and snapshot["title"] == insight["content"]["title"]
-    text = json.dumps(_published(client), ensure_ascii=False)
+    assert snapshot["title_methodological"] is True  # nobody rewrote the engine's title
+    text =json.dumps(_published(client), ensure_ascii=False)
     assert "Comentario interno" not in text and "versions" not in text and "original" not in text
     assert all(e["company_id"] in (None, "empresa-1") for p in _published(client) for e in p["evidence"].values() if "company_id" in e)
     call(client, "POST", _path(insight["id"], "approve"), APPROVER, {"version": edited["current_version"]})
     call(client, "POST", _path(insight["id"], "publish"), APPROVER)
     [snapshot] = [p for p in _published(client) if p["insight_id"] == insight["id"]]
-    assert snapshot["title"] == "Título revisado tras publicar"
+    assert snapshot["title"] == "Título revisado tras publicar" and snapshot["title_methodological"] is False
 
 
 def test_company_cannot_reach_drafts_or_history(client, imported):

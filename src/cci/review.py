@@ -439,7 +439,9 @@ class ReviewStore:
             content = self._content(conn, insight_id, row.approved_version)
             catalog = self.catalog_for(company_id, row.campaign_id)
             self._verify(content, catalog)
-            snapshot = _public_snapshot(insight_id, row, content, catalog, self._group_title(conn, row.group_id))
+            # A title nobody rewrote is the engine's methodological one: the portal may show it in plain words.
+            methodological = row.origin == "motor_estadistico" and content["title"] == self._content(conn, insight_id, 1)["title"]
+            snapshot = _public_snapshot(insight_id, row, content, catalog, self._group_title(conn, row.group_id), methodological)
             current = self._published(conn, insight_id)
             if current is not None:
                 if current.version == row.approved_version:
@@ -563,7 +565,8 @@ class ReviewStore:
         return [{**json.loads(r.snapshot), "published_at": r.published_at} for r in rows]
 
 
-def _public_snapshot(insight_id: int, row, content: Mapping[str, Any], catalog: Catalog, group_title: str | None) -> dict[str, Any]:
+def _public_snapshot(insight_id: int, row, content: Mapping[str, Any], catalog: Catalog, group_title: str | None,
+                     methodological_title: bool = False) -> dict[str, Any]:
     """Published content only: no comments, no history, no original proposal, no internal ids of reviewers."""
     cited = list(content["evidence"]) + [e for c in content.get("context", []) for e in c["evidence"]]
     return {
@@ -573,6 +576,7 @@ def _public_snapshot(insight_id: int, row, content: Mapping[str, Any], catalog: 
         "group": group_title,
         "type": content["type"],
         "title": content["title"],
+        "title_methodological": methodological_title,
         "observation": content["observation"],
         "hypotheses": [{"text": h["text"], "kind": "hipotesis"} for h in content["hypotheses"]],
         "limitations": content["limitations"],
