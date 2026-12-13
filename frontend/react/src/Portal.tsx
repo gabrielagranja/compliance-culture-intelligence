@@ -5,7 +5,7 @@ import { useState, type ReactNode } from "react";
 import AnalysisHeader from "./AnalysisHeader";
 import { DotPlot } from "./DimensionComparison";
 import { dimensionLabel, questionnaire, questionText } from "./pulseData";
-import { GROUP_REVIEW_NOTE, unbackedGroupMention } from "./groupScope";
+import { GROUP_DETECTOR_NOTICE, GROUP_REVIEW_NOTE, unbackedGroupMention } from "./groupScope";
 import { companyName } from "./portfolioJourney";
 import { campaignName } from "./workspaceContext";
 import {
@@ -540,7 +540,7 @@ function Plan({ insights, actions, preview }: { insights: PortalInsight[]; actio
                 <p className="portal-recommendation-text">{r}</p>
                 <p className="source">A partir de: {insightTitle(insight)} · {scope}</p>
                 {preview && unbackedGroupMention(r, Object.values(insight.evidence ?? {})) && (
-                  <p className="review-warning" role="note">{GROUP_REVIEW_NOTE} La empresa no ve este aviso.</p>
+                  <p className="review-warning" role="note">{GROUP_REVIEW_NOTE} La empresa no ve este aviso. {GROUP_DETECTOR_NOTICE}</p>
                 )}
               </li>
             );

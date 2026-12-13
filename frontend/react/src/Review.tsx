@@ -1,6 +1,6 @@
 // Professional review of insights and their action plans (add-consultancy-mvp 4.2, 4.4 and 5.1).
 // The interface only offers what the identity may do; the server checks every action anyway.
-import { GROUP_REVIEW_NOTE, unbackedGroupMention } from "./groupScope";
+import { GROUP_DETECTOR_NOTICE, GROUP_REVIEW_NOTE, unbackedGroupMention } from "./groupScope";
 import { useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Link } from "wouter";
 import AnalysisHeader from "./AnalysisHeader";
@@ -440,7 +440,7 @@ function InsightPanel({ me, company, id, onChanged, focusPlan = false }: { me: M
               ? <ul>{content.recommendations.map((r) => (
                   <li key={r.text}>
                     {r.text}
-                    {unbackedGroupMention(r.text, insight.evidence_detail ?? []) && <p className="review-warning" role="note">{GROUP_REVIEW_NOTE}</p>}
+                    {unbackedGroupMention(r.text, insight.evidence_detail ?? []) && <p className="review-warning" role="note">{GROUP_REVIEW_NOTE} {GROUP_DETECTOR_NOTICE}</p>}
                   </li>
                 ))}</ul>
               : <p className="ws-note">Todavía no hay recomendaciones.</p>}
@@ -631,6 +631,9 @@ function DecisionBar({ me, company, insight, onDone }: { me: Me; company: string
   const { message, busy, run } = useAction(onDone);
   const [menu, setMenu] = useState(false);
   const [choice, setChoice] = useState<Move | null>(null);
+  // The publisher's confirmation of flagged recommendations holds for one approved version only.
+  const [reviewed, setReviewed] = useState(false);
+  useEffect(() => setReviewed(false), [insight.approved_version]);
   const [note, setNote] = useState("");
   const toggle = useRef<HTMLButtonElement>(null);
   useUnsaved(`decision-${insight.id}`, Boolean(note.trim()));
@@ -639,6 +642,8 @@ function DecisionBar({ me, company, insight, onDone }: { me: Me; company: string
   const published = insight.published_version !== null;
   const canApprove = approver && open;
   const canPublish = publisher && s === "aprobado" && insight.published_version !== insight.approved_version;
+  const check = insight.publish_check;
+  const flagged = check && check.version === insight.approved_version ? check.flagged_recommendations : [];
   const reopening = s === "aprobado" || s === "descartado";
   const names: Record<Move, string> = {
     en_revision: reopening ? "Reabrir en revisión" : "Dejar en revisión",
@@ -691,7 +696,10 @@ function DecisionBar({ me, company, insight, onDone }: { me: Me; company: string
         <div className="review-decision-group">
           {canApprove && <button type="button" className="ws-button" disabled={busy} aria-describedby={`decide-note-${insight.id}`} onClick={approve}>Aprobar</button>}
           {!canApprove && canPublish && (
-            <button type="button" className="ws-button" disabled={busy} onClick={() => run(() => review.publish(me.id, company, insight.id), `Versión ${insight.approved_version} publicada.`)}>
+            <button type="button" className="ws-button" disabled={busy || (flagged.length > 0 && !reviewed)}
+              aria-describedby={flagged.length > 0 ? `flagged-${insight.id}` : undefined}
+              onClick={() => run(() => review.publish(me.id, company, insight.id, reviewed ? flagged : []), `Versión ${insight.approved_version} publicada.`)
+                .then(() => setReviewed(false))}>
               Publicar versión {insight.approved_version}
             </button>
           )}
@@ -719,6 +727,19 @@ function DecisionBar({ me, company, insight, onDone }: { me: Me; company: string
           {s === "aprobado" && !canPublish && (published ? "La versión aprobada está publicada." : publisher ? "" : "La publicación corresponde a quien tiene permiso para publicar.")}
           {s === "descartado" && (approver ? "Descartada. Para reabrirla, usa «Otras acciones»." : "Descartada. Solo Alejandro puede reabrirla.")}
         </p>
+      )}
+      {!canApprove && canPublish && flagged.length > 0 && (
+        // The server refuses to publish without this confirmation, text by text; it is recorded in the audit log.
+        <div className="review-warning review-cautions" role="group" id={`flagged-${insight.id}`} aria-label="Recomendaciones señaladas">
+          <p className="review-cautions-title">Antes de publicar, revisa estas recomendaciones</p>
+          <p>Mencionan equipos o áreas, pero ningún resultado por área publicado las respalda. El texto aprobado no se cambia ni se oculta.</p>
+          <ul>{flagged.map((r) => <li key={r}>{r}</li>)}</ul>
+          <p className="ws-note">{insight.publish_check?.notice ?? GROUP_DETECTOR_NOTICE}</p>
+          <label className="review-confirm">
+            <input type="checkbox" checked={reviewed} onChange={(e) => setReviewed(e.target.checked)} />
+            He revisado {flagged.length === 1 ? "esta recomendación" : "estas recomendaciones"} y confirmo que pueden publicarse tal como están.
+          </label>
+        </div>
       )}
       {choice && (
         <form className="review-decision-form" aria-label={names[choice]} onSubmit={(e: FormEvent) => { e.preventDefault(); confirm(); }}>

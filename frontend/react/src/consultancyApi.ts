@@ -287,6 +287,8 @@ export type ActionPlan = {
   published_revision: number | null;
 };
 export type InsightDetail = InsightSummary & {
+  /** Recommendations of the version to publish that name groups without published area backing (orientative check). */
+  publish_check?: { version: number; flagged_recommendations: string[]; notice: string };
   content: {
     title: string;
     type?: string;
@@ -372,7 +374,8 @@ export const review = {
     apiPost(`${company(c)}/insights/${id}/comments`, user, { text }),
   approve: (user: string, c: string, id: number, version: number) =>
     apiPost(`${company(c)}/insights/${id}/approve`, user, { version }),
-  publish: (user: string, c: string, id: number) => apiPost(`${company(c)}/insights/${id}/publish`, user),
+  publish: (user: string, c: string, id: number, reviewed: string[] = []) =>
+    apiPost(`${company(c)}/insights/${id}/publish`, user, { reviewed_recommendations: reviewed }),
   withdraw: (user: string, c: string, id: number) => apiPost(`${company(c)}/insights/${id}/withdraw`, user),
   llm: (user: string, c: string, id: number) => apiPost<LlmRun>(`${company(c)}/insights/${id}/llm-hypotheses`, user),
   /** Adds one verified idea of a recorded run to the insight (a new version); the server takes the text from the run. */

@@ -536,3 +536,29 @@ test("el menú lateral se contrae a iconos, conserva los nombres accesibles y re
   await user.click(expand);
   expect(localStorage.getItem("cci.menu-compacto")).toBeNull();
 });
+
+test("Alejandro confirma haber revisado una recomendación señalada antes de publicarla; el texto no cambia", async () => {
+  const text = "Revisar con los mandos los recursos y plazos de los equipos con menor valoración.";
+  const flaggedInsight = freshInsight("aprobado");
+  insight = {
+    ...flaggedInsight,
+    content: { ...flaggedInsight.content, recommendations: [{ text, origin: "manual" }] },
+    publish_check: { version: 1, flagged_recommendations: [text], notice: "Detector orientativo: puede no identificar todas las referencias a grupos. No es una garantía de privacidad." },
+  } as typeof insight;
+  const user = await open("alejandro");
+  const publish = screen.getByRole("button", { name: "Publicar versión 1" });
+  // The warning, the flagged text as approved and the orientative nature of the check, before anything is published.
+  const group = screen.getByRole("group", { name: "Recomendaciones señaladas" });
+  expect(publish.getAttribute("aria-describedby")).toBe(group.id);
+  expect(within(group).getByText(text)).toBeTruthy();
+  expect(within(group).getByText(/El texto aprobado no se cambia ni se oculta/)).toBeTruthy();
+  expect(within(group).getByText(/No es una garantía de privacidad/)).toBeTruthy();
+  expect((publish as HTMLButtonElement).disabled).toBe(true);
+  // Confirming enables publishing and sends the exact reviewed text.
+  await user.click(within(group).getByRole("checkbox", { name: /He revisado esta recomendación y confirmo que puede/ }));
+  expect((publish as HTMLButtonElement).disabled).toBe(false);
+  await user.click(publish);
+  const sent = reviewPosts().find((p) => p.url.endsWith("/publish"))!;
+  expect(sent).toMatchObject({ user: "alejandro", body: { reviewed_recommendations: [text] } });
+  expect(reviewPosts().filter((p) => p.url.endsWith("/versions"))).toHaveLength(0);  // nothing was rewritten
+});

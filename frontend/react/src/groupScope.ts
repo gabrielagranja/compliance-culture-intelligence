@@ -11,3 +11,6 @@ export function unbackedGroupMention(text: string, evidence: Backing[]): boolean
 
 export const GROUP_REVIEW_NOTE =
   "Pendiente de revisión por Alejandro: menciona equipos o áreas, pero ningún resultado por área publicado la respalda.";
+/** Said wherever the flag appears: the check helps the review, it guarantees nothing. */
+export const GROUP_DETECTOR_NOTICE =
+  "El detector es orientativo: busca palabras como «equipo», «área» o «departamento» y puede no identificar todas las referencias. No es una garantía de privacidad.";
