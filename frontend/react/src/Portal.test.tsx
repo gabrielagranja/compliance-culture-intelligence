@@ -6,6 +6,8 @@ import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import App from "./App";
 import { signIn } from "./testAuth";
+import { insightTitle } from "./Portal";
+import type { PortalInsight } from "./consultancyApi";
 
 const users = [
   { id: "corporativo", label: "Usuario corporativo de prueba", role: "corporativo" },
@@ -13,15 +15,19 @@ const users = [
 ];
 const series = (values: number[]) => ({ values, change_points: [null, values[1] - values[0]], total_change_points: values[1] - values[0] });
 const portal = {
-  company: { id: "empresa-fixture", name: "Empresa de prueba" },
+  company: { id: "empresa-fixture", name: "Empresa de prueba (ficticia)" },
   read_only: true,
   notice: "Contenido publicado (fixture).",
-  reports: [{ campaign_id: "2026-06", version: 2, status: "aprobado", sha256: "x", created_at: "", approved_at: "2026-12-07T10:00:00+00:00" }],
+  data_origin: "simulado",
+  origin_notice: "Datos simulados: no corresponden a ninguna empresa real.",
+  context_map: { version: "2026-12-04", status: "Propuesta de trabajo pendiente de validar con Ethical Strategists" },
+  reports: [{ campaign_id: "2026-06", version: 2, status: "aprobado", sha256: "x", created_at: "2026-12-07T09:00:00+00:00", approved_at: "2026-12-07T10:00:00+00:00" }],
   results: [
     {
       campaign: { id: "2026-06", label: "Junio de 2026" },
       dimensions: [{ id: "viabilidad", label: "Viabilidad" }],
       questionnaire_version: "pulse-v2",
+      dimension_method: "pooled",
       company: {
         status: "published",
         responses: 120,
@@ -63,10 +69,12 @@ const portal = {
       title: "Viabilidad en descenso",
       observation: "La fortaleza de Viabilidad baja respecto a enero.",
       hypotheses: [{ text: "Podría faltar tiempo para seguir los procedimientos.", kind: "hipotesis" }],
-      limitations: ["Con unas 120 respuestas el descenso no es concluyente."],
+      limitations: ["Con unas 120 respuestas el descenso no es concluyente.",
+        "Datos sintéticos de un escenario diseñado: no describen ninguna organización real ni validan la metodología."],
       recommendations: ["Revisar los objetivos con los mandos.", "Formar en el canal de consultas."],
-      evidence: { "pulse:x": { id: "pulse:x", kind: "cambio_pulse" }, "publico:x": { id: "publico:x", kind: "indicador_publico", source: "Encuesta pública de referencia" } },
-      published_at: "2026-12-07T10:00:00+00:00",
+      evidence: { "pulse:x": { id: "pulse:x", kind: "cambio_pulse", value: -6.5, campaign_ids: ["2026-01", "2026-06"], interval95: [-14, 1],
+        indicator: { id: "viabilidad", label: "el bloque Viabilidad", type: "bloque" }, population: { id: "empresa", label: "la empresa", type: "empresa" } }, "publico:x": { id: "publico:x", kind: "indicador_publico", source: "Encuesta pública de referencia" } },
+      published_at: "2026-12-07T11:00:00+00:00",
     },
   ],
   actions: [
@@ -94,7 +102,7 @@ beforeEach(() => {
     calls.push({ url, user });
     const routes: Record<string, [number, unknown]> = {
       "/api/v1/demo-users": [200, users],
-      "/api/v1/companies": [200, [{ id: "empresa-fixture", name: "Empresa de prueba", origin: "pulse_simulated" }]],
+      "/api/v1/companies": [200, [{ id: "empresa-fixture", name: "Empresa de prueba (ficticia)", origin: "pulse_simulated" }]],
       "/api/v1/companies/empresa-fixture/portal": [200, portal],
       "/api/v1/companies/empresa-fixture/campaigns": [200, []],
     };
@@ -126,38 +134,64 @@ test("la empresa consulta en solo lectura lo publicado: visión general, resulta
   const page = screen.getByRole("navigation", { name: "En esta página" });
   expect(within(page).getAllByRole("button").map((b) => b.textContent)).toEqual(["Visión general", "Resultados", "Lo que hemos escuchado", "Lo que vamos a hacer", "Informe"]);
   expect([...document.querySelectorAll(".workspace-portal > section h3")].map((h) => h.textContent)).toEqual(["Visión general", "Resultados", "Lo que hemos escuchado", "Lo que vamos a hacer", "Informe"]);
-  // Overview: company, evaluation, participation from the published snapshot.
+  // Overview: company as the client knows it, the evaluation, and only published figures.
   expect(document.querySelector(".portal-company")!.textContent).toBe("Empresa de prueba");
-  expect(screen.getByText(/Evaluación:/).textContent).toContain("junio de 2026");
-  expect(screen.getByText("120 respuestas de 150 personas convocadas")).toBeTruthy();
-  expect(screen.getByText(/Solo lectura/)).toBeTruthy();
-  // Results: chart with a table alternative and the evolution, never live data.
-  const table = screen.getByRole("table", { name: "Respuestas favorables por dimensión · Toda la empresa" });
+  expect(screen.getByText("Evaluación de junio de 2026")).toBeTruthy();
+  expect(screen.getByText("Una visión de lo que ha compartido tu plantilla y de las próximas acciones acordadas.")).toBeTruthy();
+  const kpis = [...document.querySelectorAll(".portal-kpis > div")].map((d) => d.textContent);
+  expect(kpis).toEqual([
+    "Participación80 % 120 personas respondieron de 150 convocadas",
+    "Resultados disponibles1 de 8 dimensiones de la cultura ética publicadas",
+    "Conclusiones publicadas1 revisadas por Ethical Strategists",
+    "Acciones en marcha1 de 1 acción publicada",
+  ]);
+  // Results: chart with a table alternative and the observed variation, never live data.
+  expect(screen.getByText(/Selecciona una dimensión para explorar las preguntas que la componen/)).toBeTruthy();
+  expect(screen.getByText("Ver datos en tabla")).toBeTruthy();
+  const table = screen.getByRole("table", { name: "Porcentaje de respuestas favorables por dimensión · Toda la empresa" });
+  expect(within(table).getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["Dimensión", "Enero de 2026", "Junio de 2026", "Variación observada"]);
   expect(within(table).getByText("55,5 %")).toBeTruthy();
   expect(within(table).getByText("-6,5 puntos")).toBeTruthy();
-  expect(screen.getByText(/por sí solas no indican un cambio real ni sus causas/)).toBeTruthy();
-  // What we heard: perceptions, not facts or causes; external context kept apart.
-  expect(screen.getByText(/no son hechos comprobados ni establecen causas/)).toBeTruthy();
-  expect(screen.getByText("Descenso respecto a la evaluación anterior")).toBeTruthy();
-  expect(screen.getByText("Posibles explicaciones para contrastar")).toBeTruthy();
-  expect(screen.getByText("Es contexto de fuentes públicas: no describe a tu empresa ni se compara con ella.")).toBeTruthy();
-  // What we will do: status and next action, and a recommendation without actions says so.
+  expect(screen.getByText(/por sí sola no indica un cambio real ni sus causas/)).toBeTruthy();
+  // Answers summed over a block's questions are not people.
+  expect(screen.getByText(/Calculado sobre 235 respuestas válidas sumadas de sus 2 preguntas/).textContent).toContain("no son personas");
+  // What we heard: the approver's title, the conclusion, its published backing; the rest in a disclosure.
+  expect(screen.getByText(/Reflejan percepciones y no establecen por sí solas las causas de un resultado/)).toBeTruthy();
+  const card = screen.getByRole("listitem", { name: "Viabilidad en descenso" });
+  expect(within(card).getByText("Descenso respecto a la evaluación anterior")).toBeTruthy();
+  expect(within(card).getByText("Variación observada de -6,5 puntos entre enero de 2026 y junio de 2026 · Toda la empresa")).toBeTruthy();
+  expect(within(card).getByText("Ver resultado y contexto")).toBeTruthy();
+  expect(within(card).getByText("Posibles explicaciones para contrastar")).toBeTruthy();
+  expect(within(card).getByText(/No son conclusiones/)).toBeTruthy();
+  const external = within(card).getByRole("group", { name: "Contexto de fuentes externas" });
+  expect(within(external).getByText(/No describen a tu empresa ni se comparan con ella/)).toBeTruthy();
+  expect(within(external).getByText("Relación pendiente de validar")).toBeTruthy();
+  expect(within(external).getByText("Fuente: Encuesta pública de referencia")).toBeTruthy();
+  // What we will do: recommendations apart from the published actions, with status and next action.
+  expect(screen.getByText("Aquí encontrarás las recomendaciones y acciones publicadas para dar continuidad a los resultados.")).toBeTruthy();
+  expect([...document.querySelectorAll(".portal-recommendation-text")].map((p) => p.textContent))
+    .toEqual(["Revisar los objetivos con los mandos.", "Formar en el canal de consultas."]);
   expect(screen.getByText(/Próxima acción:/).parentElement!.textContent).toContain("Taller con mandos · Dirección de Operaciones · plazo 15/1/2027");
-  const plan = screen.getByRole("region", { name: "Acciones de la recomendación: Revisar los objetivos con los mandos." });
+  const plan = screen.getByRole("region", { name: "Acciones publicadas" });
   expect(within(plan).getByText("En curso")).toBeTruthy();
-  expect(screen.getByText("Todavía no hay acciones publicadas para esta recomendación.")).toBeTruthy();
-  // Report: the approved version only.
-  expect(screen.getByRole("button", { name: "Descargar informe (PDF)" })).toBeTruthy();
+  // Report: the approved version, and a factual note when something was published after it.
+  expect(screen.getByText("Informe de resultados · junio de 2026")).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Descargar informe en PDF" })).toBeTruthy();
+  expect(screen.getByText(/puede no estar incluido/)).toBeTruthy();
+  // The origin is stated once, discreetly, and the fixed wording never calls the client fictitious or a demo.
+  expect(screen.getAllByText("Datos simulados: no corresponden a ninguna empresa real.")).toHaveLength(1);
+  const visible = document.querySelector<HTMLElement>(".workspace-portal")!.textContent!;
+  expect(visible).not.toMatch(/ficticia|demostración|sintétic/i);
   // No live data and no write controls: only navigation, chart selection, filters, the download and the copilot.
   expect(calls.some((c) => c.url.includes("/results") || c.url.includes("/campaigns"))).toBe(false);
   const content = document.querySelector<HTMLElement>(".workspace-content")!;
   const header = content.querySelector<HTMLElement>(".ws-page-header")!;
   expect(within(header).getAllByRole("button").map((b) => b.textContent)).toEqual(["← Regresar"]);
   const buttons = within(content).getAllByRole("button").filter((b) => !header.contains(b) && !page.contains(b) && !b.classList.contains("ws-plot-label"));
-  expect(buttons.map((b) => b.textContent)).toEqual(["Descargar informe (PDF)", "Preguntar"]);
+  expect(buttons.map((b) => b.textContent)).toEqual(["Descargar informe en PDF", "Preguntar"]);
   // The copilot is labelled as an experimental function with its limitation.
   expect(screen.getByRole("heading", { name: /Compliance Intelligence Copilot BETA/ })).toBeTruthy();
-  expect(screen.getByText(/puede equivocarse u omitir información/)).toBeTruthy();
+  expect(screen.getByText(/Función en evaluación\. Puede equivocarse u omitir información\. Comprueba sus respuestas con las fuentes; no sustituye las conclusiones ni el informe\./)).toBeTruthy();
 });
 
 test("solo se pueden consultar las áreas publicadas; las protegidas no aparecen y los grupos pequeños llevan aviso", async () => {
@@ -169,7 +203,7 @@ test("solo se pueden consultar las áreas publicadas; las protegidas no aparecen
   expect(screen.getByText(/Grupo de menos de 10 personas/)).toBeTruthy();
   // The area's evolution is protected in some campaign: no comparison is shown for it.
   expect(screen.getByText(/La evolución de este ámbito no se publica para proteger el anonimato/)).toBeTruthy();
-  expect(screen.queryByText(/-6,5 puntos/)).toBeNull();
+  expect(within(document.querySelector<HTMLElement>(".portal-results")!).queryByText(/-6,5 puntos/)).toBeNull();
   // A protected question keeps only its status.
   expect(screen.getByText("No se publica para proteger el anonimato.")).toBeTruthy();
 });
@@ -193,7 +227,8 @@ test("sin nada publicado, el portal lo explica en cada apartado sin inventar dat
     expect(screen.getByText(/Aparecerán aquí en cuanto se publiquen/)).toBeTruthy();
     expect(screen.getByText("Los resultados de esta evaluación todavía no se han publicado.")).toBeTruthy();
     expect(screen.getByText("Las conclusiones de esta evaluación todavía no se han publicado.")).toBeTruthy();
-    expect(screen.getByText("Las recomendaciones y el plan de acción todavía no se han publicado.")).toBeTruthy();
+    expect(screen.getByText("Todavía no se han publicado recomendaciones para esta evaluación.")).toBeTruthy();
+    expect(screen.getByText("Todavía no se han publicado acciones para esta evaluación.")).toBeTruthy();
     expect(screen.getByText("El informe de esta evaluación todavía no está disponible.")).toBeTruthy();
     expect(screen.queryByText("%")).toBeNull();
   } finally {
@@ -208,4 +243,19 @@ test("la consultora ve la vista previa del portal tal como la verá la empresa",
   await user.click(await screen.findByRole("link", { name: /^Ver resumen de Empresa de prueba/ }));
   await user.click(await screen.findByRole("link", { name: /^Vista previa del portal/ }));
   expect(await screen.findByText(/Vista previa de la consultora/)).toBeTruthy();
+});
+
+test("un título metodológico sin reescribir se muestra con palabras comprensibles; el redactado se respeta", () => {
+  const base = {
+    insight_id: 1, version: 1, type: "oportunidad", observation: "", hypotheses: [], limitations: [], recommendations: [], published_at: "",
+    evidence: { e: { id: "e", kind: "indicador_pulse", indicator: { id: "P06", label: "P06 (Viabilidad)", type: "pregunta" },
+      population: { id: "empresa", label: "la empresa", type: "empresa" } } },
+  } satisfies Omit<PortalInsight, "title">;
+  expect(insightTitle({ ...base, title: "Oportunidad de mejora en P06 (Viabilidad)", title_methodological: true }))
+    .toBe("Oportunidad de mejora en Viabilidad (pregunta 6)");
+  // Older snapshots without the flag: recognised by the engine's template.
+  expect(insightTitle({ ...base, title: "Oportunidad de mejora en P06 (Viabilidad)" })).toBe("Oportunidad de mejora en Viabilidad (pregunta 6)");
+  expect(insightTitle({ ...base, title: "Plazos ajustados en Operaciones", title_methodological: false })).toBe("Plazos ajustados en Operaciones");
+  expect(insightTitle({ ...base, title: "Oportunidad de mejora en P06 (Viabilidad)", title_methodological: false }))
+    .toBe("Oportunidad de mejora en P06 (Viabilidad)");
 });
