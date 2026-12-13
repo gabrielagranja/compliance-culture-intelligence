@@ -21,6 +21,8 @@ export type CampaignSettings = {
   custom_questions: CustomQuestion[];
   // Official questions rewritten (text) or removed (null) in this campaign: out of its figures.
   base_changes?: BaseChanges;
+  // Versions published while open: number and date only, never how many answered each one (#93).
+  versions?: { version: number; published_at: string }[];
   // The privacy notice the staff reads: fixed by the platform, shown to the consultant to read only.
   privacy_notice?: string;
 } & CampaignTexts;
@@ -28,7 +30,7 @@ export type CampaignSettings = {
 export type CampaignTexts = { introduction: string | null; open_question: string | null; thanks: string | null };
 // A question of the company's own: shown after the official twelve, never part of the indicators.
 export type CustomQuestion = { id: string; text: string; kind: "escala" | "abierta" };
-export type CustomResult = CustomQuestion & { protected: boolean; valid?: number; strength?: number; dont_know?: number; answered?: number; received?: number };
+export type CustomResult = CustomQuestion & { protected: boolean; changed?: boolean; valid?: number; strength?: number; dont_know?: number; answered?: number; received?: number };
 export type CampaignResults = AggregatedResults & {
   campaign: { company_id: string; id: string; label: string };
   synthetic_notice: string;
@@ -253,6 +255,8 @@ export type PulseCampaign = {
   thanks?: string | null;
   custom_questions?: CustomQuestion[];
   base_changes?: BaseChanges;
+  // The version shown; the response carries it back (#93).
+  version?: number | null;
   questionnaire_version: string;
   areas: { id: string; label: string }[];
   notice: string;
@@ -420,7 +424,7 @@ export const api = {
     apiGet<Campaign[]>(`/companies/${encodeURIComponent(company)}/campaigns`, user),
   campaignSettings: (user: string, company: string, campaign: string) =>
     apiGet<CampaignSettings>(`/companies/${encodeURIComponent(company)}/campaigns/${encodeURIComponent(campaign)}/settings`, user),
-  personaliseCampaign: (user: string, company: string, campaign: string, body: Partial<Pick<CampaignSettings, "label" | "welcome">> & { closes_on?: string } & Partial<Record<keyof CampaignTexts, string>> & { custom_questions?: Omit<CustomQuestion, "id">[]; base_changes?: BaseChanges }) =>
+  personaliseCampaign: (user: string, company: string, campaign: string, body: Partial<Pick<CampaignSettings, "label" | "welcome">> & { closes_on?: string } & Partial<Record<keyof CampaignTexts, string>> & { custom_questions?: Omit<CustomQuestion, "id">[]; base_changes?: BaseChanges; expected_version?: number }) =>
     apiSend<CampaignSettings>("PUT", `/companies/${encodeURIComponent(company)}/campaigns/${encodeURIComponent(campaign)}/settings`, user, body),
   openCampaign: (user: string, company: string, campaign: string) =>
     apiPost<CampaignSettings>(`/companies/${encodeURIComponent(company)}/campaigns/${encodeURIComponent(campaign)}/open`, user),
@@ -432,7 +436,7 @@ export const api = {
   discardCampaign: (user: string, company: string, campaign: string) =>
     apiSend<unknown>("DELETE", `/companies/${encodeURIComponent(company)}/campaigns/${encodeURIComponent(campaign)}`, user),
   pulseLink: (code: string) => apiGet<PulseCampaign>(`/pulse/link/${encodeURIComponent(code)}`),
-  answerPulseLink: (code: string, body: Record<string, string>) =>
+  answerPulseLink: (code: string, body: Record<string, string | number>) =>
     apiSend<{ status: string }>("POST", `/pulse/link/${encodeURIComponent(code)}/responses`, undefined, body),
   portal: (user: string, company: string) =>
     apiGet<PortalContent>(`/companies/${encodeURIComponent(company)}/portal`, user),

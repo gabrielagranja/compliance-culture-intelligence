@@ -74,7 +74,7 @@ test("the campaign link answers its campaign anonymously with only the area, the
 
 test("the link asks the campaign's questionnaire: rewritten wording, without the removed question", async () => {
   const reworded = "Tengo el tiempo y los medios para cumplir las normas en mi trabajo.";
-  const requests = server({ ...campaign, base_changes: { P06: reworded, P11: null } });
+  const requests = server({ ...campaign, version: 2, base_changes: { P06: reworded, P11: null } });
   const user = userEvent.setup();
   render(<Pulse link="codigo" />);
   expect(await screen.findByText(/11 preguntas sobre cómo vivimos/)).toBeTruthy();
@@ -96,6 +96,7 @@ test("the link asks the campaign's questionnaire: rewritten wording, without the
   expect(await screen.findByText(/Tu respuesta se ha enviado de forma anónima/)).toBeTruthy();
   const body = requests.find((r) => r.method === "POST")!.body!;
   expect(Object.keys(body)).not.toContain("P11");
+  expect(body.version).toBe(2); // the version this person saw travels with the answer
   expect(Object.keys(body).filter((k) => /^P\d\d$/.test(k))).toHaveLength(11);
 }, 20000);
 

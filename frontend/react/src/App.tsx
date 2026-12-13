@@ -176,7 +176,7 @@ function Shell() {
     </>
   );
 }
-type LiveCampaign = { data: PulseCampaign; send: (body: Record<string, string>) => Promise<unknown> };
+type LiveCampaign = { data: PulseCampaign; send: (body: Record<string, string | number>) => Promise<unknown> };
 
 function closingDate(iso: string) {
   return new Date(`${iso}T12:00:00`).toLocaleDateString("es-ES", { day: "numeric", month: "long", year: "numeric" });
@@ -320,6 +320,8 @@ export function Pulse({
           await live.send({
             campaign: live.data.campaign.id,
             area,
+            // The version this person saw: a newer one published meanwhile does not change what they answer.
+            ...(typeof live.data.version === "number" ? { version: live.data.version } : {}),
             // Only the questions this campaign asks.
             ...Object.fromEntries(base.map((q) => [q.id, answers[q.id]])),
             ...(comment.trim() ? { comment } : {}),

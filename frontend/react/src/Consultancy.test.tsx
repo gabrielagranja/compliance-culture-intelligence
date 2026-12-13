@@ -68,7 +68,7 @@ test("el resumen de empresa presenta la evolución, la última encuesta y lo que
 });
 
 // A stateful fake of the campaign lifecycle: draft → personalised → open with its link.
-function campaignServer(initial: Partial<{ status: string; label: string; welcome: string; closes_on: string | null; custom_questions: { id: string; text: string; kind: string }[]; base_changes: Record<string, string | null> }> = {}) {
+function campaignServer(initial: Partial<{ status: string; label: string; welcome: string; closes_on: string | null; custom_questions: { id: string; text: string; kind: string }[]; base_changes: Record<string, string | null>; link_code: string | null; versions: { version: number; published_at: string }[] }> = {}) {
   const state = { status: "", label: "", welcome: "", closes_on: null as string | null, link_code: null as string | null, ...initial };
   const sent: { method: string; url: string; body: unknown; user: string | null }[] = [];
   const settings = () => ({ id: "2027-03", questionnaire_version: "pulse-v2", ...state, link_code: state.status === "abierta" ? state.link_code : null,
@@ -89,7 +89,14 @@ function campaignServer(initial: Partial<{ status: string; label: string; welcom
     if (url === `${base}/2027-03/settings` && method === "GET") return reply(200, settings());
     if (url === `${base}/2027-03/settings` && method === "PUT") {
       const own = body.custom_questions?.map((q: { text: string; kind: string }, i: number) => ({ id: `E${i + 1}`, ...q }));
-      return (Object.assign(state, body, own ? { custom_questions: own } : {}), reply(200, settings()));
+      // An open campaign publishes its next version when the edited one is still the latest.
+      const versions = (state as { versions?: { version: number; published_at: string }[] }).versions;
+      if (state.status === "abierta" && versions) {
+        if (body.expected_version !== versions.at(-1)!.version) return reply(409, { error: "Se ha publicado otra versión." });
+        versions.push({ version: versions.length + 1, published_at: "2027-03-12T10:00:00Z" });
+      }
+      const { expected_version: _, ...content } = body;
+      return (Object.assign(state, content, own ? { custom_questions: own } : {}), reply(200, settings()));
     }
     if (url === `${base}/2027-03/custom-results`) return reply(200, {
       minimum: 5,
@@ -147,6 +154,28 @@ test("la consultora cambia o quita preguntas base y ve, antes de abrir, qué que
   expect(screen.getByText(/Fuera de los indicadores y de la comparación entre campañas/)).toBeTruthy();
   await user.click(screen.getByRole("button", { name: /Continuar: enviar/ }));
   expect(screen.getByText(/Fuera de los indicadores y de la comparación entre campañas/)).toBeTruthy();
+}, 30000);
+
+test("con la encuesta abierta, guardar publica una versión nueva tras confirmarlo", async () => {
+  const sent = campaignServer({ status: "abierta", label: "Marzo de 2027", link_code: "codigo-de-prueba-123456",
+    versions: [{ version: 1, published_at: "2027-03-01T09:00:00Z" }] });
+  const user = userEvent.setup();
+  render(<App />);
+  await signIn(user, "consultora");
+  location.hash = "#/consultoria/empresa-fixture/campanas/2027-03";
+  await user.click(await screen.findByRole("button", { name: /Configuración/ }));
+  expect(screen.getByText(/Encuesta abierta · versión 1\./)).toBeTruthy();
+  expect(screen.getByText(/Quien ya empezó termina con la versión que vio/)).toBeTruthy();
+  await user.type(screen.getByLabelText("Mensaje de bienvenida (opcional)"), "Gracias por participar.");
+  await user.click(screen.getByRole("button", { name: "Publicar versión 2" }));
+  // Nothing is sent before confirming.
+  expect(sent.some((s) => s.method === "PUT")).toBe(false);
+  const confirm = screen.getByRole("group", { name: "Confirmar nueva versión" });
+  expect(confirm.textContent).toContain("quien ya empezó termina con la versión 1");
+  await user.click(within(confirm).getByRole("button", { name: "Sí, publicar la versión 2" }));
+  expect(await screen.findByText("Versión 2 publicada: el enlace ya la muestra.")).toBeTruthy();
+  expect(sent.find((s) => s.method === "PUT")?.body).toEqual({ welcome: "Gracias por participar.", expected_version: 1 });
+  expect(await screen.findByText(/Encuesta abierta · versión 2\./)).toBeTruthy();
 }, 30000);
 
 test("la consultora crea la encuesta, la personaliza, la previsualiza y la abre con enlace y QR", async () => {
