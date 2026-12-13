@@ -19,6 +19,14 @@ El portal corporativo SHALL mostrar a los usuarios de una empresa solo los resul
 - **WHEN** Alejandro publica una selección de dimensiones de una campaña, con su evolución
 - **THEN** la empresa ve solo esas dimensiones, con las áreas protegidas reducidas a su estado
 
+#### Scenario: Consulta por área
+- **WHEN** la empresa filtra los resultados publicados por área
+- **THEN** solo puede elegir áreas publicadas, las áreas pequeñas llevan aviso de cautela y la evolución de un área protegida en alguna campaña no se muestra
+
+#### Scenario: Sin contenido publicado
+- **WHEN** una evaluación no tiene resultados, conclusiones, plan o informe publicados
+- **THEN** cada apartado lo indica sin mostrar valores
+
 ### Requirement: Informe aprobado descargable
 El sistema SHALL generar un informe versionado a partir del contenido publicado de una campaña y SHALL permitir descargar solo versiones aprobadas por el consultor.
 
