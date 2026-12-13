@@ -1,5 +1,6 @@
 // Professional review of insights and their action plans (add-consultancy-mvp 4.2, 4.4 and 5.1).
 // The interface only offers what the identity may do; the server checks every action anyway.
+import { GROUP_REVIEW_NOTE, unbackedGroupMention } from "./groupScope";
 import { useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Link } from "wouter";
 import AnalysisHeader from "./AnalysisHeader";
@@ -436,7 +437,12 @@ function InsightPanel({ me, company, id, onChanged, focusPlan = false }: { me: M
           <section className="review-section" aria-labelledby={`recommend-${insight.id}`}>
             <h4 id={`recommend-${insight.id}`}>Recomendaciones</h4>
             {content.recommendations.length > 0
-              ? <ul>{content.recommendations.map((r) => <li key={r.text}>{r.text}</li>)}</ul>
+              ? <ul>{content.recommendations.map((r) => (
+                  <li key={r.text}>
+                    {r.text}
+                    {unbackedGroupMention(r.text, insight.evidence_detail ?? []) && <p className="review-warning" role="note">{GROUP_REVIEW_NOTE}</p>}
+                  </li>
+                ))}</ul>
               : <p className="ws-note">Todavía no hay recomendaciones.</p>}
             {editNotice && <p role="status">{editNotice}</p>}
             {insight.status !== "descartado" && (
