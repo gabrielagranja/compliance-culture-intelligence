@@ -478,6 +478,8 @@ test("las pestañas del análisis mantienen los grupos protegidos fuera de la ta
   const protectedRow = screen.getByRole("row", { name: /Área de prueba B/i });
   expect(protectedRow.textContent).toContain("Protegido");
   expect(protectedRow.textContent).not.toMatch(/\b4\b/);
+  expect(screen.getByRole("row", { name: /Área de prueba A/i }).textContent).toContain("80 %");
+  expect(screen.getByText(/Datos de prueba \(fixture\).*Cuestionario pulse-v2/)).toBeTruthy();
   await user.click(screen.getByRole("button", { name: "Cerrar sesión" }));
   expect(location.hash).toBe("#/consultoria/sesion-cerrada");
   expect(screen.getByRole("heading", { name: "Has cerrado sesión." })).toBeTruthy();
