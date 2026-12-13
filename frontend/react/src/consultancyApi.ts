@@ -57,35 +57,58 @@ type PortalDimension = {
   strength_percent?: number;
   improvement_percent?: number;
 };
-type PortalPopulation = {
+export type PortalQuestion = {
+  id: string;
+  dimension: string;
+  status: string;
+  strength_percent?: number;
+  improvement_percent?: number;
+  valid?: number;
+  dont_know_percent?: number;
+};
+export type PortalPopulation = {
   id?: string;
   label?: string;
   status: string;
   responses?: number;
+  headcount?: number;
   participation_percent?: number;
   dimensions?: PortalDimension[];
+  questions?: PortalQuestion[];
 };
+export type PortalSeries = { id?: string; label?: string; status: string; participation_percent?: number[]; dimensions?: Record<string, Series> };
 export type PortalResults = {
   campaign: { id: string; label: string };
   dimensions: { id: string; label: string }[];
   company: PortalPopulation;
   areas?: PortalPopulation[];
+  /** Areas under the small-area threshold: shown with a recommendation to group them. */
+  alerts?: { area: string; type: string; below: number }[];
+  questionnaire_version?: string;
+  privacy?: { minimum_publication: number; minimum_publication_status: string; small_area_alert: number };
   evolution?: {
     campaigns: { id: string; label: string }[];
-    company: { status: string; dimensions?: Record<string, Series> };
+    status: string;
+    company: PortalSeries;
+    areas?: PortalSeries[];
   };
   synthetic_notice: string;
   published_at: string;
 };
+export type PortalEvidence = { id: string; kind: string; source?: string; scope?: string; value?: number; denominator?: number; denominator_unit?: string };
 export type PortalInsight = {
   insight_id: number;
   version: number;
+  campaign_id?: string;
+  type?: string;
   title: string;
   observation: string;
+  /** External context: never a comparison with the company. */
+  context?: { kind: string; statement: string; evidence: string[] }[];
   hypotheses: { text: string; kind: string }[];
   limitations: string[];
   recommendations: string[];
-  evidence: Record<string, unknown>;
+  evidence: Record<string, PortalEvidence>;
   published_at: string;
 };
 export type PortalAction = {

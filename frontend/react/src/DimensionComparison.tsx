@@ -10,10 +10,10 @@ const shortLabel = (label: string) => label.replace(/ de \d{4}$/, "");
 const TICKS = [0, 20, 40, 60, 80, 100];
 
 /** Dot plot: one row per dimension, one dot per campaign; the oldest campaign is the lightest green. */
-function DotPlot({ dimensions, campaigns, values, selectedId, onSelect }: {
-  dimensions: Dimension[];
+export function DotPlot<D extends { id: string }>({ dimensions, campaigns, values, selectedId, onSelect }: {
+  dimensions: D[];
   campaigns: string[];
-  values: (item: Dimension) => (number | null)[];
+  values: (item: D) => (number | null)[];
   selectedId?: string;
   onSelect?: (id: string) => void;
 }) {

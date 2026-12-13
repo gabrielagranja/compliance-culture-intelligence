@@ -50,7 +50,11 @@ export default function CopilotPanel({
   };
   return (
     <section className="portal-block" aria-labelledby="copilot-title">
-      <h3 id="copilot-title">Compliance Intelligence Copilot (en evaluación)</h3>
+      <h3 id="copilot-title">Compliance Intelligence Copilot <span className="review-beta">BETA</span></h3>
+      <p className="review-warning" role="note">
+        Función en evaluación: puede equivocarse u omitir información. Comprueba cada respuesta con su fuente; no sustituye
+        las conclusiones publicadas ni el informe.
+      </p>
       <p className="source">
         {audience === "consultora"
           ? "Consulta las políticas de la empresa y lo que ya está publicado mientras analizas. Las cifras se copian de la última publicación; los resultados en análisis no salen de esta pantalla. Sin respuestas individuales ni grupos protegidos."
