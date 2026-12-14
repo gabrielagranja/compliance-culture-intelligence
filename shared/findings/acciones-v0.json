@@ -1,0 +1,355 @@
+{
+ "version": "acciones-v0",
+ "status": "prueba",
+ "notice": "Contenido de prueba (sintético), pendiente de validar por Ethical Strategists. No es una recomendación de Ethical Strategists ni debe presentarse como tal.",
+ "how_to_replace": "Sustituir este archivo por el catálogo validado (mismo formato, estado «validada», versión nueva). El código no depende de su contenido.",
+ "entry_status": [
+  "prueba",
+  "candidata",
+  "validada"
+ ],
+ "applies_to": [
+  "oportunidad",
+  "deterioro"
+ ],
+ "actions": [
+  {
+   "id": "ACC-CLA-1",
+   "dimension": "claridad",
+   "text": "Revisar con Compliance los casos dudosos más habituales (regalos, conflictos de interés) y comprobar si las pautas actuales los cubren.",
+   "applies_to": [
+    "oportunidad",
+    "deterioro"
+   ],
+   "status": "prueba",
+   "origin": "sintetica",
+   "inspired_by": "plantilla:findings-templates-v1:claridad",
+   "validated_by": null,
+   "validated_at": null
+  },
+  {
+   "id": "ACC-CLA-2",
+   "dimension": "claridad",
+   "text": "Preparar ejemplos breves de situaciones frecuentes y comprobar con una muestra de personas si resultan claros.",
+   "applies_to": [
+    "oportunidad",
+    "deterioro"
+   ],
+   "status": "prueba",
+   "origin": "sintetica",
+   "inspired_by": "plantilla:findings-templates-v1:claridad",
+   "validated_by": null,
+   "validated_at": null
+  },
+  {
+   "id": "ACC-CLA-3",
+   "dimension": "claridad",
+   "text": "Comprobar que las pautas están disponibles donde se consultan en el día a día y que se explican al incorporarse a la empresa.",
+   "applies_to": [
+    "oportunidad",
+    "deterioro"
+   ],
+   "status": "prueba",
+   "origin": "sintetica",
+   "inspired_by": "plantilla:findings-templates-v1:claridad",
+   "validated_by": null,
+   "validated_at": null
+  },
+  {
+   "id": "ACC-DIR-1",
+   "dimension": "congruencia_direccion",
+   "text": "Explorar en sesiones de contraste qué decisiones concretas se perciben como poco coherentes con los valores declarados.",
+   "applies_to": [
+    "oportunidad",
+    "deterioro"
+   ],
+   "status": "prueba",
+   "origin": "sintetica",
+   "inspired_by": "plantilla:findings-templates-v1:congruencia_direccion",
+   "validated_by": null,
+   "validated_at": null
+  },
+  {
+   "id": "ACC-DIR-2",
+   "dimension": "congruencia_direccion",
+   "text": "Valorar explicar, cuando se comunique una decisión relevante, cómo encaja con los valores y las normas de la empresa.",
+   "applies_to": [
+    "oportunidad",
+    "deterioro"
+   ],
+   "status": "prueba",
+   "origin": "sintetica",
+   "inspired_by": "plantilla:findings-templates-v1:congruencia_direccion",
+   "validated_by": null,
+   "validated_at": null
+  },
+  {
+   "id": "ACC-DIR-3",
+   "dimension": "congruencia_direccion",
+   "text": "Revisar con la dirección qué mensajes sobre cumplimiento se transmiten y con qué frecuencia.",
+   "applies_to": [
+    "oportunidad",
+    "deterioro"
+   ],
+   "status": "prueba",
+   "origin": "sintetica",
+   "inspired_by": "plantilla:findings-templates-v1:congruencia_direccion",
+   "validated_by": null,
+   "validated_at": null
+  },
+  {
+   "id": "ACC-MAN-1",
+   "dimension": "congruencia_mando",
+   "text": "Contrastar con los mandos intermedios cómo gestionan los conflictos entre objetivos y normas.",
+   "applies_to": [
+    "oportunidad",
+    "deterioro"
+   ],
+   "status": "prueba",
+   "origin": "sintetica",
+   "inspired_by": "plantilla:findings-templates-v1:congruencia_mando",
+   "validated_by": null,
+   "validated_at": null
+  },
+  {
+   "id": "ACC-MAN-2",
+   "dimension": "congruencia_mando",
+   "text": "Valorar ofrecer a los mandos pautas breves para decidir cuando un objetivo choca con una norma.",
+   "applies_to": [
+    "oportunidad",
+    "deterioro"
+   ],
+   "status": "prueba",
+   "origin": "sintetica",
+   "inspired_by": "plantilla:findings-templates-v1:congruencia_mando",
+   "validated_by": null,
+   "validated_at": null
+  },
+  {
+   "id": "ACC-MAN-3",
+   "dimension": "congruencia_mando",
+   "text": "Comprobar que los objetivos de cada mando incluyen expresamente el cumplimiento, no solo los resultados.",
+   "applies_to": [
+    "oportunidad",
+    "deterioro"
+   ],
+   "status": "prueba",
+   "origin": "sintetica",
+   "inspired_by": "plantilla:findings-templates-v1:congruencia_mando",
+   "validated_by": null,
+   "validated_at": null
+  },
+  {
+   "id": "ACC-VIA-1",
+   "dimension": "viabilidad",
+   "text": "Revisar si los objetivos y los recursos disponibles permiten cumplir los procedimientos.",
+   "applies_to": [
+    "oportunidad",
+    "deterioro"
+   ],
+   "status": "prueba",
+   "origin": "sintetica",
+   "inspired_by": "plantilla:findings-templates-v1:viabilidad",
+   "validated_by": null,
+   "validated_at": null
+  },
+  {
+   "id": "ACC-VIA-2",
+   "dimension": "viabilidad",
+   "text": "Contrastar si los plazos habituales dejan margen para seguir los procedimientos.",
+   "applies_to": [
+    "oportunidad",
+    "deterioro"
+   ],
+   "status": "prueba",
+   "origin": "sintetica",
+   "inspired_by": "plantilla:findings-templates-v1:viabilidad",
+   "validated_by": null,
+   "validated_at": null
+  },
+  {
+   "id": "ACC-VIA-3",
+   "dimension": "viabilidad",
+   "text": "Identificar con Compliance qué procedimientos se perciben como más difíciles de cumplir y valorar simplificarlos.",
+   "applies_to": [
+    "oportunidad",
+    "deterioro"
+   ],
+   "status": "prueba",
+   "origin": "sintetica",
+   "inspired_by": "plantilla:findings-templates-v1:viabilidad",
+   "validated_by": null,
+   "validated_at": null
+  },
+  {
+   "id": "ACC-APO-1",
+   "dimension": "apoyo",
+   "text": "Comprobar la difusión y la accesibilidad de los referentes y canales de consulta.",
+   "applies_to": [
+    "oportunidad",
+    "deterioro"
+   ],
+   "status": "prueba",
+   "origin": "sintetica",
+   "inspired_by": "plantilla:findings-templates-v1:apoyo",
+   "validated_by": null,
+   "validated_at": null
+  },
+  {
+   "id": "ACC-APO-2",
+   "dimension": "apoyo",
+   "text": "Valorar una comunicación periódica que recuerde a quién acudir ante una duda y cómo.",
+   "applies_to": [
+    "oportunidad",
+    "deterioro"
+   ],
+   "status": "prueba",
+   "origin": "sintetica",
+   "inspired_by": "plantilla:findings-templates-v1:apoyo",
+   "validated_by": null,
+   "validated_at": null
+  },
+  {
+   "id": "ACC-APO-3",
+   "dimension": "apoyo",
+   "text": "Revisar el tiempo de respuesta a las consultas y si se comunica a quien consulta.",
+   "applies_to": [
+    "oportunidad",
+    "deterioro"
+   ],
+   "status": "prueba",
+   "origin": "sintetica",
+   "inspired_by": "plantilla:findings-templates-v1:apoyo",
+   "validated_by": null,
+   "validated_at": null
+  },
+  {
+   "id": "ACC-TRA-1",
+   "dimension": "transparencia",
+   "text": "Revisar cómo se comunican, de forma agregada y sin identificar a nadie, los casos gestionados.",
+   "applies_to": [
+    "oportunidad",
+    "deterioro"
+   ],
+   "status": "prueba",
+   "origin": "sintetica",
+   "inspired_by": "plantilla:findings-templates-v1:transparencia",
+   "validated_by": null,
+   "validated_at": null
+  },
+  {
+   "id": "ACC-TRA-2",
+   "dimension": "transparencia",
+   "text": "Valorar publicar un resumen periódico de consultas y casos resueltos con datos agregados.",
+   "applies_to": [
+    "oportunidad",
+    "deterioro"
+   ],
+   "status": "prueba",
+   "origin": "sintetica",
+   "inspired_by": "plantilla:findings-templates-v1:transparencia",
+   "validated_by": null,
+   "validated_at": null
+  },
+  {
+   "id": "ACC-TRA-3",
+   "dimension": "transparencia",
+   "text": "Comprobar que se explica qué ocurre después de comunicar una preocupación.",
+   "applies_to": [
+    "oportunidad",
+    "deterioro"
+   ],
+   "status": "prueba",
+   "origin": "sintetica",
+   "inspired_by": "plantilla:findings-templates-v1:transparencia",
+   "validated_by": null,
+   "validated_at": null
+  },
+  {
+   "id": "ACC-DIS-1",
+   "dimension": "capacidad_discusion",
+   "text": "Explorar qué facilitaría hablar de errores y dilemas sin temor.",
+   "applies_to": [
+    "oportunidad",
+    "deterioro"
+   ],
+   "status": "prueba",
+   "origin": "sintetica",
+   "inspired_by": "plantilla:findings-templates-v1:capacidad_discusion",
+   "validated_by": null,
+   "validated_at": null
+  },
+  {
+   "id": "ACC-DIS-2",
+   "dimension": "capacidad_discusion",
+   "text": "Valorar espacios regulares de conversación sobre dilemas, con casos ficticios o anonimizados.",
+   "applies_to": [
+    "oportunidad",
+    "deterioro"
+   ],
+   "status": "prueba",
+   "origin": "sintetica",
+   "inspired_by": "plantilla:findings-templates-v1:capacidad_discusion",
+   "validated_by": null,
+   "validated_at": null
+  },
+  {
+   "id": "ACC-DIS-3",
+   "dimension": "capacidad_discusion",
+   "text": "Revisar cómo se reciben y agradecen las preguntas y los avisos para que plantearlos resulte seguro.",
+   "applies_to": [
+    "oportunidad",
+    "deterioro"
+   ],
+   "status": "prueba",
+   "origin": "sintetica",
+   "inspired_by": "plantilla:findings-templates-v1:capacidad_discusion",
+   "validated_by": null,
+   "validated_at": null
+  },
+  {
+   "id": "ACC-SAN-1",
+   "dimension": "sancionabilidad",
+   "text": "Revisar la coherencia percibida de las consecuencias y los mecanismos de reconocimiento.",
+   "applies_to": [
+    "oportunidad",
+    "deterioro"
+   ],
+   "status": "prueba",
+   "origin": "sintetica",
+   "inspired_by": "plantilla:findings-templates-v1:sancionabilidad",
+   "validated_by": null,
+   "validated_at": null
+  },
+  {
+   "id": "ACC-SAN-2",
+   "dimension": "sancionabilidad",
+   "text": "Valorar dar a conocer, de forma agregada, qué consecuencias tiene el incumplimiento y cómo se decide.",
+   "applies_to": [
+    "oportunidad",
+    "deterioro"
+   ],
+   "status": "prueba",
+   "origin": "sintetica",
+   "inspired_by": "plantilla:findings-templates-v1:sancionabilidad",
+   "validated_by": null,
+   "validated_at": null
+  },
+  {
+   "id": "ACC-SAN-3",
+   "dimension": "sancionabilidad",
+   "text": "Estudiar formas de reconocer el comportamiento ético en la evaluación de desempeño.",
+   "applies_to": [
+    "oportunidad",
+    "deterioro"
+   ],
+   "status": "prueba",
+   "origin": "sintetica",
+   "inspired_by": "plantilla:findings-templates-v1:sancionabilidad",
+   "validated_by": null,
+   "validated_at": null
+  }
+ ],
+ "candidates": [],
+ "candidates_note": "Recomendaciones publicadas, anonimizadas y sin nombre de empresa, que esperan la validación de Ethical Strategists. No se usan hasta pasar a «validada». Cada una guarda el identificador de su recomendación de origen."
+}
