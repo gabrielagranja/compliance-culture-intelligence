@@ -64,6 +64,7 @@ El protocolo no es comparable con el del 3B: aquella fue una prueba de tres hall
 ### Recomendación para la demo
 
 - **Copiloto con Ollama**, con el rótulo de modo visible. Las preguntas de resultados no usan el modelo, así que responden al instante.
-- **Avisar de la latencia** de las preguntas de políticas.
+- **Avisar de la latencia** de las preguntas de políticas: **planificar unos dos minutos por consulta**. La evaluación de 18 consultas midió del orden de 40 s por respuesta generada; una consulta medida el 14-12-2026 con el modelo cargado y cuatro citas tardó 128 s. Es inferencia en CPU (sin GPU), y varía con la carga del equipo. Con Ollama activo el tiempo de espera por consulta es el de `CCI_OLLAMA_TIMEOUT` (600 s).
+- **Las acciones sugeridas no usan el modelo** y responden al instante (ver [catálogo de acciones](catalogo-de-acciones.md)).
 - **Modo extractivo como alternativa** si el equipo va cargado: `--copilot-generator extractive`. Responde al instante y está rotulado.
 - **Hipótesis con el modelo** solo como demostración en diferido: cuatro minutos por hallazgo no permiten usarlas en directo.

@@ -29,6 +29,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import Engine, select
 
 from cci import pilot
+from cci.action_catalog import ActionCatalog
 from cci.analytics import campaign_evolution
 from cci.findings import FINDING_RULES, Resources, build_catalog, findings_report
 from cci.review import ReviewError, Reviewer, ReviewStore
@@ -641,13 +642,16 @@ def create_app(database: Path, rules: PrivacyRules = PRIVACY_RULES, generator: A
         return {"company_id": company_id, "campaign_id": campaign_id, "published": False}
 
     copilot = Copilot(Assistant.default(generator=copilot_generator))
+    action_catalog = ActionCatalog.load()
 
     @app.post(f"{API_PREFIX}/companies/{{company_id}}/copilot")
     def ask_copilot(company_id: str, body: CopilotQuestion, user: Reader) -> dict[str, Any]:
         """Copilot in the company context (7.3): policies plus the company's published results, nothing else.
         Questions and answers are not stored or logged."""
         try:
-            return copilot.ask(body.question, portal.published_results(company_id))
+            # Suggested actions are for the consultancy only: the company never receives them.
+            return copilot.ask(body.question, portal.published_results(company_id),
+                               action_catalog if user.role == "consultor" else None)
         except AssistantError as error:
             raise HTTPException(422, str(error)) from error
 

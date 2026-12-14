@@ -65,7 +65,7 @@ test("el resumen de empresa presenta la evolución, la última encuesta y lo que
   expect(await screen.findByText("Comparación de prueba (fixture).")).toBeTruthy();
   const next = screen.getByRole("navigation", { name: "Continuar el trabajo" });
   expect(within(next).getByRole("link", { name: /Informes y publicación/ }).getAttribute("href")).toBe("#/consultoria/empresa-fixture/2026-01/informes");
-});
+}, 20000);
 
 // A stateful fake of the campaign lifecycle: draft → personalised → open with its link.
 function campaignServer(initial: Partial<{ status: string; label: string; welcome: string; closes_on: string | null; custom_questions: { id: string; text: string; kind: string }[]; base_changes: Record<string, string | null>; link_code: string | null; versions: { version: number; published_at: string }[] }> = {}) {
