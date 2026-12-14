@@ -79,7 +79,7 @@ function SurveyLink({ code }: { code: string }) {
   return (
     <>
       <header className="brand-header">
-        <img src={logo} alt="Ethical Strategists" />
+        <img className="brand-logo-negative" src={logo} alt="Ethical Strategists" />
         <p>Pulse</p>
       </header>
       <main id="content" tabIndex={-1} data-view="encuesta" className="survey-link">
@@ -117,7 +117,7 @@ function Shell() {
         Saltar al contenido
       </a>
       {view !== "consultoria" && <header className="brand-header">
-        <img src={logo} alt="Ethical Strategists" />
+        <img className="brand-logo-negative" src={logo} alt="Ethical Strategists" />
         <p>{view === "pulse" ? "Pulse" : "Compliance Culture Intelligence"}</p>
       </header>}
       {view !== "consultoria" && <nav aria-label="Navegación principal">
@@ -196,7 +196,7 @@ export function Pulse({
   link?: string;
   // notice: the privacy notice the staff reads; start: where the consultant's preview opens (welcome,
   // first part or closing screen). Neither exists outside the preview.
-  preview?: { company: string; campaign: string; welcome?: string; closes_on?: string | null; custom_questions?: CustomQuestion[]; base_changes?: BaseChanges;
+  preview?: { company: string; logo?: string | null; campaign: string; welcome?: string; closes_on?: string | null; custom_questions?: CustomQuestion[]; base_changes?: BaseChanges;
     notice?: string; start?: 0 | 1 | 5 } & Partial<Record<"introduction" | "open_question" | "thanks", string | null>>;
 }) {
   const [step, setStep] = useState<number>(preview?.start ?? 0),
@@ -473,9 +473,12 @@ export function Pulse({
             {/* Top banner: the photo approved for the Pulse start, without Dot for now (Gabriela, 12-12-2026). */}
             <div className="pulse-banner">
               <EditorialPhoto slot="pulse" caption={false} />
-              {/* Customisation area requested by the client: the company's name, and its logo once one can be
-                  uploaded and is authorised (REQ-29). No placeholder pretends a logo exists. */}
+              {/* Customisation area requested by the client (REQ-29): the company's logo, when it has one, and
+                  its name. No placeholder pretends a logo exists. */}
               <div className="pulse-brand">
+                {(live ? live.data.company.logo : preview?.logo) && (
+                  <img className="pulse-brand-logo" src={(live ? live.data.company.logo : preview?.logo)!} alt={`Logo de ${companyName}`} />
+                )}
                 <strong>{live ? liveCompany : preview ? preview.company : "Tu empresa"}</strong>
               </div>
             </div>

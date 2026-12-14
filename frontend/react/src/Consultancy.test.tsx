@@ -107,12 +107,43 @@ function campaignServer(initial: Partial<{ status: string; label: string; welcom
     });
     if (url === `${base}/2027-03/open`) return (Object.assign(state, { status: "abierta", link_code: "codigo-de-prueba-123456" }), reply(200, settings()));
     if (url === `${base}/2027-03/link`) return (Object.assign(state, { link_code: state.link_code ?? "codigo-generado-654321" }), reply(200, settings()));
+    if (url === "/api/v1/companies/empresa-fixture/logo") {
+      if (method === "PUT") logoState.logo = body.data_url;
+      if (method === "DELETE") return (logoState.logo = null, new Response(null, { status: 204 }));
+      return reply(200, { logo: logoState.logo });
+    }
     const route = routes[url];
     const [status, data] = route ? route(user) : [404, {}];
     return reply(status, data);
   });
   return sent;
 }
+const logoState: { logo: string | null } = { logo: null };
+
+test("la consultora sube el logo de la empresa: se ve en la vista previa y se puede quitar (REQ-29)", async () => {
+  logoState.logo = null;
+  const sent = campaignServer({ status: "borrador", label: "Marzo de 2027" });
+  const user = userEvent.setup();
+  render(<App />);
+  await signIn(user, "consultora");
+  location.hash = "#/consultoria/empresa-fixture/campanas/2027-03";
+  await screen.findByRole("heading", { level: 3, name: "Personaliza la encuesta" });
+  expect(screen.getByText(/Sin logo: la encuesta muestra solo el nombre/)).toBeTruthy();
+  const input = screen.getByLabelText("Subir logo") as HTMLInputElement;
+  // A format the server would refuse is stopped before sending.
+  await userEvent.setup({ applyAccept: false }).upload(input, new File(["<svg/>"], "logo.svg", { type: "image/svg+xml" }));
+  expect((await screen.findByRole("alert")).textContent).toContain("PNG, JPEG o WebP");
+  expect(sent.some((s) => s.method === "PUT" && s.url.endsWith("/logo"))).toBe(false);
+  await user.upload(input, new File([new Uint8Array([0x89, 0x50, 0x4e, 0x47])], "logo.png", { type: "image/png" }));
+  expect(await screen.findByText(/Logo guardado/)).toBeTruthy();
+  const put = sent.find((s) => s.method === "PUT" && s.url.endsWith("/logo"));
+  expect((put?.body as { data_url: string }).data_url).toMatch(/^data:image\/png;base64,/);
+  const preview = screen.getByRole("region", { name: "Cuestionario en vista previa" });
+  expect(within(preview).getByRole("img", { name: /^Logo de / }).getAttribute("src")).toMatch(/^data:image\/png/);
+  await user.click(screen.getByRole("button", { name: "Quitar logo" }));
+  expect(await screen.findByText("Logo quitado.")).toBeTruthy();
+  expect(within(preview).queryByRole("img", { name: /^Logo de / })).toBeNull();
+}, 30000);
 
 test("la consultora cambia o quita preguntas base y ve, antes de abrir, qué queda fuera de los indicadores", async () => {
   const sent = campaignServer({ status: "borrador", label: "Marzo de 2027" });

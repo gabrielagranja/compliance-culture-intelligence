@@ -344,3 +344,23 @@ test("a link with no open campaign says so and tells the person what to do", asy
   expect(screen.getByText(/pide el enlace actualizado a quien te lo envió/)).toBeTruthy();
   expect(screen.queryByLabelText("Tu área")).toBeNull();
 });
+
+test("the link shows the company's logo next to its name, and no image when it has none (REQ-29)", async () => {
+  const logo = "data:image/png;base64,iVBORw0KGgo=";
+  server({ ...campaign, company: { name: "Empresa de prueba", logo } });
+  render(<Pulse link="codigo" />);
+  const image = (await screen.findByAltText("Logo de Empresa de prueba")) as HTMLImageElement;
+  expect(image.getAttribute("src")).toBe(logo);
+  cleanup();
+  server();
+  render(<Pulse link="codigo" />);
+  expect(await screen.findByText("Tu respuesta es anónima.")).toBeTruthy();
+  expect(document.querySelector(".pulse-brand img")).toBeNull();
+});
+
+test("the survey link shows the white version of the Ethical Strategists wordmark on the navy header", async () => {
+  server();
+  location.hash = "#/encuesta/codigo";
+  render(<App />);
+  expect((await screen.findByAltText("Ethical Strategists")).classList.contains("brand-logo-negative")).toBe(true);
+});

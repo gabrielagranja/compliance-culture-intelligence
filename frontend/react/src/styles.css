@@ -1102,6 +1102,9 @@ a.button-primary {
   padding: 10px 12px;
   border-radius: 2px;
 }
+/* White version of the wordmark on the navy header (Gabriela, 14-12-2026): the original PNG recoloured by CSS,
+   without a new file. */
+#root > .brand-header img.brand-logo-negative { background: none; padding: 0; filter: brightness(0) invert(1); }
 #root > .brand-header p { color: var(--white); font-size: clamp(.85rem, 1.5vw, 1.15rem); }
 #root > nav { max-width: none; }
 #root > main[data-view="consultoria"],
@@ -1170,6 +1173,8 @@ main.survey-link .pulse-welcome-frame { border-top: 0; border-radius: 0 0 var(--
   padding: .6rem 1rem; background: rgba(255, 255, 255, .96);
   border-radius: var(--radius); box-shadow: 0 2px 10px rgba(16, 38, 77, .12);
 }
+/* The company's logo (REQ-29): its own colours, never recoloured, scaled to the label. */
+.pulse-brand-logo { display: block; max-height: clamp(28px, 5cqi, 44px); max-width: 160px; width: auto; height: auto; object-fit: contain; }
 .pulse-brand strong { font-size: clamp(1rem, 2cqi, 1.25rem); color: var(--navy); line-height: 1.25; }
 .pulse-welcome-body {
   display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
