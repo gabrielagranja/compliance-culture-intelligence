@@ -683,6 +683,45 @@ const phases: { id: Phase; title: string; text: string }[] = [
   { id: "encuesta", title: "Encuesta", text: "Área y preguntas" },
   { id: "cierre", title: "Cierre", text: "Agradecimiento" },
 ];
+// The company's logo (REQ-29): one per company, saved at once and shown on every one of its surveys, open ones
+// included. PNG, JPEG or WebP up to 300 KB; the server checks the file again.
+const LOGO_TYPES = ["image/png", "image/jpeg", "image/webp"], LOGO_MAX = 300 * 1024;
+function CompanyLogoField({ user, company, companyName, logo, setLogo }: {
+  user: string; company: string; companyName: string; logo: string | null; setLogo: (logo: string | null) => void;
+}) {
+  const [notice, setNotice] = useState<{ error: boolean; text: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const input = useRef<HTMLInputElement>(null);
+  const run = async (action: () => Promise<string | null>, done: string) => {
+    setBusy(true);
+    try { setLogo(await action()); setNotice({ error: false, text: done }); }
+    catch (e) { setNotice({ error: true, text: e instanceof Error ? e.message : "No se ha podido guardar el logo." }); }
+    finally { setBusy(false); if (input.current) input.current.value = ""; }
+  };
+  const choose = (file: File | undefined) => {
+    if (!file) return;
+    if (!LOGO_TYPES.includes(file.type)) return setNotice({ error: true, text: "El logo debe ser una imagen PNG, JPEG o WebP." });
+    if (file.size > LOGO_MAX) return setNotice({ error: true, text: "El logo ocupa más de 300 KB." });
+    const reader = new FileReader();
+    reader.onload = () => void run(async () => (await api.setCompanyLogo(user, company, String(reader.result))).logo, "Logo guardado. Ya aparece en las encuestas de la empresa.");
+    reader.onerror = () => setNotice({ error: true, text: "No se ha podido leer el archivo." });
+    reader.readAsDataURL(file);
+  };
+  return <div className="campaign-logo-field">
+    <span className="campaign-logo-label">Logo de la empresa (opcional)</span>
+    {logo ? <img className="campaign-logo-current" src={logo} alt={`Logo actual de ${companyName}`} /> : <p className="ws-note">Sin logo: la encuesta muestra solo el nombre.</p>}
+    <div className="ws-buttons">
+      <label htmlFor="campaign-logo" className="ws-button ws-button-secondary">{logo ? "Cambiar logo" : "Subir logo"}</label>
+      <input ref={input} id="campaign-logo" className="workspace-sr-only" type="file" accept={LOGO_TYPES.join(",")} disabled={busy}
+        onChange={(e) => choose(e.target.files?.[0])} aria-describedby="campaign-logo-help" />
+      {logo && <button type="button" className="text-button" disabled={busy}
+        onClick={() => void run(async () => { await api.removeCompanyLogo(user, company); return null; }, "Logo quitado.")}>Quitar logo</button>}
+    </div>
+    <p id="campaign-logo-help" className="ws-note">PNG, JPEG o WebP de hasta 300 KB. Se guarda al elegirlo y se aplica a todas las encuestas de {companyName}, también a las abiertas. Usa solo un logo que la empresa haya autorizado.</p>
+    {notice && <p role={notice.error ? "alert" : "status"}>{notice.text}</p>}
+  </div>;
+}
+
 // Where the preview opens for each phase: the welcome, the first part of the questions or the closing screen.
 const phaseStart: Record<Phase, 0 | 1 | 5> = { bienvenida: 0, encuesta: 1, cierre: 5 };
 
@@ -806,6 +845,12 @@ function CampaignDetail({ user, company, companyName, settings, reload, message,
   const officialIntro = questionnaire.introduction;
   const officialOpen = questionnaire.openQuestion.text;
   const [label, setLabel] = useState(settings.label);
+  const [logo, setLogo] = useState<string | null>(null);
+  useEffect(() => {
+    let alive = true;
+    api.companyLogo(user, company).then((r) => { if (alive) setLogo(r.logo); }).catch(() => undefined);
+    return () => { alive = false; };
+  }, [user, company]);
   const [welcome, setWelcome] = useState(settings.welcome);
   const [closesOn, setClosesOn] = useState(settings.closes_on ?? "");
   const [introduction, setIntroduction] = useState(settings.introduction ?? officialIntro);
@@ -965,7 +1010,8 @@ function CampaignDetail({ user, company, companyName, settings, reload, message,
             {phase === "bienvenida" && <>
               <CampaignBlock id="datos" n={1} title="Datos" pending={block.datos}>
                 <p className="campaign-field-read"><span>Empresa</span> <strong>{companyName}</strong></p>
-                <p className="ws-note">Aparece en la cabecera de la encuesta. El logo de la empresa todavía no se puede añadir.</p>
+                <p className="ws-note">Aparece en la cabecera de la encuesta, con el logo si la empresa tiene uno.</p>
+                <CompanyLogoField user={user} company={company} companyName={companyName} logo={logo} setLogo={setLogo} />
                 <label htmlFor="campaign-name">Nombre de la encuesta</label>
                 <input id="campaign-name" value={label} onChange={(e) => setLabel(e.target.value)} required minLength={3} maxLength={60} aria-describedby="campaign-name-help" />
                 <p id="campaign-name-help" className="ws-note">No aparece en la encuesta; sí en el asunto del correo de invitación.</p>
@@ -1184,7 +1230,7 @@ function CampaignDetail({ user, company, companyName, settings, reload, message,
         <p className="ws-note">{draft ? "Se actualiza mientras escribes; la plantilla solo verá lo guardado." : settings.status === "abierta" ? "Lo que ve la plantilla." : "Lo que vio la plantilla."} Desde aquí no se envía ninguna respuesta.</p>
         <div role="region" aria-label="Cuestionario en vista previa">
           {/* While personalising a draft, the preview opens on the part being edited. */}
-          <Pulse key={previewStart} preview={{ company: companyName, campaign: shown.label, welcome: shown.welcome, closes_on: shown.closes_on, introduction: shown.introduction, open_question: shown.open_question, thanks: shown.thanks, custom_questions: shown.custom_questions, base_changes: shown.base_changes,
+          <Pulse key={previewStart} preview={{ company: companyName, logo, campaign: shown.label, welcome: shown.welcome, closes_on: shown.closes_on, introduction: shown.introduction, open_question: shown.open_question, thanks: shown.thanks, custom_questions: shown.custom_questions, base_changes: shown.base_changes,
             notice: settings.privacy_notice, start: previewStart }} />
         </div>
       </aside>
