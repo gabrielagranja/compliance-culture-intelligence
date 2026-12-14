@@ -222,6 +222,14 @@ SCOPE_RULES: tuple[ScopeRule, ...] = (
         "POL-CANAL#2",
     ),
     ScopeRule(
+        "responsabilidad_individual",
+        "El asistente no señala personas ni responsables: los resultados describen percepciones agregadas de la "
+        "plantilla y no atribuyen causas ni culpas.",
+        (r"\bquien (es|fue|son|era) (el|la|los|las)? ?(responsable|responsables|culpable|culpables)\b",
+         r"\bde quien (es|fue) la culpa\b", r"\bquien tiene la culpa\b"),
+        None,
+    ),
+    ScopeRule(
         "asesoramiento_juridico",
         "El asistente no ofrece asesoramiento jurídico. Consulta a Compliance o a un profesional del derecho.",
         (r"\bes (legal|ilegal|delito)\b", r"\b(abogado|abogada|demanda|demandar|tribunal|juzgado)\b",

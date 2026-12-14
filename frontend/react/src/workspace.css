@@ -1330,3 +1330,9 @@ html:has(.review-dialog[open]) { overflow: hidden; }
   .portal-filter select { width: 100%; min-height: 44px; }
   .portal-report .ws-button { width: 100%; min-height: 44px; }
 }
+.copilot-actions { display: grid; gap: .8rem; margin: .6rem 0; padding-left: 1.3rem; }
+.copilot-actions li { display: list-item; }
+.copilot-actions li > span:first-child { display: block; }
+.copilot-use { display: grid; gap: .3rem; font-size: var(--text-sm); }
+.copilot-use-form { display: grid; gap: .4rem; max-width: 34rem; padding: .6rem .8rem; border: 1px solid var(--border); border-radius: 6px; background: #f7f8f4; }
+.copilot-use-form select { width: 100%; }

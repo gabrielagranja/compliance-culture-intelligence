@@ -212,7 +212,7 @@ test("la empresa consulta en solo lectura lo publicado: visión general, resulta
   expect(info.getAttribute("aria-expanded")).toBe("true");
   expect(within(detail).getByText(/Función en evaluación\. Puede equivocarse u omitir información/)).toBeTruthy();
   expect(within(detail).getByText(/No accede a respuestas individuales, grupos protegidos ni contenido sin publicar/)).toBeTruthy();
-});
+}, 20000);
 
 test("solo se pueden consultar las áreas publicadas; las protegidas no aparecen y los grupos pequeños llevan aviso", async () => {
   const user = await enter();

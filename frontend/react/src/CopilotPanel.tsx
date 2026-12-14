@@ -1,21 +1,29 @@
 // Contextual copilot (add-consultancy-mvp 7.3): policies plus the company's published results only.
 import { useId, useState, type FormEvent } from "react";
-import { apiPost, ApiError } from "./consultancyApi";
+import { Link } from "wouter";
+import { api, apiPost, ApiError, review, type InsightSummary } from "./consultancyApi";
+import { questionnaire } from "./pulseData";
 import { campaignName } from "./workspaceContext";
 
 type Reply = {
   status: "answered" | "abstained";
   answer?: string;
   reason?: string;
-  source: "politicas" | "resultados_publicados";
+  source: "politicas" | "resultados_publicados" | "catalogo_de_acciones";
+  /** Suggested actions of the catalog (consultancy only), as possibilities to contrast. */
+  suggestions?: { id: string; text: string; status: string }[];
+  dimension?: string;
+  catalog?: { version: string; status: string; notice: string };
+  note?: string;
   mode?: string;
   generator?: string;
   fallback_reason?: string;
-  citations?: { section?: string; label?: string; quote?: string; campaign?: string }[];
+  citations?: { section?: string; label?: string; quote?: string; campaign?: string; version?: string }[];
 };
 
 const modes: Record<string, string> = {
   determinista: "valores copiados de los resultados publicados",
+  determinista_catalogo: "acciones del catálogo, sin modelo",
   extractivo: "cita literal de la política (sin modelo)",
   generativo: "redactado por el modelo local y verificado",
   extractivo_respaldo: "respaldo extractivo: la respuesta del modelo no superó la verificación o no estaba disponible",
@@ -113,20 +121,113 @@ export default function CopilotPanel({
       {error && <p role="alert">{error}</p>}
       {reply && (
         <div role="status">
-          <p>{reply.status === "answered" ? reply.answer : reply.reason}</p>
+          {reply.status === "answered" && reply.suggestions
+            // The list of actions is drawn below with its buttons: here only the lines that are not part of it.
+            ? reply.answer?.split("\n").filter((line) => !/^\d+\. /.test(line)).map((line, i) => <p key={i}>{line}</p>)
+            : <p>{reply.status === "answered" ? reply.answer : reply.reason}</p>}
+          {reply.status === "answered" && reply.suggestions && (
+            <>
+              {reply.catalog?.status === "prueba" && <p className="review-warning" role="note">{reply.catalog.notice}</p>}
+              <ol className="copilot-actions">
+                {reply.suggestions.map((a) => (
+                  <li key={a.id}>
+                    <span>{a.text}</span>
+                    <UseAsRecommendation user={user} company={company} dimension={reply.dimension ?? ""} suggestion={a} />
+                  </li>
+                ))}
+              </ol>
+              {reply.note && <p className="ws-note">{reply.note}</p>}
+            </>
+          )}
           <p className="source">
-            Fuente: {reply.source === "politicas" ? "políticas" : "resultados publicados"} · modo:{" "}
-            {reply.status === "abstained" ? "abstención, sin valores" : (modes[reply.mode ?? ""] ?? reply.mode)}
+            Fuente: {reply.source === "politicas" ? "políticas" : reply.source === "catalogo_de_acciones" ? "catálogo de acciones" : "resultados publicados"} · modo:{" "}
+            {reply.status === "abstained" ? "abstención, sin valores" : (reply.source === "catalogo_de_acciones" ? modes.determinista_catalogo : (modes[reply.mode ?? ""] ?? reply.mode))}
           </p>
           {reply.citations?.map((c, i) => (
             <blockquote key={i}>
               {c.quote ?? `Resultados publicados de ${c.campaign ? campaignName(c.campaign) : "la campaña"}`}
-              {c.label && <footer>{c.label}</footer>}
+              {c.label && <footer>{c.label}{c.version ? ` · ${c.version}` : ""}</footer>}
             </blockquote>
           ))}
         </div>
       )}
       </div>
     </section>
+  );
+}
+
+// «Usar como recomendación»: adds the suggestion to an observation of the same dimension as a proposal for review.
+// It goes through the same versioned edit as «Añadir recomendación»: nothing is approved or published from here, and
+// an approved observation goes back to review until it is approved again.
+function UseAsRecommendation({ user, company, dimension, suggestion }: { user: string; company: string; dimension: string; suggestion: { id: string; text: string } }) {
+  type Target = { campaign: string; items: InsightSummary[] };
+  const [phase, setPhase] = useState<"idle" | "loading" | "choosing" | "saving" | "done">("idle");
+  const [target, setTarget] = useState<Target | null>(null);
+  const [chosen, setChosen] = useState<number | null>(null);
+  const [message, setMessage] = useState("");
+  const [error, setError] = useState("");
+  const dimensionOf = (item: InsightSummary) =>
+    item.indicator?.type === "bloque" ? item.indicator.id : questionnaire.questions.find((q) => q.id === item.indicator?.id)?.dimension;
+  const start = async () => {
+    setPhase("loading");
+    setError("");
+    try {
+      const closed = (await api.campaigns(user, company)).filter((c) => c.status === "cerrada");
+      const latest = closed.at(-1);
+      const items = latest ? (await review.list(user, company, latest.id)).filter((i) => i.status !== "descartado" && dimensionOf(i) === dimension) : [];
+      if (!latest || items.length === 0) {
+        setError(latest ? "No hay una observación de esta dimensión en la última evaluación cerrada. Crea o revisa una desde Hallazgos." : "No hay una evaluación cerrada.");
+        setPhase("idle");
+        return;
+      }
+      setTarget({ campaign: latest.id, items });
+      setChosen(items[0].id);
+      setPhase("choosing");
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Error inesperado.");
+      setPhase("idle");
+    }
+  };
+  const save = async () => {
+    if (chosen === null || !target) return;
+    setPhase("saving");
+    setError("");
+    try {
+      const detail = await review.detail(user, company, chosen);
+      const texts = detail.content.recommendations.map((r) => r.text);
+      if (texts.includes(suggestion.text)) {
+        setMessage("Esa recomendación ya está en la observación.");
+      } else {
+        await review.edit(user, company, chosen, { base_version: detail.current_version, note: `Propuesta del Copilot: catálogo de acciones (${suggestion.id})`, recommendations: [...texts, suggestion.text] });
+        setMessage(`Añadida como propuesta en la versión ${detail.current_version + 1}, en revisión. No está aprobada ni publicada.`);
+      }
+      setPhase("done");
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Error inesperado.");
+      setPhase("choosing");
+    }
+  };
+  const item = target?.items.find((i) => i.id === chosen);
+  return (
+    <span className="copilot-use">
+      {phase === "idle" && <button type="button" className="ws-link-button" onClick={start}>Usar como recomendación</button>}
+      {phase === "loading" && <span role="status">Buscando la observación…</span>}
+      {(phase === "choosing" || phase === "saving") && target && (
+        <span className="copilot-use-form">
+          <label htmlFor={`use-${suggestion.id}`}>Observación</label>
+          <select id={`use-${suggestion.id}`} value={chosen ?? ""} onChange={(e) => setChosen(Number(e.target.value))}>
+            {target.items.map((i) => <option key={i.id} value={i.id}>{i.title}</option>)}
+          </select>
+          <span className="ws-note">
+            Se añade como propuesta en una versión nueva, en revisión. No se aprueba ni se publica.
+            {item?.status === "aprobado" ? " Como la observación está aprobada, volverá a revisión." : ""}
+          </span>
+          <button type="button" className="ws-button ws-button-secondary" disabled={phase === "saving"} onClick={save}>{phase === "saving" ? "Guardando…" : "Añadir como propuesta"}</button>
+          <button type="button" className="ws-link-button" disabled={phase === "saving"} onClick={() => setPhase("idle")}>Cancelar</button>
+        </span>
+      )}
+      {phase === "done" && <span role="status">{message} <Link href={`/consultoria/${company}/${target?.campaign}/revision`}>Revisar en Hallazgos</Link></span>}
+      {error && <span role="alert" className="ws-alert">{error}</span>}
+    </span>
   );
 }
