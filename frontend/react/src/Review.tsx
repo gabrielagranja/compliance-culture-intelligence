@@ -6,7 +6,7 @@ import { Link } from "wouter";
 import AnalysisHeader from "./AnalysisHeader";
 import ResultsPublication from "./ResultsPublication";
 import { useWorkspace } from "./workspaceContext";
-import { confirmDiscard, hasUnsaved, useUnsaved } from "./unsaved";
+import { confirmDiscard, hasUnsaved, saveAndLeave, useUnsaved } from "./unsaved";
 import { overviewHref } from "./sections";
 import { dimensionLabel, questionnaire } from "./pulseData";
 import {
@@ -282,7 +282,8 @@ function InsightEditor({ me, company, insight, onSaved, onOpen }: { me: Me; comp
   if (!same(clean(form.hypotheses), initial.hypotheses)) changes.hypotheses = clean(form.hypotheses);
   if (!same(clean(form.recommendations), initial.recommendations)) changes.recommendations = clean(form.recommendations);
   const changed = Object.keys(changes).length > 0;
-  useUnsaved(`edit-${insight.id}`, open && (changed || Boolean(note.trim())));
+  useUnsaved(`edit-${insight.id}`, open && (changed || Boolean(note.trim())),
+    changed ? () => run(() => review.edit(me.id, company, insight.id, { base_version: insight.current_version, note: note.trim(), ...changes }), "Observación guardada.") : undefined);
   const kept = new Set(clean(form.recommendations));
   const orphaned = insight.actions.filter((a) => !kept.has(a.recommendation));
   if (insight.status === "descartado") return null;
@@ -348,7 +349,7 @@ function InsightEditor({ me, company, insight, onSaved, onOpen }: { me: Me; comp
   );
 }
 
-function InsightPanel({ me, company, id, onChanged, focusPlan = false }: { me: Me; company: string; id: number; onChanged: () => void; focusPlan?: boolean }) {
+function InsightPanel({ me, company, id, onChanged, focusPlan = false, onExit }: { me: Me; company: string; id: number; onChanged: () => void; focusPlan?: boolean; onExit?: () => void }) {
   const [insight, setInsight] = useState<InsightDetail | null>(null);
   const [error, setError] = useState("");
   const [version, setVersion] = useState(0);
@@ -361,7 +362,12 @@ function InsightPanel({ me, company, id, onChanged, focusPlan = false }: { me: M
   const [editNotice, setEditNotice] = useState("");
   // One way of changing the recommendations at a time: the direct «Añadir recomendación» or the full editor.
   const [composer, setComposer] = useState<"add" | "edit" | null>(null);
-  useUnsaved(`comment-${id}`, Boolean(comment.trim()));
+  useUnsaved(`comment-${id}`, Boolean(comment.trim()),
+    async () => {
+      const done = await run(() => review.comment(me.id, company, id, comment), "Comentario añadido.");
+      if (done) setComment("");
+      return done;
+    });
   useEffect(() => {
     let active = true;
     review.detail(me.id, company, id).then(
@@ -474,7 +480,7 @@ function InsightPanel({ me, company, id, onChanged, focusPlan = false }: { me: M
         </div>
       </details>
 
-      <DecisionBar me={me} company={company} insight={insight} onDone={reload} />
+      <DecisionBar me={me} company={company} insight={insight} onDone={reload} onExit={onExit} />
     </article>
   );
 }
@@ -559,8 +565,9 @@ function ResearchContext({ insight }: { insight: InsightDetail }) {
 // «Añadir recomendación»: the direct way, through the same versioned edit; what saving does is said first.
 function AddRecommendation({ me, company, insight, open, setOpen, onSaved }: { me: Me; company: string; insight: InsightDetail; open: boolean; setOpen: (open: boolean) => void; onSaved: (text: string) => void }) {
   const [text, setText] = useState("");
-  useUnsaved(`recommendation-${insight.id}`, open && Boolean(text.trim()));
   const { message, busy, run } = useAction(() => {});
+  useUnsaved(`recommendation-${insight.id}`, open && Boolean(text.trim()),
+    () => run(() => review.edit(me.id, company, insight.id, { base_version: insight.current_version, note: "", recommendations: [...insight.content.recommendations.map((r) => r.text), text.trim()] }), "Recomendación guardada."));
   const next = insight.current_version + 1;
   const first = insight.content.recommendations.length === 0;
   if (!open) return <button type="button" className={first ? "ws-button" : "ws-button ws-button-secondary"} onClick={() => setOpen(true)}>Añadir recomendación</button>;
@@ -628,7 +635,7 @@ function footerState(insight: InsightDetail) {
 // The decision footer: the real state, the one main action that applies and, under «Otras acciones», the concrete
 // actions this profile may take in this state. Each explains its real effect and asks for a reason when required.
 // The server checks every transition anyway; nothing here changes what is allowed.
-function DecisionBar({ me, company, insight, onDone }: { me: Me; company: string; insight: InsightDetail; onDone: () => void }) {
+function DecisionBar({ me, company, insight, onDone, onExit }: { me: Me; company: string; insight: InsightDetail; onDone: () => void; onExit?: () => void }) {
   const approver = me.permissions.includes("aprobar");
   const publisher = me.permissions.includes("publicar");
   const { message, busy, run } = useAction(onDone);
@@ -704,6 +711,11 @@ function DecisionBar({ me, company, insight, onDone }: { me: Me; company: string
               onClick={() => run(() => review.publish(me.id, company, insight.id, reviewed ? flagged : []), `Versión ${insight.approved_version} publicada.`)
                 .then(() => setReviewed(false))}>
               Publicar versión {insight.approved_version}
+            </button>
+          )}
+          {onExit && (
+            <button type="button" className="ws-button ws-button-secondary" disabled={busy} onClick={() => void saveAndLeave().then((leave) => leave && onExit())}>
+              Guardar y salir
             </button>
           )}
           {moves.length > 0 && (
@@ -1378,8 +1390,8 @@ function Observations({ me, company, campaign, items, notice, onChanged }: { me:
     if (typeof element.showModal === "function") element.showModal();
     else element.setAttribute("open", "");
   }, [openId]);
-  const close = () => {
-    if (!confirmDiscard()) return;
+  const close = (force = false) => {
+    if (!force && !confirmDiscard()) return;
     const id = openId;
     const element = dialog.current;
     if (element?.open) (typeof element.close === "function" ? element.close() : element.removeAttribute("open"));
@@ -1433,11 +1445,11 @@ function Observations({ me, company, campaign, items, notice, onChanged }: { me:
                 <span>Evaluación: <strong>{campaignInfo?.label ?? campaign}</strong></span>
                 {current && <span className="workspace-sr-only">Observación {items.indexOf(current) + 1} de {items.length}</span>}
               </p>
-              <button type="button" className="review-dialog-close" onClick={close}>
+              <button type="button" className="review-dialog-close" onClick={() => close()}>
                 <span aria-hidden="true">×</span> Cerrar
               </button>
             </div>
-            <InsightPanel key={openId} me={me} company={company} id={openId} onChanged={onChanged} />
+            <InsightPanel key={openId} me={me} company={company} id={openId} onChanged={onChanged} onExit={() => close(true)} />
           </>
         )}
       </dialog>

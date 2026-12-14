@@ -179,6 +179,26 @@ test("al cerrar el panel con texto sin guardar se pide confirmación", async () 
   expect((screen.getByLabelText("Comentario") as HTMLTextAreaElement).value).toBe("Contrastar con RR. HH.");
 });
 
+test("«Guardar y salir» guarda el comentario pendiente y cierra el panel sin pedir confirmación", async () => {
+  const confirm = vi.fn(() => false);
+  vi.stubGlobal("confirm", confirm);
+  const user = await open("alejandro");
+  await user.type(screen.getByLabelText("Comentario"), "Contrastar con RR. HH.");
+  await user.click(screen.getByRole("button", { name: "Guardar y salir" }));
+  await vi.waitFor(() => expect(reviewPosts().some((p) => p.url.endsWith("/comments"))).toBe(true));
+  expect(reviewPosts().find((p) => p.url.endsWith("/comments"))?.body).toMatchObject({ text: "Contrastar con RR. HH." });
+  expect(confirm).not.toHaveBeenCalled();
+  await vi.waitFor(() => expect(screen.queryByRole("heading", { name: "Viabilidad en descenso" })).toBeNull());
+  await vi.waitFor(() => expect(document.activeElement?.getAttribute("data-review")).toBe("5")); // back on the list, where it was
+});
+
+test("«Guardar y salir» sin cambios pendientes solo sale, y si no se pudo guardar se queda con el texto", async () => {
+  const user = await open("alejandro");
+  await user.click(screen.getByRole("button", { name: "Guardar y salir" }));
+  await vi.waitFor(() => expect(screen.queryByRole("heading", { name: "Viabilidad en descenso" })).toBeNull());
+  expect(reviewPosts()).toEqual([]);
+});
+
 test("las explicaciones metodológicas se abren con el icono, indican su origen y se cierran con Escape", async () => {
   insight = {
     ...freshInsight(),
