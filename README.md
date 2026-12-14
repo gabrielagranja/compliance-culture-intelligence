@@ -96,6 +96,8 @@ Las tres verificaciones (OpenSpec, backend y frontend) son obligatorias antes de
 
 ### Demo local con datos sintéticos
 
+Para ejecutar la demo en contenedores con SQLite persistente, consulta [Demo local con Docker Compose](docs/development/docker-demo.md). Compose crea la base sintética solo si aún no existe y publica únicamente la interfaz en `127.0.0.1:8080`.
+
 Requiere lo mismo que las verificaciones y ninguna credencial. Cada servidor va en su propia terminal:
 
 ```bash
