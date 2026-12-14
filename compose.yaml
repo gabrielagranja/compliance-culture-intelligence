@@ -10,6 +10,7 @@ services:
     environment:
       CCI_DB_PATH: /app/data/pilot.sqlite
       CCI_COPILOT_GENERATOR: ${CCI_COPILOT_GENERATOR:-extractive}
+      CCI_HYPOTHESES_GENERATOR: ${CCI_HYPOTHESES_GENERATOR:-none}
       CCI_OLLAMA_MODEL: qwen2.5:7b-instruct
       CCI_OLLAMA_URL: http://host.docker.internal:11434
     volumes:

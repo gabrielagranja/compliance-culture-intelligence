@@ -9,4 +9,5 @@ else
 fi
 
 exec cci api --db "$CCI_DB_PATH" --host 0.0.0.0 --port 8788 \
-  --copilot-generator "$CCI_COPILOT_GENERATOR" --copilot-model "$CCI_OLLAMA_MODEL"
+  --copilot-generator "$CCI_COPILOT_GENERATOR" --copilot-model "$CCI_OLLAMA_MODEL" \
+  --hypotheses-generator "$CCI_HYPOTHESES_GENERATOR" --hypotheses-model "$CCI_OLLAMA_MODEL"

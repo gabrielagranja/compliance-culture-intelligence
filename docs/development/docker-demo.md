@@ -48,13 +48,14 @@ El modo predeterminado es `extractive` tanto para el Copilot como para el asiste
 ollama pull qwen2.5:7b-instruct
 $env:CCI_COPILOT_GENERATOR = 'ollama'
 $env:CCI_ASSISTANT_GENERATOR = 'ollama'
+$env:CCI_HYPOTHESES_GENERATOR = 'ollama'
 docker compose up -d --force-recreate api assistant
 ```
 
-Puedes activar solo uno de los dos generadores. El contenedor llega a Ollama en Windows mediante `http://host.docker.internal:11434`; no publica el puerto de Ollama ni añade otro contenedor. Comprueba que Ollama responde antes de activarlo: la API de consultoría recupera el modo extractivo si no conecta, pero el servicio documental no arranca con `ollama` si el modelo no está disponible. Para volver al modo predeterminado en la misma terminal:
+`CCI_COPILOT_GENERATOR` activa el Copilot, `CCI_ASSISTANT_GENERATOR` el asistente documental y `CCI_HYPOTHESES_GENERATOR` las «Ideas para investigar» de los hallazgos (BETA; pueden tardar varios minutos). Puedes activar cada uno por separado. El contenedor llega a Ollama en Windows mediante `http://host.docker.internal:11434`; no publica el puerto de Ollama ni añade otro contenedor. Comprueba que Ollama responde antes de activarlo: la API de consultoría recupera el modo extractivo si no conecta, pero el servicio documental no arranca con `ollama` si el modelo no está disponible. Para volver al modo predeterminado en la misma terminal:
 
 ```powershell
-Remove-Item Env:CCI_COPILOT_GENERATOR, Env:CCI_ASSISTANT_GENERATOR -ErrorAction SilentlyContinue
+Remove-Item Env:CCI_COPILOT_GENERATOR, Env:CCI_ASSISTANT_GENERATOR, Env:CCI_HYPOTHESES_GENERATOR -ErrorAction SilentlyContinue
 docker compose up -d --force-recreate api assistant
 ```
 

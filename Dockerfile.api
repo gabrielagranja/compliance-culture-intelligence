@@ -19,6 +19,7 @@ RUN uv sync --locked --no-dev
 
 ENV CCI_DB_PATH=/app/data/pilot.sqlite \
     CCI_COPILOT_GENERATOR=extractive \
+    CCI_HYPOTHESES_GENERATOR=none \
     CCI_ASSISTANT_GENERATOR=extractive \
     CCI_OLLAMA_MODEL=qwen2.5:7b-instruct \
     CCI_OLLAMA_URL=http://host.docker.internal:11434
