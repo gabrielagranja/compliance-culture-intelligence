@@ -635,3 +635,16 @@ test("Alejandro confirma haber revisado una recomendación señalada antes de pu
   expect(sent).toMatchObject({ user: "alejandro", body: { reviewed_recommendations: [text] } });
   expect(reviewPosts().filter((p) => p.url.endsWith("/versions"))).toHaveLength(0);  // nothing was rewritten
 });
+
+test("las limitaciones genéricas de las plantillas van a Metodología; las propias de la observación se quedan", async () => {
+  insight = { ...freshInsight(), content: { ...freshInsight().content, limitations: [
+    "Los hallazgos describen asociaciones y diferencias agregadas; no establecen causas.",
+    "Una fortaleza agregada puede ocultar diferencias entre grupos que no se publican por privacidad.",
+    "Un descenso no demuestra represalias ni identifica causas.",
+  ] } };
+  await open("alejandro");
+  const method = screen.getByText("Ver datos y método").closest("details")!;
+  expect(within(method).getByText("Un descenso no demuestra represalias ni identifica causas.")).toBeTruthy();
+  expect(within(method).queryByText(/describen asociaciones/)).toBeNull();
+  expect(within(method).queryByText(/puede ocultar diferencias/)).toBeNull();
+});

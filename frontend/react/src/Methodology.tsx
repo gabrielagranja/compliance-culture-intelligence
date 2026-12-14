@@ -1,3 +1,12 @@
+import templates from "../../../shared/findings/templates-v1.json";
+
+// The limitations every observation of a kind carries, from the engine's templates: shown here once, and not on
+// each observation. The synthetic-data and threshold notes are said elsewhere.
+export const generalLimitations: string[] = [...new Set([
+  ...templates.common_limitations.filter((l) => !/^Datos sintéticos|^Los umbrales/.test(l)),
+  ...Object.values(templates.types).flatMap((t) => t.limitations),
+])];
+
 // «Metodología»: how the observations are calculated and what they cannot say. General explanations live here,
 // so each observation shows only its own figures (Gabriela, 15-12-2026). Public and without data: it opens in a
 // new tab from the workspace without closing the demo session.
@@ -60,8 +69,7 @@ export default function Methodology() {
       <section aria-labelledby="m-limits">
         <h2 id="m-limits">Límites de la lectura</h2>
         <ul>
-          <li>Las observaciones describen percepciones de la plantilla y diferencias agregadas: no demuestran causas ni incumplimientos.</li>
-          <li>Un resultado de toda la empresa puede ocultar diferencias entre grupos que no se publican por privacidad.</li>
+          {generalLimitations.map((l) => <li key={l}>{l}</li>)}
           <li>
             La evolución solo compara campañas con la misma versión del cuestionario. Una pregunta oficial modificada o quitada en
             una campaña queda fuera de los indicadores, con su dimensión, y de la comparación.

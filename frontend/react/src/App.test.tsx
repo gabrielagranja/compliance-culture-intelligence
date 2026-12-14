@@ -79,3 +79,12 @@ test("«Metodología» es una página pública que explica cómo se calculan las
   expect(screen.getByText(/no está validado con datos reales/)).toBeTruthy();
   location.hash = "";
 });
+
+test("«Metodología» reúne las limitaciones generales que ya no se repiten en cada observación", async () => {
+  location.hash = "#/metodologia";
+  render(<App />);
+  expect(await screen.findByText("Los hallazgos describen asociaciones y diferencias agregadas; no establecen causas.")).toBeTruthy();
+  expect(screen.getByText("Una fortaleza agregada puede ocultar diferencias entre grupos que no se publican por privacidad.")).toBeTruthy();
+  expect(screen.queryByText(/^Datos sintéticos/)).toBeNull();
+  location.hash = "";
+});

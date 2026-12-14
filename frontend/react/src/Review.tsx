@@ -9,6 +9,7 @@ import { useWorkspace } from "./workspaceContext";
 import { confirmDiscard, hasUnsaved, saveAndLeave, useUnsaved } from "./unsaved";
 import { overviewHref } from "./sections";
 import { dimensionLabel, questionnaire } from "./pulseData";
+import { generalLimitations } from "./Methodology";
 import {
   ApiError,
   api,
@@ -1081,6 +1082,8 @@ const synthetic = (insight: InsightDetail) => (insight.data_origins ?? []).lengt
 // Template sentences replaced by what applies to this observation: the generic threshold note (it names every
 // threshold) and the synthetic-data note (shown once, from the real origin of the answers).
 const GENERIC_THRESHOLDS = "Los umbrales de fortaleza, oportunidad y cambio relevante son una propuesta pendiente de ratificar.";
+// The engine's template limitations repeat on every observation: they live on the methodology page.
+const GENERAL_LIMITS = new Set(generalLimitations);
 const SYNTHETIC_NOTE = /^Datos sintéticos de un escenario diseñado/;
 
 function evidenceLine(e: EvidenceItem, limit?: number) {
@@ -1311,7 +1314,8 @@ function Method({ insight }: { insight: InsightDetail }) {
   const threshold = thresholdApplied(insight);
   const limitations = content.limitations
     .filter((l) => !SYNTHETIC_NOTE.test(l))
-    .filter((l) => l !== GENERIC_THRESHOLDS);
+    .filter((l) => l !== GENERIC_THRESHOLDS)
+    .filter((l) => !GENERAL_LIMITS.has(l));
   const evidence = insight.evidence_detail ?? [];
   const main = evidence.find((e) => e.kind === "indicador_pulse");
   return (
