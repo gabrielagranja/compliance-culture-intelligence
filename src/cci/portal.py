@@ -54,7 +54,9 @@ def _population(item: Mapping[str, Any], dimensions: set[str]) -> dict[str, Any]
         **base,
         **{k: item[k] for k in POPULATION_FIELDS if k in item},
         "dimensions": [d for d in item.get("dimensions", []) if d["id"] in dimensions],
-        "questions": [q for q in item.get("questions", []) if q.get("dimension") in dimensions],
+        # The portal keeps what the approver chose to publish: the split by option is only for the consultancy's analysis.
+        "questions": [{k: v for k, v in q.items() if k != "option_percent"}
+                      for q in item.get("questions", []) if q.get("dimension") in dimensions],
     }
 
 

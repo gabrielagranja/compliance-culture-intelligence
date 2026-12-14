@@ -162,7 +162,7 @@ test("cada observación se revisa en su propio panel, con empresa y evaluación,
   expect(within(panel).getByText(/Empresa:/)).toBeTruthy();
   expect(within(panel).getByText(/Evaluación:/)).toBeTruthy();
   expect(within(panel).getByRole("heading", { name: "Lo que hemos escuchado" })).toBeTruthy();
-  expect(within(panel).getByRole("heading", { name: "Análisis" })).toBeTruthy();
+  expect(within(panel).getByRole("heading", { name: "Por qué se señala" })).toBeTruthy();
   await user.click(within(panel).getByRole("button", { name: "Cerrar" }));
   expect(screen.queryByRole("heading", { name: "Viabilidad en descenso" })).toBeNull();
   await vi.waitFor(() => expect(document.activeElement?.getAttribute("data-review")).toBe("5"));
@@ -179,6 +179,26 @@ test("al cerrar el panel con texto sin guardar se pide confirmación", async () 
   expect((screen.getByLabelText("Comentario") as HTMLTextAreaElement).value).toBe("Contrastar con RR. HH.");
 });
 
+test("«Guardar y salir» guarda el comentario pendiente y cierra el panel sin pedir confirmación", async () => {
+  const confirm = vi.fn(() => false);
+  vi.stubGlobal("confirm", confirm);
+  const user = await open("alejandro");
+  await user.type(screen.getByLabelText("Comentario"), "Contrastar con RR. HH.");
+  await user.click(screen.getByRole("button", { name: "Guardar y salir" }));
+  await vi.waitFor(() => expect(reviewPosts().some((p) => p.url.endsWith("/comments"))).toBe(true));
+  expect(reviewPosts().find((p) => p.url.endsWith("/comments"))?.body).toMatchObject({ text: "Contrastar con RR. HH." });
+  expect(confirm).not.toHaveBeenCalled();
+  await vi.waitFor(() => expect(screen.queryByRole("heading", { name: "Viabilidad en descenso" })).toBeNull());
+  await vi.waitFor(() => expect(document.activeElement?.getAttribute("data-review")).toBe("5")); // back on the list, where it was
+});
+
+test("«Guardar y salir» sin cambios pendientes solo sale, y si no se pudo guardar se queda con el texto", async () => {
+  const user = await open("alejandro");
+  await user.click(screen.getByRole("button", { name: "Guardar y salir" }));
+  await vi.waitFor(() => expect(screen.queryByRole("heading", { name: "Viabilidad en descenso" })).toBeNull());
+  expect(reviewPosts()).toEqual([]);
+});
+
 test("las explicaciones metodológicas se abren con el icono, indican su origen y se cierran con Escape", async () => {
   insight = {
     ...freshInsight(),
@@ -189,24 +209,23 @@ test("las explicaciones metodológicas se abren con el icono, indican su origen 
     data_origins: ["pulse_simulated"],
   };
   const user = await open("alejandro");
-  // The result once, from the data, with no judgement added.
-  expect(screen.getByText(/de respuestas favorables · 203 respuestas válidas · Toda la empresa/)).toBeTruthy();
+  // The result once, from the data, with no judgement added and no sample size on first sight.
+  expect(screen.getByText(/de respuestas favorables · Toda la empresa/)).toBeTruthy();
   expect(screen.queryByText(/\bsolo\b/)).toBeNull();
-  // Why it is flagged, the threshold and its status, the caution, and the synthetic origin stay visible.
-  expect(screen.getByText(/quedan por debajo del umbral de oportunidad de mejora: menos del 50 %/)).toBeTruthy();
-  // One caution block, synthetic origin first and said once; the key method facts stay on screen.
+  expect(screen.queryByText(/203 respuestas válidas · Toda la empresa/)).toBeNull();
+  // Why it is flagged, in one sentence adapted to the result; the advice appears because it sits at the limit.
+  expect(screen.getByText(/queda por debajo del umbral orientativo de oportunidad de mejora \(menos del 50 % de respuestas favorables\)\. Como el resultado está en el límite del umbral, conviene revisarlo junto con el contexto/)).toBeTruthy();
+  // One discreet line of cautions: demonstration data, pending threshold, and what the result is not.
   const cautions = screen.getByRole("note", { name: "Antes de interpretar" });
-  expect(cautions.textContent).toMatch(/^Antes de interpretarDatos sintéticos de un escenario diseñado/);
-  expect(cautions.textContent).toContain("incluye el 50 %");
-  expect(cautions.textContent).toContain("Umbral pendiente de ratificar");
-  expect(screen.getAllByText(/Datos sintéticos/)).toHaveLength(1);
-  const facts = document.querySelector(".review-facts")!;
-  expect(facts.textContent).toContain("203 respuestas válidas");
-  expect(facts.textContent).toContain("método Wilson");
-  expect(facts.textContent).toContain("pendiente de ratificar");
-  // Method and the checked data, folded; the check is described without confirming causes.
+  expect(cautions.textContent).toBe("Datos de demostración · Umbral pendiente de ratificar · Describe percepciones de la plantilla: no demuestra causas ni incumplimientos.");
+  expect(screen.queryByText(/Datos sintéticos/)).toBeNull();
+  // The technical facts are not on first sight any more: they live in «Ver datos y método».
+  expect(document.querySelector(".review-facts")).toBeNull();
   const method = screen.getByText("Ver datos y método").closest("details")!;
+  expect(within(method).getByText(/^203 respuestas válidas\./)).toBeTruthy();
+  expect(within(method).getByText(/no equivale necesariamente al número de personas/)).toBeTruthy();
   expect(within(method).getByText(/^Wilson: intervalo de confianza del 95 %/)).toBeTruthy();
+  expect(within(method).getByText(/Es orientativo, no está validado con datos reales y no debe usarse como evidencia concluyente/)).toBeTruthy();
   expect(within(method).getByText(/propuesta pendiente de ratificar/)).toBeTruthy();
   expect(within(method).getByText(/no confirma la conclusión ni sus causas/)).toBeTruthy();
   expect(within(method).getByText(/campaña 2026-11: 42,5 % de respuestas favorables, 203 respuestas válidas/)).toBeTruthy();
@@ -298,8 +317,8 @@ test("el panel se organiza en tres secciones; Resultado abierta y lo escrito se 
   };
   const user = await open("alejandro");
   const parts = document.querySelectorAll<HTMLDetailsElement>("details.review-part");
-  expect([...parts].map((d) => d.querySelector(".review-part-title")!.textContent)).toEqual(["Resultado", "Interpretación", "Recomendación y decisión"]);
-  expect([...parts].map((d) => d.open)).toEqual([true, false, false]);
+  expect([...parts].map((d) => d.querySelector(".review-part-title")!.textContent)).toEqual(["Resultado", "Interpretación", "Tu recomendación y decisión"]);
+  expect([...parts].map((d) => d.open)).toEqual([true, false, true]); // the result and your recommendation, up front
   expect(within(document.querySelector(".review-decision")!).getByText("Aprobada (versión 1) · Publicada (versión 1)")).toBeTruthy();  // the footer, from the real publication
   // Comments: where they are visible, and the typed text survives closing and reopening the section.
   await user.click(within(parts[1]).getByText("Interpretación"));
@@ -335,6 +354,35 @@ test("«Añadir recomendación» explica la nueva versión antes de guardar y en
   });
 }, 15000);
 
+test("sin el detalle de la evidencia la revisión no inventa cifras ni una base de respuestas", async () => {
+  insight = { ...freshInsight(), evidence_detail: [], rules: undefined, data_origins: [] };
+  await open("alejandro");
+  expect(screen.queryByText(/de respuestas favorables ·/)).toBeNull();
+  expect(document.querySelector(".review-big")).toBeNull();
+  const method = screen.getByText("Ver datos y método").closest("details")!;
+  expect(within(method).queryByText("Base de respuestas")).toBeNull();
+  expect(within(method).queryByText(/no equivale necesariamente/)).toBeNull();
+  // The reading cautions that always apply remain, and no reason is made up without the engine's rules.
+  expect(screen.getByRole("note", { name: "Antes de interpretar" }).textContent).toBe("Describe percepciones de la plantilla: no demuestra causas ni incumplimientos.");
+  expect(screen.queryByText(/umbral orientativo/)).toBeNull();
+});
+
+test("lejos del umbral el aviso de revisar con el contexto no se muestra", async () => {
+  insight = {
+    ...freshInsight(),
+    content: { ...freshInsight().content, type: "fortaleza", population: { type: "empresa", id: "empresa", label: "la empresa" },
+      statistics: { strength_percent: 88.6, interval95: [84.0, 92.0], test: "Wilson 95 %", crosses_threshold: false } },
+    evidence_detail: [{ id: "pulse:z", kind: "indicador_pulse", campaign_ids: ["2026-11"], population: { type: "empresa", id: "empresa", label: "la empresa" },
+      indicator: null, measure: "fortaleza_porcentaje", value: 88.6, denominator: 203, denominator_unit: "respuestas válidas", interval95: [84.0, 92.0] }],
+    rules: { strength_min_percent: 70, opportunity_max_percent: 50, relevant_change_points: 5, stability_margin_points: 5, alpha: 0.05, status: "ratificado" },
+  };
+  await open("alejandro");
+  expect(screen.getByText(/^El resultado alcanza el umbral orientativo de fortaleza \(70 % o más de respuestas favorables\)\.$/)).toBeTruthy();
+  expect(screen.queryByText(/en el límite del umbral/)).toBeNull();
+  // A ratified threshold is not announced as pending.
+  expect(screen.getByRole("note", { name: "Antes de interpretar" }).textContent).toBe("Describe percepciones de la plantilla: no demuestra causas ni incumplimientos.");
+});
+
 test("la cifra mostrada no cruza el umbral por redondeo: el motor clasifica con el valor sin redondear", async () => {
   // 49,96 % is an opportunity (below 50 %); with one decimal it would read «50,0 %».
   insight = {
@@ -347,7 +395,7 @@ test("la cifra mostrada no cruza el umbral por redondeo: el motor clasifica con 
   };
   await open("alejandro");
   expect(document.querySelector(".review-heard")!.textContent).toMatch(/^49,96 % de respuestas favorables/);
-  expect(screen.getByText(/las respuestas favorables \(49,96 %\) quedan por debajo del umbral/)).toBeTruthy();
+  expect(screen.getByText(/El resultado queda por debajo del umbral orientativo de oportunidad de mejora/)).toBeTruthy();
   expect(screen.queryByText(/50,0 %/)).toBeNull();
 });
 

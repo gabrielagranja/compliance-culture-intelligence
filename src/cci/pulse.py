@@ -251,6 +251,13 @@ class QuestionCounts:
     valid: int
     strength: int
     dont_know: int
+    # Answers to each of the four options, in order (1 to 4); they add up to ``valid``.
+    options: tuple[int, ...] = (0, 0, 0, 0)
+
+    @property
+    def option_percent(self) -> dict[str, float | None]:
+        """Share of each option over the valid answers: the four of the scale, apart from «No lo sé»."""
+        return {value: (n / self.valid * 100 if self.valid else None) for value, n in zip(VALID_VALUES, self.options)}
 
     @property
     def strength_percent(self) -> float | None:
@@ -265,6 +272,7 @@ def question_counts(frame: pd.DataFrame, question_id: str, strength_values: Sequ
         valid=int(valid.sum()),
         strength=int(answers.isin(list(strength_values)).sum()),
         dont_know=int((answers == DONT_KNOW).sum()),
+        options=tuple(int((answers == value).sum()) for value in VALID_VALUES),
     )
 
 
@@ -346,6 +354,10 @@ def _block(
         )
         if config.dont_know is DontKnowMode.SEPARATE_OVER_RECEIVED:
             item["dont_know_percent"] = c.dont_know / c.received * 100 if c.received else None
+        if reference is None:
+            # The whole company only, once the question itself is published: the same group and the same valid
+            # answers as the strength above, split by option. Never for an area.
+            item["option_percent"] = c.option_percent
         _compare(item, reference, "questions")
         questions.append(item)
     dimensions = []

@@ -6,7 +6,7 @@ import { Link } from "wouter";
 import AnalysisHeader from "./AnalysisHeader";
 import ResultsPublication from "./ResultsPublication";
 import { useWorkspace } from "./workspaceContext";
-import { confirmDiscard, hasUnsaved, useUnsaved } from "./unsaved";
+import { confirmDiscard, hasUnsaved, saveAndLeave, useUnsaved } from "./unsaved";
 import { overviewHref } from "./sections";
 import { dimensionLabel, questionnaire } from "./pulseData";
 import {
@@ -282,7 +282,8 @@ function InsightEditor({ me, company, insight, onSaved, onOpen }: { me: Me; comp
   if (!same(clean(form.hypotheses), initial.hypotheses)) changes.hypotheses = clean(form.hypotheses);
   if (!same(clean(form.recommendations), initial.recommendations)) changes.recommendations = clean(form.recommendations);
   const changed = Object.keys(changes).length > 0;
-  useUnsaved(`edit-${insight.id}`, open && (changed || Boolean(note.trim())));
+  useUnsaved(`edit-${insight.id}`, open && (changed || Boolean(note.trim())),
+    changed ? () => run(() => review.edit(me.id, company, insight.id, { base_version: insight.current_version, note: note.trim(), ...changes }), "Observación guardada.") : undefined);
   const kept = new Set(clean(form.recommendations));
   const orphaned = insight.actions.filter((a) => !kept.has(a.recommendation));
   if (insight.status === "descartado") return null;
@@ -348,7 +349,7 @@ function InsightEditor({ me, company, insight, onSaved, onOpen }: { me: Me; comp
   );
 }
 
-function InsightPanel({ me, company, id, onChanged, focusPlan = false }: { me: Me; company: string; id: number; onChanged: () => void; focusPlan?: boolean }) {
+function InsightPanel({ me, company, id, onChanged, focusPlan = false, onExit }: { me: Me; company: string; id: number; onChanged: () => void; focusPlan?: boolean; onExit?: () => void }) {
   const [insight, setInsight] = useState<InsightDetail | null>(null);
   const [error, setError] = useState("");
   const [version, setVersion] = useState(0);
@@ -361,7 +362,12 @@ function InsightPanel({ me, company, id, onChanged, focusPlan = false }: { me: M
   const [editNotice, setEditNotice] = useState("");
   // One way of changing the recommendations at a time: the direct «Añadir recomendación» or the full editor.
   const [composer, setComposer] = useState<"add" | "edit" | null>(null);
-  useUnsaved(`comment-${id}`, Boolean(comment.trim()));
+  useUnsaved(`comment-${id}`, Boolean(comment.trim()),
+    async () => {
+      const done = await run(() => review.comment(me.id, company, id, comment), "Comentario añadido.");
+      if (done) setComment("");
+      return done;
+    });
   useEffect(() => {
     let active = true;
     review.detail(me.id, company, id).then(
@@ -393,8 +399,8 @@ function InsightPanel({ me, company, id, onChanged, focusPlan = false }: { me: M
             <span className="ws-status">{statusLine(insight)}</span>
             <span className="review-chip">{originLabels[insight.origin]}</span>
           </p>
-          <Asked insight={insight} />
           <Heard insight={insight} />
+          <Asked insight={insight} />
           <Analysis insight={insight} />
         </div>
       </details>
@@ -434,11 +440,11 @@ function InsightPanel({ me, company, id, onChanged, focusPlan = false }: { me: M
         </div>
       </details>
 
-      <details className="review-part" open={focusPlan || undefined}>
-        <summary><span className="review-part-title">Recomendación y decisión</span><span className="review-part-hint">Recomendaciones, plan de acción e historial</span></summary>
+      <details className="review-part" open>
+        <summary><span className="review-part-title">Tu recomendación y decisión</span><span className="review-part-hint">Recomendaciones, plan de acción e historial</span></summary>
         <div className="review-part-body">
           <section className="review-section" aria-labelledby={`recommend-${insight.id}`}>
-            <h4 id={`recommend-${insight.id}`}>Recomendaciones</h4>
+            <h4 id={`recommend-${insight.id}`}>Tu recomendación</h4>
             {content.recommendations.length > 0
               ? <ul>{content.recommendations.map((r) => (
                   <li key={r.text}>
@@ -474,7 +480,7 @@ function InsightPanel({ me, company, id, onChanged, focusPlan = false }: { me: M
         </div>
       </details>
 
-      <DecisionBar me={me} company={company} insight={insight} onDone={reload} />
+      <DecisionBar me={me} company={company} insight={insight} onDone={reload} onExit={onExit} />
     </article>
   );
 }
@@ -559,8 +565,9 @@ function ResearchContext({ insight }: { insight: InsightDetail }) {
 // «Añadir recomendación»: the direct way, through the same versioned edit; what saving does is said first.
 function AddRecommendation({ me, company, insight, open, setOpen, onSaved }: { me: Me; company: string; insight: InsightDetail; open: boolean; setOpen: (open: boolean) => void; onSaved: (text: string) => void }) {
   const [text, setText] = useState("");
-  useUnsaved(`recommendation-${insight.id}`, open && Boolean(text.trim()));
   const { message, busy, run } = useAction(() => {});
+  useUnsaved(`recommendation-${insight.id}`, open && Boolean(text.trim()),
+    () => run(() => review.edit(me.id, company, insight.id, { base_version: insight.current_version, note: "", recommendations: [...insight.content.recommendations.map((r) => r.text), text.trim()] }), "Recomendación guardada."));
   const next = insight.current_version + 1;
   const first = insight.content.recommendations.length === 0;
   if (!open) return <button type="button" className={first ? "ws-button" : "ws-button ws-button-secondary"} onClick={() => setOpen(true)}>Añadir recomendación</button>;
@@ -628,7 +635,7 @@ function footerState(insight: InsightDetail) {
 // The decision footer: the real state, the one main action that applies and, under «Otras acciones», the concrete
 // actions this profile may take in this state. Each explains its real effect and asks for a reason when required.
 // The server checks every transition anyway; nothing here changes what is allowed.
-function DecisionBar({ me, company, insight, onDone }: { me: Me; company: string; insight: InsightDetail; onDone: () => void }) {
+function DecisionBar({ me, company, insight, onDone, onExit }: { me: Me; company: string; insight: InsightDetail; onDone: () => void; onExit?: () => void }) {
   const approver = me.permissions.includes("aprobar");
   const publisher = me.permissions.includes("publicar");
   const { message, busy, run } = useAction(onDone);
@@ -704,6 +711,11 @@ function DecisionBar({ me, company, insight, onDone }: { me: Me; company: string
               onClick={() => run(() => review.publish(me.id, company, insight.id, reviewed ? flagged : []), `Versión ${insight.approved_version} publicada.`)
                 .then(() => setReviewed(false))}>
               Publicar versión {insight.approved_version}
+            </button>
+          )}
+          {onExit && (
+            <button type="button" className="ws-button ws-button-secondary" disabled={busy} onClick={() => void saveAndLeave().then((leave) => leave && onExit())}>
+              Guardar y salir
             </button>
           )}
           {moves.length > 0 && (
@@ -877,7 +889,7 @@ const CONCEPTS = {
   },
   intervalo: {
     term: "Intervalo de confianza del 95 %",
-    text: "Margen en el que es razonable situar el valor real con el número de respuestas recibido. Cuanto menos respuestas, más amplio es.",
+    text: "Margen orientativo en el que es razonable situar el valor real con el número de respuestas recibido. Cuanto menos respuestas, más amplio es. No está validado con datos reales: úsalo para ver si un resultado está cerca del umbral, no como prueba.",
     source: "Motor estadístico de observaciones: método de Wilson para un valor y de Newcombe para un cambio.",
   },
   umbral: {
@@ -1015,7 +1027,7 @@ function Asked({ insight }: { insight: InsightDetail }) {
       {survey?.certain && survey.questions.length > 0 ? (
         block ? (
           <>
-            <p className="review-asked-label">Preguntas de esta dimensión</p>
+            <p className="review-asked-label">Preguntas que sustentan este resultado</p>
             <ul>{survey.questions.map((q) => <li key={q.id}><span className="review-asked-id">{questionNumber(q.id)}.</span> {q.text}</li>)}</ul>
           </>
         ) : (
@@ -1214,11 +1226,11 @@ function Heard({ insight }: { insight: InsightDetail }) {
   // An engine proposal nobody rewrote says the same as the figures: the result is shown once, from the data.
   const rewritten = insight.origin !== "motor_estadistico" || insight.original?.observation !== content.observation;
   const result = content.type === "divergencia" && main
-    ? <><strong>{pct(main.value)}</strong> de respuestas favorables · {denominatorText(insight, main)} · {who}{typeof stats.difference_vs_rest_points === "number" && <> · <strong>{signed(stats.difference_vs_rest_points)} puntos</strong> frente al resto de la empresa</>}</>
+    ? <><strong className="review-big">{pct(main.value)}</strong> de respuestas favorables · {who}{typeof stats.difference_vs_rest_points === "number" && <> · <strong>{signed(stats.difference_vs_rest_points)} puntos</strong> frente al resto de la empresa</>}</>
     : change && typeof change.value === "number"
       ? <><strong>{signed(change.value)} puntos</strong> de respuestas favorables entre {change.campaign_ids[0]} y {change.campaign_ids[1]} · {who}</>
       : main
-        ? <><strong>{precise(main.value, limitOf(insight))} %</strong> de respuestas favorables · {denominatorText(insight, main)} · {who}</>
+        ? <><strong className="review-big">{precise(main.value, limitOf(insight))} %</strong> de respuestas favorables · {who}</>
         : null;
   return (
     <section className="review-section" aria-labelledby={`heard-${insight.id}`}>
@@ -1229,24 +1241,26 @@ function Heard({ insight }: { insight: InsightDetail }) {
   );
 }
 
+// Why the engine flags this observation, in one sentence adapted to the real result. The closing advice only appears
+// when the (orientative) interval includes the threshold, i.e. when the result sits at the limit.
 function whyFlagged(insight: InsightDetail): string | null {
   const rules = insight.rules;
   const stats = (insight.content.statistics ?? {}) as Record<string, unknown>;
   if (!rules || insight.origin !== "motor_estadistico") return null;
-  const value = precise(stats.strength_percent, limitOf(insight));
   const alpha = number(rules.alpha, 2);
+  const atLimit = stats.crosses_threshold === true ? " Como el resultado está en el límite del umbral, conviene revisarlo junto con el contexto antes de sacar una conclusión." : "";
   switch (insight.content.type) {
     case "fortaleza":
-      return `Se señala porque las respuestas favorables (${value} %) alcanzan el umbral de fortaleza: ${number(rules.strength_min_percent, 0)} % o más.`;
+      return `El resultado alcanza el umbral orientativo de fortaleza (${number(rules.strength_min_percent, 0)} % o más de respuestas favorables).${atLimit}`;
     case "oportunidad":
-      return `Se señala porque las respuestas favorables (${value} %) quedan por debajo del umbral de oportunidad de mejora: menos del ${number(rules.opportunity_max_percent, 0)} %.`;
+      return `El resultado queda por debajo del umbral orientativo de oportunidad de mejora (menos del ${number(rules.opportunity_max_percent, 0)} % de respuestas favorables).${atLimit}`;
     case "mejora":
     case "deterioro":
-      return `Se señala porque el cambio (${signed(stats.change_points)} puntos) supera el cambio relevante de ${number(rules.relevant_change_points, 0)} puntos y su probabilidad ajustada por Holm es menor que ${alpha}.`;
+      return `El cambio (${signed(stats.change_points)} puntos) supera el cambio relevante orientativo de ${number(rules.relevant_change_points, 0)} puntos y su probabilidad ajustada por Holm es menor que ${alpha}.`;
     case "estabilidad":
-      return `Se señala porque el intervalo del 95 % del cambio queda dentro de ±${number(rules.stability_margin_points, 0)} puntos.`;
+      return `El intervalo orientativo del cambio queda dentro de ±${number(rules.stability_margin_points, 0)} puntos.`;
     case "divergencia":
-      return `Se señala porque la diferencia con el resto de la empresa (${signed(stats.difference_vs_rest_points)} puntos) supera ${number(rules.relevant_change_points, 0)} puntos y su probabilidad ajustada por Holm es menor que ${alpha}.`;
+      return `La diferencia con el resto de la empresa (${signed(stats.difference_vs_rest_points)} puntos) supera ${number(rules.relevant_change_points, 0)} puntos y su probabilidad ajustada por Holm es menor que ${alpha}.`;
     default:
       return null;
   }
@@ -1267,41 +1281,18 @@ function thresholdApplied(insight: InsightDetail, withStatus = true): string | n
 }
 
 function Analysis({ insight }: { insight: InsightDetail }) {
-  const content = insight.content;
-  const stats = (content.statistics ?? {}) as Record<string, unknown>;
-  const interval = Array.isArray(stats.interval95) ? (stats.interval95 as number[]) : null;
   const why = whyFlagged(insight);
-  const limit = limitOf(insight);
-  const threshold = thresholdApplied(insight, false);
-  const test = typeof stats.test === "string" ? stats.test : "";
-  const method = /^Wilson/.test(test) ? "Wilson" : /Newcombe/.test(test) ? "Newcombe" : test;
-  const unit = typeof stats.strength_percent === "number" ? " %" : " puntos";
-  const evidence = insight.evidence_detail ?? [];
-  const main = evidence.find((e) => e.kind === "indicador_pulse");
-  // One caution block, most important first: where the data come from, then how far the result can be read.
-  const cautions: ReactNode[] = [];
-  if (synthetic(insight)) cautions.push(<><strong>Datos sintéticos</strong> de un escenario diseñado: no describen ninguna organización real ni validan la metodología.</>);
-  if (stats.crosses_threshold === true && interval && limit !== undefined) {
-    cautions.push(<><strong>Resultado cerca del umbral:</strong> el intervalo del 95 % ({number(interval[0])} a {number(interval[1])} %) incluye el {number(limit, 0)} %; no puede descartarse que el valor real quede al otro lado. <Info concept={CONCEPTS.intervalo} /></>);
-  }
-  if (threshold && pendingRules(insight.rules)) cautions.push(<><strong>Umbral pendiente de ratificar:</strong> el criterio aplicado es una propuesta de trabajo.</>);
-  cautions.push(<>Describe percepciones agregadas de la plantilla: <strong>no establece causas ni incumplimientos</strong>.</>);
+  // The cautions stay in view but discreet, in one line: what the data are, what is pending, what the result is not.
+  const notes = [
+    synthetic(insight) && "Datos de demostración",
+    pendingRules(insight.rules) && thresholdApplied(insight, false) && "Umbral pendiente de ratificar",
+    "Describe percepciones de la plantilla: no demuestra causas ni incumplimientos",
+  ].filter(Boolean);
   return (
     <section className="review-section" aria-labelledby={`analysis-${insight.id}`}>
-      <h4 id={`analysis-${insight.id}`}>Análisis</h4>
+      <h4 id={`analysis-${insight.id}`}>Por qué se señala</h4>
       {why && <p>{why}</p>}
-      <div className="review-warning review-cautions" role="note" aria-label="Antes de interpretar">
-        <p className="review-cautions-title">Antes de interpretar</p>
-        <ul>{cautions.map((c, i) => <li key={i}>{c}</li>)}</ul>
-      </div>
-      {/* The key method facts stay on screen; «Ver datos y método» holds the full detail. */}
-      <dl className="review-facts">
-        {main && <div><dt>Base</dt><dd>{denominatorText(insight, main)}</dd></div>}
-        {interval && <div><dt>Intervalo del 95 %</dt><dd>{number(interval[0])} a {number(interval[1])}{unit}{method && ` · método ${method}`}</dd></div>}
-        {typeof stats.p_value_holm === "number" && <div><dt>Probabilidad ajustada (Holm)</dt><dd>{number(stats.p_value_holm, 3)}</dd></div>}
-        {threshold && <div><dt>Umbral</dt><dd>{threshold}{pendingRules(insight.rules) ? " · pendiente de ratificar" : " · ratificado"}</dd></div>}
-        <div><dt>Evidencia</dt><dd>{content.evidence.length === 1 ? "1 dato publicado, comprobado" : `${content.evidence.length} datos publicados, comprobados`}</dd></div>
-      </dl>
+      <p className="review-notes" role="note" aria-label="Antes de interpretar">{notes.join(" · ")}.</p>
       <Method insight={insight} />
     </section>
   );
@@ -1322,11 +1313,21 @@ function Method({ insight }: { insight: InsightDetail }) {
     .filter((l) => !SYNTHETIC_NOTE.test(l))
     .filter((l) => l !== GENERIC_THRESHOLDS);
   const evidence = insight.evidence_detail ?? [];
+  const main = evidence.find((e) => e.kind === "indicador_pulse");
   return (
     <details className="review-method">
       <summary>Ver datos y método</summary>
       <dl className="review-method-list">
-        {method && <div><dt>Método del intervalo <Info concept={CONCEPTS.intervalo} /></dt><dd>{method}: intervalo de confianza del 95 %{interval ? `, de ${number(interval[0])} a ${number(interval[1])}${unit}` : ""}{insight.content.indicator?.type === "bloque" ? ", calculado con la media de respuestas por pregunta del bloque" : ""}.</dd></div>}
+        {main && (
+          <div><dt>Base de respuestas</dt>
+            <dd>{denominatorText(insight, main)}.
+              <span className="review-method-note"> El número de respuestas sumadas entre preguntas no equivale necesariamente al número de personas: una misma persona responde a varias preguntas.</span></dd></div>
+        )}
+        {method && (
+          <div><dt>Intervalo orientativo <Info concept={CONCEPTS.intervalo} /></dt>
+            <dd>{method}: intervalo de confianza del 95 %{interval ? `, de ${number(interval[0])} a ${number(interval[1])}${unit}` : ""}{insight.content.indicator?.type === "bloque" ? ", calculado con la media de respuestas por pregunta del bloque" : ""}.
+              <span className="review-method-note"> Es orientativo, no está validado con datos reales y no debe usarse como evidencia concluyente: supone que las respuestas de una misma persona están perfectamente correlacionadas (el caso más conservador) y no recoge el sesgo por no respuesta.</span></dd></div>
+        )}
         {typeof stats.p_value_holm === "number" && (
           <div><dt>Probabilidad ajustada (Holm) <Info concept={CONCEPTS.holm} /></dt>
             <dd>{number(stats.p_value_holm, 3)}{typeof stats.family_size === "number" ? `, entre ${stats.family_size} comparaciones` : ""}{/Holm/.test(test) ? ` · ${test}` : ""}</dd></div>
@@ -1378,8 +1379,8 @@ function Observations({ me, company, campaign, items, notice, onChanged }: { me:
     if (typeof element.showModal === "function") element.showModal();
     else element.setAttribute("open", "");
   }, [openId]);
-  const close = () => {
-    if (!confirmDiscard()) return;
+  const close = (force = false) => {
+    if (!force && !confirmDiscard()) return;
     const id = openId;
     const element = dialog.current;
     if (element?.open) (typeof element.close === "function" ? element.close() : element.removeAttribute("open"));
@@ -1433,11 +1434,11 @@ function Observations({ me, company, campaign, items, notice, onChanged }: { me:
                 <span>Evaluación: <strong>{campaignInfo?.label ?? campaign}</strong></span>
                 {current && <span className="workspace-sr-only">Observación {items.indexOf(current) + 1} de {items.length}</span>}
               </p>
-              <button type="button" className="review-dialog-close" onClick={close}>
+              <button type="button" className="review-dialog-close" onClick={() => close()}>
                 <span aria-hidden="true">×</span> Cerrar
               </button>
             </div>
-            <InsightPanel key={openId} me={me} company={company} id={openId} onChanged={onChanged} />
+            <InsightPanel key={openId} me={me} company={company} id={openId} onChanged={onChanged} onExit={() => close(true)} />
           </>
         )}
       </dialog>

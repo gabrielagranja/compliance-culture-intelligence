@@ -70,7 +70,13 @@
     "strength_percent": 50.0,
     "improvement_percent": 50.0,
     "valid": 20,
-    "dont_know_percent": 10.0
+    "dont_know_percent": 10.0,
+    "option_percent": {
+     "1": 10.0,
+     "2": 40.0,
+     "3": 30.0,
+     "4": 20.0
+    }
    },
    {
     "id": "P02",

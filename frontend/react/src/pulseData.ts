@@ -90,6 +90,8 @@ export type QuestionResult = {
   improvement_percent?: number;
   valid?: number;
   dont_know_percent?: number;
+  /** Share of each of the four options (keys "1" to "4") over the valid answers; the whole company only. */
+  option_percent?: Record<string, number | null>;
   company_strength_percent?: number;
   difference_points?: number;
 };
