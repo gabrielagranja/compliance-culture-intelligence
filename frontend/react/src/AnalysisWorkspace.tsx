@@ -3,7 +3,7 @@ import { Link } from "wouter";
 import Results from "./Results";
 import DimensionComparison from "./DimensionComparison";
 import AnalysisHeader, { type AnalysisTab } from "./AnalysisHeader";
-import { dimensionLabel, questionText, unavailable } from "./pulseData";
+import { dimensionLabel, questionnaire, questionText, unavailable } from "./pulseData";
 import type { CampaignResults, EvolutionResult } from "./consultancyApi";
 
 const percent = (value: number | null | undefined) => typeof value === "number" ? `${value.toLocaleString("es-ES", { maximumFractionDigits: 1 })} %` : "—";
@@ -44,7 +44,7 @@ export default function AnalysisWorkspace({ data, company, campaign, tab = "resu
       {!published ? (
         <div className="workspace-card"><p role="status">Los resultados de la empresa están protegidos. No se muestran indicadores ni recuentos.</p></div>
       ) : <>
-        <p className="ws-note ws-data-state">{data.synthetic_notice} Cuestionario {data.questionnaire_version}{data.questionnaire_intact === false ? ", con preguntas cambiadas en esta campaña" : ""}.</p>
+        {data.synthetic_notice && <p className="ws-note ws-data-state">Datos de demostración</p>}
         {(data.excluded_questions ?? []).length > 0 && <p className="campaign-left-out" role="note">
           <strong>Fuera de los indicadores:</strong>{" "}
           {data.excluded_questions!.map((q) => `${q.id} (${q.reason})`).join(", ")}, y las dimensiones{" "}
@@ -83,7 +83,7 @@ export default function AnalysisWorkspace({ data, company, campaign, tab = "resu
           </div>
           <details className="workspace-card ws-more">
             <summary>Detalle por población, pregunta y metodología</summary>
-            <Results data={data} title="Detalle completo de la campaña" source="Calculado y protegido en el servidor." />
+            <Results data={data} title="Detalle completo de la campaña" source={`Cuestionario ${data.questionnaire_version}${data.questionnaire_intact === false ? ", con preguntas cambiadas en esta campaña" : ""}. Calculado y protegido en el servidor.`} />
           </details>
         </>}
         {tab === "bloques" && <DimensionComparison dimensions={dimensions} evolution={evolution} campaignLabel={data.campaign.label} links={links} detail />}
@@ -136,18 +136,36 @@ function Questions({ questions, base }: { questions: Question[]; base: string })
 
 function QuestionDetail({ question, base }: { question?: Question; base: string }) {
   if (!question) return <p role="status">No existe esa pregunta en los resultados publicados.</p>;
+  // The wording of each option of the official question, in order, with the group it belongs to.
+  const official = questionnaire.questions.find((q) => q.id === question.id);
+  const options = (official?.options ?? []).map((label, i) => ({ value: String(i + 1), label, group: i < 2 ? "Oportunidad de mejora" : "Fortaleza" }));
   return (
     <section className="workspace-card workspace-question-detail" aria-labelledby="question-title">
       <h3 id="question-title">Pregunta {question.id} / {dimensionLabel(question.dimension)}</h3>
       <p>{questionText(question.id)}</p>
       {question.status === "published" ? (
-        <div className="workspace-question-breakdown">
-          <div><span>Oportunidad de mejora · opciones 1 y 2</span><meter min="0" max="100" value={question.improvement_percent ?? 0}>{percent(question.improvement_percent)}</meter><strong>{percent(question.improvement_percent)}</strong></div>
-          <div><span>Fortaleza · opciones 3 y 4</span><meter min="0" max="100" value={question.strength_percent ?? 0}>{percent(question.strength_percent)}</meter><strong>{percent(question.strength_percent)}</strong></div>
-          <div><span>No lo sé · sobre respuestas recibidas</span><meter min="0" max="100" value={question.dont_know_percent ?? 0}>{percent(question.dont_know_percent)}</meter><strong>{percent(question.dont_know_percent)}</strong></div>
-        </div>
+        <>
+          <div className="workspace-question-breakdown">
+            {question.option_percent
+              ? options.map(({ value, label, group }) => (
+                <div key={value} className={`ws-option ws-option-${group === "Fortaleza" ? "strength" : "improvement"}`}>
+                  <span>{label} <span className="ws-option-group">· {group}</span></span>
+                  <span className="ws-option-bar" aria-hidden="true"><i style={{ width: `${question.option_percent![value] ?? 0}%` }} /></span>
+                  <strong>{percent(question.option_percent![value])}</strong>
+                </div>
+              ))
+              : <>
+                <div><span>Oportunidad de mejora · opciones 1 y 2</span><meter min="0" max="100" value={question.improvement_percent ?? 0}>{percent(question.improvement_percent)}</meter><strong>{percent(question.improvement_percent)}</strong></div>
+                <div><span>Fortaleza · opciones 3 y 4</span><meter min="0" max="100" value={question.strength_percent ?? 0}>{percent(question.strength_percent)}</meter><strong>{percent(question.strength_percent)}</strong></div>
+              </>}
+            <div className="ws-option ws-option-unknown"><span>{questionnaire.dontKnowLabel} <span className="ws-option-group">· sobre las respuestas recibidas</span></span><span className="ws-option-bar" aria-hidden="true"><i style={{ width: `${question.dont_know_percent ?? 0}%` }} /></span><strong>{percent(question.dont_know_percent)}</strong></div>
+          </div>
+          <p className="ws-note">
+            Las cuatro opciones suman el 100 % de las respuestas válidas. Fortaleza: {percent(question.strength_percent)} (opciones 3 y 4);
+            oportunidad de mejora: {percent(question.improvement_percent)} (opciones 1 y 2).
+          </p>
+        </>
       ) : <p role="status">{unavailable(question, "question", "Resultado protegido o base insuficiente")}.</p>}
-      <p className="ws-note">La API agrupa las opciones favorables y desfavorables; no publica los cinco porcentajes individuales mostrados en el diseño.</p>
       <Link href={`${base}/analisis/preguntas`}>Volver a las 12 preguntas <span aria-hidden="true">→</span></Link>
     </section>
   );
@@ -162,37 +180,85 @@ function Areas({ data }: { data: CampaignResults }) {
         <h3 id="areas-title">Resultados por área</h3>
         <div className="table-scroll" tabIndex={0} role="region" aria-label="Resultados por área">
           <table className="ws-table">
-            <caption className="workspace-sr-only">Estado de publicación de cada área</caption>
-            <thead><tr><th scope="col">Área</th><th scope="col">Participación</th><th scope="col">Publicación</th><th scope="col">Acción</th></tr></thead>
+            <caption className="workspace-sr-only">Participación de cada área; las áreas protegidas no muestran resultados</caption>
+            <thead><tr><th scope="col">Área</th><th scope="col">Participación</th><th scope="col">Detalle</th></tr></thead>
             <tbody>
               {data.areas.map((a) => (
                 <tr key={a.id}>
                   <th scope="row">{a.label}</th>
-                  <td>{a.status === "published" ? percent(a.participation_percent) : "Protegido"}</td>
-                  <td>{a.status === "published" ? "Agregado" : "Grupo protegido"}</td>
-                  <td>{a.status === "published"
-                    ? <button type="button" className="ws-link-button" aria-expanded={open === a.id} aria-controls="area-detail" onClick={() => setOpen(open === a.id ? null : a.id)}>Ver detalle de {a.label} <span aria-hidden="true">→</span></button>
-                    : "—"}</td>
+                  {a.status === "published" ? <>
+                    <td>{percent(a.participation_percent)}</td>
+                    <td><button type="button" className="ws-link-button" aria-expanded={open === a.id} aria-controls="area-detail" onClick={() => setOpen(open === a.id ? null : a.id)}>Ver detalle de {a.label} <span aria-hidden="true">→</span></button></td>
+                  </> : <>
+                    <td>Protegido</td>
+                    <td className="ws-note">Sin detalle: grupo protegido</td>
+                  </>}
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
       </section>
-      {area && (
-        <section id="area-detail" className="workspace-card" aria-labelledby="area-detail-title">
-          <h3 id="area-detail-title">{area.label} · resultados agregados</h3>
-          <p className="ws-note">Participación {percent(area.participation_percent)}. Dato aparte: no modifica ningún indicador.</p>
-          <div className="table-scroll" tabIndex={0} role="region" aria-label={`Dimensiones de ${area.label}`}>
-            <table className="ws-table">
-              <caption className="workspace-sr-only">Fortaleza y oportunidad de mejora por dimensión en {area.label}</caption>
-              <thead><tr><th scope="col">Dimensión</th><th scope="col">Fortaleza</th><th scope="col">Oportunidad de mejora</th></tr></thead>
-              <tbody>{(area.dimensions ?? []).map((d) => <tr key={d.id}><th scope="row">{dimensionLabel(d.id)}</th><td>{d.status === "published" ? percent(d.strength_percent) : unavailable(d, "dimension")}</td><td>{d.status === "published" ? percent(d.improvement_percent) : unavailable(d, "dimension")}</td></tr>)}</tbody>
-            </table>
-          </div>
-        </section>
-      )}
+      {area && <AreaComparison area={area} company={data.company} campaign={data.campaign.label} />}
       <p className="ws-chip ws-chip-wide">Segmentación demográfica desactivada · pendiente de ratificación</p>
     </>
+  );
+}
+
+type Dimension = NonNullable<CampaignResults["company"]["dimensions"]>[number];
+
+/** The selected area against the company, dimension by dimension: same campaign, same calculation (strength) and scale. */
+function AreaComparison({ area, company, campaign }: { area: CampaignResults["areas"][number]; company: CampaignResults["company"]; campaign: string }) {
+  const companyBy = new Map((company.dimensions ?? []).map((d: Dimension) => [d.id, d]));
+  const rows = (area.dimensions ?? []).map((d) => {
+    const c = companyBy.get(d.id);
+    return { id: d.id, label: dimensionLabel(d.id), area: d, company: c };
+  });
+  const value = (d?: Dimension) => d?.status === "published" && typeof d.strength_percent === "number" ? d.strength_percent : null;
+  return (
+    <section id="area-detail" className="workspace-card" aria-labelledby="area-detail-title">
+      <h3 id="area-detail-title">{area.label} frente a la empresa</h3>
+      <p className="ws-note">Participación {percent(area.participation_percent)}: dato aparte, no modifica ningún indicador. Fortaleza por dimensión · {campaign}.</p>
+      <p className="ws-legend" aria-hidden="true">
+        <span><i className="ws-area-key ws-area-key-area" />{area.label}</span>
+        <span><i className="ws-area-key ws-area-key-company" />Empresa</span>
+      </p>
+      <ul className="ws-area-bars">
+        {rows.map((r) => {
+          const mine = value(r.area), all = value(r.company);
+          return (
+            <li key={r.id}>
+              <span className="ws-area-label">{r.label}</span>
+              <span className="ws-area-pair">
+                {mine === null
+                  ? <span className="ws-note">{unavailable(r.area, "dimension")}</span>
+                  : <span className="ws-area-row"><span className="ws-option-bar ws-bar-area"><i style={{ width: `${mine}%` }} /></span><strong>{percent(mine)}</strong></span>}
+                {all === null
+                  ? <span className="ws-note">Empresa: {unavailable(r.company ?? { status: "insufficient" }, "dimension")}</span>
+                  : <span className="ws-area-row"><span className="ws-option-bar ws-bar-company"><i style={{ width: `${all}%` }} /></span><strong>{percent(all)}</strong></span>}
+              </span>
+            </li>
+          );
+        })}
+      </ul>
+      <details className="ws-table-details">
+        <summary>Ver tabla de valores</summary>
+        <div className="table-scroll" tabIndex={0} role="region" aria-label={`Fortaleza por dimensión: ${area.label} y empresa`}>
+          <table className="ws-table">
+            <caption className="workspace-sr-only">Fortaleza por dimensión en {area.label} y en la empresa · {campaign}</caption>
+            <thead><tr><th scope="col">Dimensión</th><th scope="col">{area.label}</th><th scope="col">Empresa</th><th scope="col">Diferencia</th></tr></thead>
+            <tbody>{rows.map((r) => {
+              const mine = value(r.area), all = value(r.company);
+              return <tr key={r.id}>
+                <th scope="row">{r.label}</th>
+                <td>{mine === null ? unavailable(r.area, "dimension") : percent(mine)}</td>
+                <td>{all === null ? unavailable(r.company ?? { status: "insufficient" }, "dimension") : percent(all)}</td>
+                <td>{mine !== null && all !== null ? `${mine - all > 0 ? "+" : ""}${(mine - all).toLocaleString("es-ES", { maximumFractionDigits: 1 })} p.p.` : "—"}</td>
+              </tr>;
+            })}</tbody>
+          </table>
+        </div>
+      </details>
+    </section>
   );
 }

@@ -440,7 +440,7 @@ test("la consultora navega de su cartera a los resultados de una campaña servid
   expect(location.hash).toBe("#/consultoria/empresa-fixture/2026-01");
   expect(await screen.findByRole("heading", { level: 2, name: "El pulso de la cultura" })).toBeTruthy();
   await user.click(screen.getByText("Detalle por población, pregunta y metodología"));
-  expect(screen.getByText(/Datos de prueba \(fixture\)/)).toBeTruthy();
+  expect(screen.getByText(/Cuestionario pulse-v2\. Calculado y protegido en el servidor/)).toBeTruthy(); // the version stays in the details
   await user.selectOptions(screen.getByLabelText("Población del indicador"), "fixture-b");
   expect(screen.getByRole("status").textContent).toContain("menos de 5 respuestas");
   expect(screen.getByText(/menos de 10 personas en\s+plantilla/)).toBeTruthy();
@@ -550,7 +550,20 @@ test("las pestañas del análisis mantienen los grupos protegidos fuera de la ta
   expect(protectedRow.textContent).toContain("Protegido");
   expect(protectedRow.textContent).not.toMatch(/\b4\b/);
   expect(screen.getByRole("row", { name: /Área de prueba A/i }).textContent).toContain("80 %");
-  expect(screen.getByText(/Datos de prueba \(fixture\).*Cuestionario pulse-v2/)).toBeTruthy();
+  // A discreet demo notice instead of the scenario text, and no questionnaire version in the main view.
+  expect(screen.getByText("Datos de demostración")).toBeTruthy();
+  expect(screen.queryByText(/Datos de prueba \(fixture\)/)).toBeNull();
+  // The table keeps the area, its participation and the way to the detail; the protection stays in text.
+  expect(screen.queryByRole("columnheader", { name: "Publicación" })).toBeNull();
+  expect(screen.queryByText("Agregado")).toBeNull();
+  expect(protectedRow.textContent).toContain("Sin detalle: grupo protegido");
+  // The detail compares the area with the company, dimension by dimension, with a table as the text alternative.
+  await user.click(screen.getByRole("button", { name: /Ver detalle de Área de prueba A/ }));
+  expect(await screen.findByRole("heading", { name: "Área de prueba A frente a la empresa" })).toBeTruthy();
+  expect(screen.getByText(/Participación 80 %: dato aparte/)).toBeTruthy();
+  const comparison = screen.getByRole("region", { name: /Fortaleza por dimensión: Área de prueba A y empresa/ });
+  expect(within(comparison).getByRole("columnheader", { name: "Empresa" })).toBeTruthy();
+  expect(within(comparison).getAllByRole("row").length).toBeGreaterThan(2);
   await user.click(screen.getByRole("button", { name: "Cerrar sesión" }));
   expect(location.hash).toBe("#/consultoria/sesion-cerrada");
   expect(screen.getByRole("heading", { name: "Has cerrado sesión." })).toBeTruthy();
@@ -570,7 +583,17 @@ test("las preguntas enlazan con un detalle que usa únicamente los agregados pub
   await user.click(screen.getAllByRole("link", { name: "Consultar detalle" })[0]);
   expect(location.hash).toBe("#/consultoria/empresa-fixture/2026-01/analisis/pregunta/P01");
   expect(await screen.findByRole("heading", { name: "Pregunta P01 / Claridad" })).toBeTruthy();
-  expect(screen.getByText(/no publica los cinco porcentajes individuales/)).toBeTruthy();
+  // The five shares of the design: the four options of the scale with their group, and «No lo sé» apart.
+  expect(screen.queryByText(/no publica los cinco porcentajes/)).toBeNull();
+  const rows = [...document.querySelectorAll(".ws-option")].map((r) => r.textContent);
+  expect(rows).toEqual([
+    expect.stringMatching(/^Nada claro · Oportunidad de mejora.*10 %/),
+    expect.stringMatching(/^Algo claro · Oportunidad de mejora.*40 %/),
+    expect.stringMatching(/^Bastante claro · Fortaleza.*30 %/),
+    expect.stringMatching(/^Muy claro · Fortaleza.*20 %/),
+    expect.stringMatching(/^No lo sé · sobre las respuestas recibidas.*10 %/),
+  ]);
+  expect(screen.getByText(/Las cuatro opciones suman el 100 % de las respuestas válidas/)).toBeTruthy();
 });
 
 test("el acceso exige elegir una identidad y explica qué permite cada rol", async () => {

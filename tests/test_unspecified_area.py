@@ -112,3 +112,26 @@ def test_through_the_link_the_unspecified_area_is_stored_without_being_an_area_o
     opened.post(f"{API_PREFIX}/companies/empresa-1/campaigns/2027-05/close", headers=headers)
     results = opened.get(f"{API_PREFIX}/companies/empresa-1/campaigns/2027-05/results", headers=headers).json()
     assert [a["id"] for a in results["areas"]] == [a["id"] for a in company["areas"]]
+
+
+# --- the five shares of a question (the four options and «No lo sé») ---------------------------------------
+
+
+def test_the_company_gets_the_share_of_each_option_and_no_area_does():
+    output = aggregate(build({"a": 12, "b": 9, "c": 8, "d": 7, UNSPECIFIED: 5}, 4), Q, AREAS)
+    for question in output["company"]["questions"]:
+        shares = question["option_percent"]
+        assert list(shares) == ["1", "2", "3", "4"] and abs(sum(shares.values()) - 100) < 1e-9
+        # The same valid answers as the strength: options 3 and 4 add up to it.
+        assert abs(shares["3"] + shares["4"] - question["strength_percent"]) < 1e-9
+        assert abs(shares["1"] + shares["2"] - question["improvement_percent"]) < 1e-9
+    for area in output["areas"]:
+        assert not any("option_percent" in q for q in area.get("questions", []))
+
+
+def test_the_split_by_option_never_reaches_the_company_portal():
+    from cci.portal import _population
+
+    output = aggregate(build({"a": 12, "b": 9, "c": 8, "d": 7}, 5), Q, AREAS)
+    published = _population(output["company"], {d["id"] for d in output["dimensions"]})
+    assert published["questions"] and not any("option_percent" in q for q in published["questions"])
