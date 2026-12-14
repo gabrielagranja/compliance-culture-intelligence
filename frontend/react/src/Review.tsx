@@ -1320,35 +1320,27 @@ function Method({ insight }: { insight: InsightDetail }) {
       <dl className="review-method-list">
         {main && (
           <div><dt>Base de respuestas</dt>
-            <dd>{denominatorText(insight, main)}.
-              <span className="review-method-note"> El número de respuestas sumadas entre preguntas no equivale necesariamente al número de personas: una misma persona responde a varias preguntas.</span></dd></div>
+            <dd>{denominatorText(insight, main)}.</dd></div>
         )}
         {method && (
-          <div><dt>Intervalo orientativo <Info concept={CONCEPTS.intervalo} /></dt>
-            <dd>{method}: intervalo de confianza del 95 %{interval ? `, de ${number(interval[0])} a ${number(interval[1])}${unit}` : ""}{insight.content.indicator?.type === "bloque" ? ", calculado con la media de respuestas por pregunta del bloque" : ""}.
-              <span className="review-method-note"> Es orientativo, no está validado con datos reales y no debe usarse como evidencia concluyente: supone que las respuestas de una misma persona están perfectamente correlacionadas (el caso más conservador) y no recoge el sesgo por no respuesta.</span></dd></div>
+          <div><dt>Intervalo orientativo del 95 % <Info concept={CONCEPTS.intervalo} /></dt>
+            <dd>{interval ? `De ${number(interval[0])} a ${number(interval[1])}${unit}` : "Calculado"} ({method}).</dd></div>
         )}
         {typeof stats.p_value_holm === "number" && (
           <div><dt>Probabilidad ajustada (Holm) <Info concept={CONCEPTS.holm} /></dt>
             <dd>{number(stats.p_value_holm, 3)}{typeof stats.family_size === "number" ? `, entre ${stats.family_size} comparaciones` : ""}{/Holm/.test(test) ? ` · ${test}` : ""}</dd></div>
         )}
-        {threshold && <div><dt>Umbral aplicado <Info concept={CONCEPTS.umbral} /></dt><dd>{threshold}. Se compara con el valor sin redondear.</dd></div>}
+        {threshold && <div><dt>Umbral aplicado <Info concept={CONCEPTS.umbral} /></dt><dd>{threshold}.</dd></div>}
         {limitations.length > 0 && <div><dt>Limitaciones</dt><dd><ul>{limitations.map((l) => <li key={l}>{l}</li>)}</ul></dd></div>}
         <div>
           <dt>Datos comprobados <Info concept={CONCEPTS.minimo} /></dt>
           <dd>
-            <p className="review-method-note">
-              Antes de proponer la observación se comprobó que cada dato citado existe entre los resultados publicados de esta
-              empresa, con el mínimo de respuestas que exige la privacidad, y que la redacción no atribuye causas. La comprobación
-              no confirma la conclusión ni sus causas.
-            </p>
             {evidence.length > 0
               ? <ul>{evidence.map((e) => <li key={e.id}>{evidenceLine(e, limitOf(insight))}</li>)}</ul>
               : <p className="review-method-note">No se ha podido recuperar el detalle de los datos citados ({content.evidence.length}).</p>}
           </dd>
         </div>
-        {indicator && <div><dt>Identificador</dt><dd>{indicator.type === "bloque" ? `Bloque ${indicator.id}` : indicator.id}</dd></div>}
-        <div><dt>Denominación técnica</dt><dd>{content.title}</dd></div>
+        <div><dt>Indicador</dt><dd>{indicator ? `${indicator.type === "bloque" ? `Bloque ${indicator.id}` : indicator.id} · ` : ""}{content.title}</dd></div>
         {survey && (
           <div>
             <dt>Versión del cuestionario</dt>
@@ -1356,11 +1348,15 @@ function Method({ insight }: { insight: InsightDetail }) {
               {survey.questionnaire_version
                 ? `${survey.questionnaire_version}, la registrada en esta campaña${survey.certain ? "" : ` (no disponible aquí: solo lo está ${survey.available_version})`}`
                 : "La campaña no la registra"}
-              {survey.certain && ". Las preguntas oficiales no se personalizan."}
             </dd>
           </div>
         )}
       </dl>
+      {/* General explanations live on the methodology page; a new tab keeps this review open. */}
+      <p className="review-method-more">
+        Cómo se calculan estos datos y qué límites tienen:{" "}
+        <a href="#/metodologia" target="_blank" rel="noopener">Metodología <span className="workspace-sr-only">(se abre en una pestaña nueva)</span></a>
+      </p>
     </details>
   );
 }

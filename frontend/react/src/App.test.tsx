@@ -3,7 +3,7 @@ import React from "react";
 import { afterEach, expect, test } from "vitest";
 import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { Pulse } from "./App";
+import App, { Pulse } from "./App";
 afterEach(cleanup);
 test("corregir respuestas elimina errores y finalizar borra el borrador", async () => {
   const user = userEvent.setup();
@@ -68,4 +68,14 @@ test("muestra fortalezas del backend y oculta cifras al cambiar a grupos protegi
   expect(screen.getByRole("status").textContent).toContain("Grupo protegido");
   expect(screen.queryByText(/Fortaleza/)).toBeNull();
   expect(screen.queryByText(/Participación:/)).toBeNull();
+});
+
+test("«Metodología» es una página pública que explica cómo se calculan las observaciones, sin datos", async () => {
+  location.hash = "#/metodologia";
+  render(<App />);
+  expect(await screen.findByRole("heading", { level: 1, name: "Metodología de las observaciones" })).toBeTruthy();
+  for (const name of ["Base de respuestas", "Intervalo orientativo del 95 %", "Umbrales y comparaciones", "Privacidad y datos comprobados", "Límites de la lectura"])
+    expect(screen.getByRole("heading", { level: 2, name })).toBeTruthy();
+  expect(screen.getByText(/no está validado con datos reales/)).toBeTruthy();
+  location.hash = "";
 });

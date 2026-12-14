@@ -305,7 +305,7 @@ export default function WorkspaceShell({ users, user, companies = [], company, c
         </aside>}
       </>}
       <footer className="workspace-footer">
-        <span>Ayuda · Metodología · Privacidad · Accesibilidad</span>
+        <span>Ayuda · <a href="#/metodologia" target="_blank" rel="noopener" aria-label="Metodología (se abre en una pestaña nueva)">Metodología</a> · Privacidad · Accesibilidad</span>
         <span>© Ethical Strategists</span>
       </footer>
     </div>

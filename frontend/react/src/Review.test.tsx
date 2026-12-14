@@ -223,11 +223,12 @@ test("las explicaciones metodológicas se abren con el icono, indican su origen 
   expect(document.querySelector(".review-facts")).toBeNull();
   const method = screen.getByText("Ver datos y método").closest("details")!;
   expect(within(method).getByText(/^203 respuestas válidas\./)).toBeTruthy();
-  expect(within(method).getByText(/no equivale necesariamente al número de personas/)).toBeTruthy();
-  expect(within(method).getByText(/^Wilson: intervalo de confianza del 95 %/)).toBeTruthy();
-  expect(within(method).getByText(/Es orientativo, no está validado con datos reales y no debe usarse como evidencia concluyente/)).toBeTruthy();
+  expect(within(method).getByText(/^De 38,1 a 51(,0)? % \(Wilson\)\.$/)).toBeTruthy();
   expect(within(method).getByText(/propuesta pendiente de ratificar/)).toBeTruthy();
-  expect(within(method).getByText(/no confirma la conclusión ni sus causas/)).toBeTruthy();
+  // Only this observation's figures: the general explanations live on the methodology page (15-12-2026).
+  for (const general of [/no equivale necesariamente/, /no está validado con datos reales/, /no confirma la conclusión/, /no se personalizan/])
+    expect(within(method).queryByText(general)).toBeNull();
+  expect(within(method).getByRole("link", { name: /Metodología/ }).getAttribute("href")).toBe("#/metodologia");
   expect(within(method).getByText(/campaña 2026-11: 42,5 % de respuestas favorables, 203 respuestas válidas/)).toBeTruthy();
   const info = screen.getAllByRole("button", { name: "Qué significa «Respuestas favorables»" })[0];
   await user.click(info);
@@ -263,8 +264,7 @@ test("el panel empieza por la observación, su pregunta y su ámbito, con el tex
   expect(screen.queryByText("Preguntas de esta dimensión")).toBeNull();
   // Version, identifier and technical name stay for traceability, folded under «Ver datos y método».
   const method = screen.getByText("Ver datos y método").closest("details")!;
-  expect(within(method).getByText("Oportunidad de mejora en P06 (Viabilidad)")).toBeTruthy();
-  expect(within(method).getByText("P06")).toBeTruthy();
+  expect(within(method).getByText("P06 · Oportunidad de mejora en P06 (Viabilidad)")).toBeTruthy();
   expect(within(method).getByText(/pulse-v2, la registrada en esta campaña/)).toBeTruthy();
   expect(screen.queryByText(/Denominación metodológica/)).toBeNull();
 });
