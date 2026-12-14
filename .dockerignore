@@ -1,0 +1,15 @@
+.git
+.worktrees
+.claude
+.venv
+**/node_modules
+**/dist
+data
+raw
+blueprint
+.env
+.env.*
+**/__pycache__
+**/.pytest_cache
+*.sqlite
+*.sqlite-*

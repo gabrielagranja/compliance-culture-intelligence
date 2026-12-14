@@ -1,0 +1,54 @@
+name: cci-demo
+
+services:
+  api:
+    image: cci-demo-api
+    build:
+      context: .
+      dockerfile: Dockerfile.api
+    entrypoint: ["sh", "/app/docker/api-entrypoint.sh"]
+    environment:
+      CCI_DB_PATH: /app/data/pilot.sqlite
+      CCI_COPILOT_GENERATOR: ${CCI_COPILOT_GENERATOR:-extractive}
+      CCI_OLLAMA_MODEL: qwen2.5:7b-instruct
+      CCI_OLLAMA_URL: http://host.docker.internal:11434
+    volumes:
+      - pilot_data:/app/data
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8788/api/v1/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+  assistant:
+    image: cci-demo-api
+    command: ["sh", "-c", "exec cci serve --host 0.0.0.0 --port 8787 --generator \"$$CCI_ASSISTANT_GENERATOR\" --model \"$$CCI_OLLAMA_MODEL\""]
+    environment:
+      CCI_ASSISTANT_GENERATOR: ${CCI_ASSISTANT_GENERATOR:-extractive}
+      CCI_OLLAMA_MODEL: qwen2.5:7b-instruct
+      CCI_OLLAMA_URL: http://host.docker.internal:11434
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8787/api/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+  frontend:
+    build:
+      context: .
+      dockerfile: Dockerfile.frontend
+    ports:
+      - "127.0.0.1:8080:80"
+    depends_on:
+      api:
+        condition: service_healthy
+      assistant:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+
+volumes:
+  pilot_data:
