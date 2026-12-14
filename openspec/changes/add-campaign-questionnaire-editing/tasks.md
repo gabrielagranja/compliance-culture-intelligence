@@ -28,11 +28,11 @@
     - las respuestas a una pregunta excluida no cambian ninguna cifra;
     - lo no excluido es idéntico al cálculo sin cambios;
     - lo excluido no lleva cifras.
-- **Decisión menor tomada en la implementación (pendiente de ratificar).** Cada una de las tres partes del cuestionario conserva al menos una pregunta oficial, para no cambiar el recorrido de la plantilla (Área · Parte 1 · Parte 2 · Parte 3 · Último paso).
-- **Pendiente de decisión.** Reordenar preguntas oficiales no está implementado. El requisito lo menciona, pero un cambio de orden puede afectar a la respuesta (efecto de orden). Hay que decidir si una pregunta reordenada queda fuera de la comparación como una modificada o se considera íntegra.
+- **Decisión menor tomada en la implementación (ratificada el 14-12-2026).** Cada una de las tres partes del cuestionario conserva al menos una pregunta oficial, para no cambiar el recorrido de la plantilla (Área · Parte 1 · Parte 2 · Parte 3 · Último paso).
+- **Reordenar preguntas oficiales (decisión del 14-12-2026, sin implementar).** No se añade funcionalidad: queda fuera del alcance actual. Si se implementa, una pregunta reordenada se tratará como modificada y quedará fuera de la comparación (efecto de orden). Contexto: no está implementado. El requisito lo menciona, pero un cambio de orden puede afectar a la respuesta (efecto de orden). Hay que decidir si una pregunta reordenada queda fuera de la comparación como una modificada o se considera íntegra.
 - **Edición de una encuesta abierta (#93, 13-12-2026).** Aplica las decisiones del 12-12-2026.
   - **Versiones.** Abrir publica la versión 1; cada cambio guardado en una encuesta abierta publica la siguiente (`campaign_versions`) y el enlace sirve la última. Guardar lo mismo no publica nada. Editar exige la versión que se estaba editando (409 si otra se publicó entretanto), y la auditoría registra `publicar_version_encuesta`.
   - **Respuesta iniciada.** El enlace entrega la versión vista y la respuesta la devuelve: se acepta con esa versión (`response_versions`, aparte de la respuesta) aunque haya otra más reciente. Una versión inexistente se rechaza.
   - **Cálculo.** Regla vigente: una pregunta base cambiada en cualquier versión queda fuera, con su dimensión, de toda la campaña. Una pregunta propia cambiada en su sitio no muestra resultado. Nunca se cuenta, calcula ni publica nada por versión; la versión no se expone en resultados ni se usa para agrupar.
   - **Editor.** La encuesta abierta se edita con el mismo formulario; guardar pide confirmar y explica el efecto en las cifras. Pruebas en `tests/test_open_survey_versions.py` y en los tests del editor y del Pulse.
-- **Pendiente.** Reordenar preguntas oficiales y ratificar «al menos una pregunta por parte». Antes de uso real: códigos de un solo uso (#71).
+- **Pendiente.** Registrar en un acta la conformidad de Ethical Strategists. Antes de uso real: códigos de un solo uso (#71).
