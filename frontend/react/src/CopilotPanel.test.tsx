@@ -128,3 +128,19 @@ test("«Usar como recomendación» says so when there is no observation of that 
   expect((await screen.findByRole("alert")).textContent).toContain("No hay una observación de esta dimensión");
   expect(calls.some((c) => c.url.endsWith("/versions"))).toBe(false);
 });
+
+test("la consultora recibe un resumen de sus hallazgos, una línea por hallazgo, con su fuente y el aviso de que nada se publica", async () => {
+  reply({
+    status: "answered", source: "analisis_de_la_consultora", mode: "determinista_analisis",
+    answer: "En la campaña de noviembre de 2026 hay 3 hallazgos (1 oportunidad de mejora); 2 pendientes de aprobar.\nLos que piden más atención:\n- Oportunidad de mejora en P06 · en revisión (43,3 % de respuestas favorables).",
+    citations: [{ campaign: "2026-11", label: "Noviembre de 2026", quote: "Hallazgos de la campaña, también los pendientes de aprobar." }],
+    note: "Son lecturas para contrastar, no conclusiones ni causas. Nada se aprueba ni se publica desde aquí.",
+  });
+  render(<CopilotPanel user="consultora-e1" company="empresa-1" audience="consultora" />);
+  await userEvent.type(screen.getByLabelText("Pregunta"), "¿Hay alguna desviación significativa?");
+  await userEvent.click(screen.getByRole("button", { name: "Preguntar" }));
+  expect(await screen.findByText(/^- Oportunidad de mejora en P06 · en revisión \(43,3 %/)).toBeTruthy();
+  expect(screen.getByText(/Fuente: tus hallazgos y planes · modo: datos de tus hallazgos y planes, copiados sin generar nada/)).toBeTruthy();
+  expect(screen.getByText(/Nada se aprueba ni se publica desde aquí/)).toBeTruthy();
+  expect(screen.getByText("Hallazgos de la campaña, también los pendientes de aprobar.")).toBeTruthy();
+});

@@ -9,7 +9,7 @@ type Reply = {
   status: "answered" | "abstained";
   answer?: string;
   reason?: string;
-  source: "politicas" | "resultados_publicados" | "catalogo_de_acciones";
+  source: "politicas" | "resultados_publicados" | "catalogo_de_acciones" | "analisis_de_la_consultora";
   /** Suggested actions of the catalog (consultancy only), as possibilities to contrast. */
   suggestions?: { id: string; text: string; status: string }[];
   dimension?: string;
@@ -24,13 +24,15 @@ type Reply = {
 const modes: Record<string, string> = {
   determinista: "valores copiados de los resultados publicados",
   determinista_catalogo: "acciones del catálogo, sin modelo",
+  determinista_analisis: "datos de tus hallazgos y planes, copiados sin generar nada",
   extractivo: "cita literal de la política (sin modelo)",
   generativo: "redactado por el modelo local y verificado",
   extractivo_respaldo: "respaldo extractivo: la respuesta del modelo no superó la verificación o no estaba disponible",
 };
 
 // The company reads it in its portal; Alejandro keeps it beside the analysis (8.1). In both cases the
-// result answers come only from what is already published, never from live or unpublished data.
+// result answers come only from what is already published. Alejandro's also reads the findings under review and the
+// action plans (ADR 0007, 14-12-2026); the company never does.
 export default function CopilotPanel({
   user,
   company,
@@ -81,8 +83,9 @@ export default function CopilotPanel({
             las conclusiones ni el informe.
           </p>
           <p className="source">
-            Consulta las políticas de la empresa y lo que ya está publicado mientras analizas. Las cifras se copian de la última
-            publicación; los resultados en análisis no salen de esta pantalla. Sin respuestas individuales ni grupos protegidos.
+            Te ayuda mientras analizas: consulta los hallazgos de la campaña (también los pendientes de aprobar), los planes de
+            acción, las políticas y lo ya publicado, y propone acciones del catálogo. Las cifras se copian de esas pantallas y nada
+            se aprueba ni se publica desde aquí. Sin respuestas individuales ni grupos protegidos.
           </p>
         </>
       )}
@@ -93,7 +96,7 @@ export default function CopilotPanel({
           value={question}
           maxLength={600}
           onChange={(e) => setQuestion(e.target.value)}
-          placeholder={compact ? "Escribe tu pregunta…" : "¿Qué resultado tiene la claridad? · ¿Dónde registro un obsequio?"}
+          placeholder={compact ? "Escribe tu pregunta…" : "¿Hay alguna desviación significativa? · ¿Cómo van los planes? · Acciones para viabilidad"}
         />
         <button disabled={busy || !question.trim()}>{busy ? "Consultando…" : "Preguntar"}</button>
       </form>
@@ -124,7 +127,10 @@ export default function CopilotPanel({
           {reply.status === "answered" && reply.suggestions
             // The list of actions is drawn below with its buttons: here only the lines that are not part of it.
             ? reply.answer?.split("\n").filter((line) => !/^\d+\. /.test(line)).map((line, i) => <p key={i}>{line}</p>)
-            : <p>{reply.status === "answered" ? reply.answer : reply.reason}</p>}
+            : reply.status === "answered"
+              // The analysis answers come in lines (a summary and one line per finding or plan): one paragraph each.
+              ? <>{reply.answer?.split("\n").map((line, i) => <p key={i}>{line}</p>)}{reply.source === "analisis_de_la_consultora" && reply.note && <p className="ws-note">{reply.note}</p>}</>
+              : <p>{reply.reason}</p>}
           {reply.status === "answered" && reply.suggestions && (
             <>
               {reply.catalog?.status === "prueba" && <p className="review-warning" role="note">{reply.catalog.notice}</p>}
@@ -140,7 +146,7 @@ export default function CopilotPanel({
             </>
           )}
           <p className="source">
-            Fuente: {reply.source === "politicas" ? "políticas" : reply.source === "catalogo_de_acciones" ? "catálogo de acciones" : "resultados publicados"} · modo:{" "}
+            Fuente: {reply.source === "politicas" ? "políticas" : reply.source === "catalogo_de_acciones" ? "catálogo de acciones" : reply.source === "analisis_de_la_consultora" ? "tus hallazgos y planes" : "resultados publicados"} · modo:{" "}
             {reply.status === "abstained" ? "abstención, sin valores" : (reply.source === "catalogo_de_acciones" ? modes.determinista_catalogo : (modes[reply.mode ?? ""] ?? reply.mode))}
           </p>
           {reply.citations?.map((c, i) => (
