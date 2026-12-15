@@ -537,7 +537,7 @@ test("Alejandro analiza la campaña con el Copilot a un clic y la revisión en �
   expect(screen.getByRole("group", { name: "Contexto del análisis" }).textContent).toContain("Campaña cerrada");
   await user.click(screen.getByRole("button", { name: /Copilot IA/ }));
   const drawer = await screen.findByRole("complementary", { name: "Copilot IA" });
-  expect(drawer.textContent).toContain("Las cifras se copian de la última publicación");
+  expect(drawer.textContent).toContain("Te ayuda mientras analizas");
   expect(screen.getByRole("heading", { level: 2, name: "El pulso de la cultura" })).toBeTruthy();
 }, 15000);
 
@@ -784,7 +784,7 @@ test("el Copilot con Dot está en el inicio (con una sola empresa en cartera res
   expect(launcher.querySelector("img")).toBeTruthy(); // Dot
   await user.click(launcher);
   const drawer = await screen.findByRole("complementary", { name: "Copilot IA" });
-  expect(within(drawer).getByText(/Las cifras se copian de la última publicación/)).toBeTruthy();
+  expect(within(drawer).getByText(/Te ayuda mientras analizas/)).toBeTruthy();
 });
 
 test("los identificadores de campaña se muestran como mes y año", () => {

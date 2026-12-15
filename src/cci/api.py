@@ -649,14 +649,31 @@ def create_app(database: Path, rules: PrivacyRules = PRIVACY_RULES, generator: A
     copilot = Copilot(Assistant.default(generator=copilot_generator))
     action_catalog = ActionCatalog.load()
 
+    def analysis_for(company_id: str) -> dict[str, Any]:
+        """What the consultancy has under review: the findings of the latest campaign that has some, and the plans."""
+        with engine.connect() as conn:
+            campaigns = conn.execute(select(pilot.campaigns).where(pilot.campaigns.c.company_id == company_id)
+                                     .order_by(pilot.campaigns.c.id.desc())).all()
+        campaign, items = None, []
+        for row in campaigns:
+            items = store.list(company_id, row.id)
+            if items:
+                campaign = {"id": row.id, "label": row.label}
+                break
+        for item in items:
+            item["statistics"] = store.detail(company_id, item["id"])["content"].get("statistics") or {}
+        return {"campaign": campaign, "insights": items, "actions": plans.list(company_id)}
+
     @app.post(f"{API_PREFIX}/companies/{{company_id}}/copilot")
     def ask_copilot(company_id: str, body: CopilotQuestion, user: Reader) -> dict[str, Any]:
         """Copilot in the company context (7.3): policies plus the company's published results, nothing else.
         Questions and answers are not stored or logged."""
         try:
             # Suggested actions are for the consultancy only: the company never receives them.
+            consultancy_view = user.role == "consultor"
             return copilot.ask(body.question, portal.published_results(company_id),
-                               action_catalog if user.role == "consultor" else None)
+                               action_catalog if consultancy_view else None,
+                               analysis_for(company_id) if consultancy_view else None)
         except AssistantError as error:
             raise HTTPException(422, str(error)) from error
 
