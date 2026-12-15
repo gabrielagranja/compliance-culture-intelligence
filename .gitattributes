@@ -3,3 +3,5 @@
 sources/** text eol=lf
 # The policy corpus is hashed to version the assistant's answers.
 policies/** text eol=lf
+# Container entrypoint must keep Unix line endings when checked out on Windows.
+docker/*.sh text eol=lf

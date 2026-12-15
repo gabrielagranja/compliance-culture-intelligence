@@ -1,0 +1,25 @@
+FROM python:3.11-slim
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    UV_PROJECT_ENVIRONMENT=/opt/venv \
+    UV_LINK_MODE=copy \
+    PATH=/opt/venv/bin:$PATH
+
+WORKDIR /app
+RUN apt-get update && apt-get install -y --no-install-recommends libgomp1 \
+    && rm -rf /var/lib/apt/lists/* \
+    && pip install --no-cache-dir uv==0.9.17
+COPY pyproject.toml uv.lock README.md ./
+COPY src ./src
+COPY shared ./shared
+COPY policies ./policies
+COPY docker/api-entrypoint.sh ./docker/api-entrypoint.sh
+RUN uv sync --locked --no-dev
+
+ENV CCI_DB_PATH=/app/data/pilot.sqlite \
+    CCI_COPILOT_GENERATOR=extractive \
+    CCI_ASSISTANT_GENERATOR=extractive \
+    CCI_OLLAMA_MODEL=qwen2.5:7b-instruct \
+    CCI_OLLAMA_URL=http://host.docker.internal:11434
+EXPOSE 8788 8787

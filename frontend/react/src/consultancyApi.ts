@@ -249,7 +249,7 @@ export const reportFile = (c: string, k: string, v: number) => `informe-${c}-${k
 
 // Pulse connected to campaigns (6.1): only the open campaign and its areas, never data.
 export type PulseCampaign = {
-  company: { id?: string; name: string };
+  company: { id?: string; name: string; logo?: string | null };
   campaign: { id: string; label: string };
   welcome?: string;
   closes_on?: string | null;
@@ -438,6 +438,13 @@ export const api = {
     apiPost<CampaignSettings>(`/companies/${encodeURIComponent(company)}/campaigns/${encodeURIComponent(campaign)}/link`, user),
   discardCampaign: (user: string, company: string, campaign: string) =>
     apiSend<unknown>("DELETE", `/companies/${encodeURIComponent(company)}/campaigns/${encodeURIComponent(campaign)}`, user),
+  // The company's logo on its surveys (REQ-29): a data URL, or null when it has none.
+  companyLogo: (user: string, company: string) =>
+    apiGet<{ logo: string | null }>(`/companies/${encodeURIComponent(company)}/logo`, user),
+  setCompanyLogo: (user: string, company: string, dataUrl: string) =>
+    apiSend<{ logo: string | null }>("PUT", `/companies/${encodeURIComponent(company)}/logo`, user, { data_url: dataUrl }),
+  removeCompanyLogo: (user: string, company: string) =>
+    apiSend<unknown>("DELETE", `/companies/${encodeURIComponent(company)}/logo`, user),
   pulseLink: (code: string) => apiGet<PulseCampaign>(`/pulse/link/${encodeURIComponent(code)}`),
   answerPulseLink: (code: string, body: Record<string, string | number>) =>
     apiSend<{ status: string }>("POST", `/pulse/link/${encodeURIComponent(code)}/responses`, undefined, body),

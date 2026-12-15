@@ -39,6 +39,7 @@ from cci.portal import PortalStore
 from cci.campaign_report import ReportStore
 from cci.assistant import Assistant, AssistantError
 from cci.copilot import Copilot
+from cci.company_logo import CompanyLogos
 from cci.pulse_campaign import CLOSED, DRAFT, OPEN, PRIVACY_NOTICE, TEXTS, PulseCampaigns
 from cci.privacy import PRIVACY_RULES, PrivacyRules
 from cci.segmentation import align_across_campaigns, crossing
@@ -188,6 +189,10 @@ class ActionApproval(BaseModel):
 
 class CopilotQuestion(BaseModel):
     question: str = Field(min_length=1, max_length=600)
+
+
+class LogoIn(BaseModel):
+    data_url: str = Field(max_length=500_000)
 
 
 class CampaignIn(BaseModel):
@@ -852,6 +857,23 @@ def create_app(database: Path, rules: PrivacyRules = PRIVACY_RULES, generator: A
         return {"minimum": rules.minimum_publication,
                 "questions": pulse_campaigns.custom_results(company_id, campaign_id, rules.minimum_publication)}
 
+    # --- the company's logo on its survey (REQ-29): the consultant of its portfolio changes it. ---
+    logos = CompanyLogos(store)
+    logo_path = f"{API_PREFIX}/companies/{{company_id}}/logo"
+
+    @app.get(logo_path)
+    def company_logo(company_id: str, user: Consultant) -> dict[str, Any]:
+        return {"logo": logos.get(company_id)}
+
+    @app.put(logo_path)
+    def change_company_logo(company_id: str, body: LogoIn, user: Consultant) -> dict[str, Any]:
+        return {"logo": logos.set(user.id, company_id, body.data_url)}
+
+    @app.delete(logo_path, status_code=204)
+    def remove_company_logo(company_id: str, user: Consultant) -> Response:
+        logos.remove(user.id, company_id)
+        return Response(status_code=204)
+
     @app.post(f"{campaign_path}/link")
     def campaign_link(company_id: str, campaign_id: str, user: Consultant) -> dict[str, Any]:
         """For a campaign opened before links existed; idempotent once it has one."""
@@ -876,7 +898,7 @@ def create_app(database: Path, rules: PrivacyRules = PRIVACY_RULES, generator: A
         with engine.connect() as conn:
             company = conn.execute(select(pilot.companies).where(pilot.companies.c.id == campaign.company_id)).one()
         return {
-            "company": {"name": company.name},
+            "company": {"name": company.name, "logo": logos.get(campaign.company_id)},
             "campaign": {"id": campaign.id, "label": campaign.label},
             "welcome": campaign.welcome,
             "closes_on": campaign.closes_on,
