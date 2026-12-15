@@ -14,6 +14,7 @@ import { api, ApiError, type CustomQuestion, type PulseCampaign } from "./consul
 // The scale of the company's own questions; strength, as in the official ones, is options 3 and 4.
 export const agreementOptions = ["Nada de acuerdo", "Poco de acuerdo", "Bastante de acuerdo", "Totalmente de acuerdo"];
 import logo from "../../assets/logos/wordmark-positive.png";
+import Methodology from "./Methodology";
 const views = [
   "resumen",
   "pulse",
@@ -92,18 +93,37 @@ function SurveyLink({ code }: { code: string }) {
     </>
   );
 }
+// «Metodología»: public, without data or navigation; linked from the footer and from each observation.
+function MethodologyPage() {
+  useEffect(() => {
+    document.title = "Metodología · Compliance Culture Intelligence";
+  }, []);
+  return (
+    <>
+      <header className="brand-header">
+        <img src={logo} alt="Ethical Strategists" />
+        <p>Compliance Culture Intelligence</p>
+      </header>
+      <main id="content" tabIndex={-1} data-view="metodologia">
+        <Methodology />
+      </main>
+    </>
+  );
+}
 function Shell() {
   const [path] = useHashLocation();
   const view = viewOf(path);
   const survey = /^\/encuesta\/([^/]+)$/.exec(path);
+  const methodology = path === "/metodologia";
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
-    if (survey) return;
+    if (survey || methodology) return;
     document.title =
       labels[views.indexOf(view)] + " · Compliance Culture Intelligence";
     heading.current?.focus();
-  }, [view, Boolean(survey)]);
+  }, [view, Boolean(survey), methodology]);
   if (survey) return <SurveyLink code={decodeURIComponent(survey[1])} />;
+  if (methodology) return <MethodologyPage />;
   return (
     <>
       <a

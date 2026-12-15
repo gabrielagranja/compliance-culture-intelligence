@@ -1337,6 +1337,10 @@ html:has(.review-dialog[open]) { overflow: hidden; }
 .copilot-use-form { display: grid; gap: .4rem; max-width: 34rem; padding: .6rem .8rem; border: 1px solid var(--border); border-radius: 6px; background: #f7f8f4; }
 .copilot-use-form select { width: 100%; }
 
+/* Link from «Ver datos y método» to the methodology page. */
+.review-method-more { margin: .75rem 0 0; font-size: var(--text-sm, .875rem); color: var(--muted, #555); }
+.workspace-footer a { color: inherit; text-decoration: underline; }
+
 /* The company's logo in the survey editor (REQ-29). */
 .campaign-logo-field { margin: .5rem 0 1.25rem; }
 .campaign-logo-label { display: block; font-weight: 600; margin-bottom: .4rem; }
